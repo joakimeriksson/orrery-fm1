@@ -12,11 +12,12 @@ Every picture here is the module's own screen, taken in the emulator.
 - [Scenes](#scenes)
 - [Playing](#playing)
 - The sounds: [strings](#strings-edit), [lead](#lead-glo), [bass](#bass-env), [drums](#drums-lfo), [chords](#chords-seq)
-- Your own notes: [the step sequencer](#steps-seq-twice) and [the song](#song-seq-three-times)
+- Your own notes: [the step sequencer](#steps-seq-twice) and [the song](#song-seq-three-times);
+  in a backing scene, [the bass line](#bass-line-seq-twice-in-a-backing-scene)
 - The effects: [mix](#mix-fx), [parts](#parts-fx-twice), [effect sequence](#effect-sequence-fx-three-times),
   [echo and hall](#echo-and-hall-fx-four-times), [sweep and phasers](#fx-held-the-sweep-and-the-phasers)
 - [Saving](#saving)
-- [MIDI and the SMK-37's pads](#midi-and-the-smk-37s-pads)
+- [On an SMK-37](#on-an-smk-37) and [MIDI](#midi)
 - [Lists](#lists): every sound, rhythm, hall and pattern
 - [What it cannot do](#what-it-cannot-do)
 
