@@ -759,3 +759,7 @@ to make a Oxigene or something "song" more or less ... a backing that is very si
   bank, which is the owner's to allow.
 - The owner, asked whether to deploy, to commit and whether ORRERY may take a third bank: "yes, please". The bank
   is allowed; nothing uses it yet.
+- Deployed to the FM-1 at the owner's word (fm1-dock 1.1.0, 2 cores): `delete ORRERY` first (what it had saved went
+  with it), then module.dock crc 94fd7431: slot 3, "ok", running. Read back with `modules` only, nothing played from
+  here: render worst 77 % of a block since its start, 0 overruns (76 % before the delete, 64 % the first time: the
+  start's figure again, still not read while a scene plays).
