@@ -726,3 +726,7 @@ to make a Oxigene or something "song" more or less ... a backing that is very si
   the image's size after printing the module's line) and showed scene 1; check the screen's header of a run.
 - Not done: any device run; the sixteen other old scenes in the emulator; swing, MIDI clock, MIDI out; editing a
   bass line or sections on the device; fm1-dock's catalogue.
+- Deployed to the FM-1 at the owner's word (fm1-dock 1.1.0, 6cc3f05, 2 cores; it held SINE, KLINGKLANG and VARIA,
+  no ORRERY: nothing deleted): module.dock crc c795571d in flash at 0x0205a000, started, slot 3, "ok". Read back
+  with `modules` and `logs` only, nothing played from here: render worst 64 % of a block since it started, 0
+  overruns; 296 KiB left for deploys. The scenes' own load on the device is still to be read while they play.
