@@ -383,6 +383,35 @@ static int backing(void)
     CHECK(md_band_role_interval(MD_BAND_CHORD_MIN9, R3 | AC) == 3 && md_band_role_interval(MD_BAND_CHORD_5TH, R3) == 7);
     CHECK(md_band_role_interval(MD_BAND_CHORD_NONE, RO) < 0 && md_band_role_interval(MD_BAND_CHORD_MIN, 0) < 0);
     CHECK(md_band_role_interval(MD_BAND_CHORD_MIN, 6) < 0 && md_band_role_interval(MD_BAND_CHORD_KINDS, RO) < 0);
+    /* a step that is no tone of the chord: semitones over the root, the same on every kind; a key to a step and back */
+    CHECK(md_band_role_interval(MD_BAND_CHORD_MIN, MD_BAND_ROLE_SEMI + 2u) == 2 && md_band_role_interval(MD_BAND_CHORD_MAJ7, MD_BAND_ROLE_SEMI + 23u) == 23);
+    CHECK(md_band_role_interval(MD_BAND_CHORD_NONE, MD_BAND_ROLE_SEMI + 2u) < 0 && md_band_bass_key(9, MD_BAND_CHORD_MIN9, MD_BAND_ROLE_SEMI + 2u) == 35);
+    CHECK(md_band_role_of(MD_BAND_CHORD_MIN9, 0) == RO && md_band_role_of(MD_BAND_CHORD_MIN9, 3) == R3 && md_band_role_of(MD_BAND_CHORD_MIN9, 7) == R5);
+    CHECK(md_band_role_of(MD_BAND_CHORD_MIN9, 10) == R7 && md_band_role_of(MD_BAND_CHORD_MIN9, 12) == R8);
+    CHECK(md_band_role_of(MD_BAND_CHORD_MIN9, 2) == MD_BAND_ROLE_SEMI + 2u && md_band_role_of(MD_BAND_CHORD_MIN9, 4) == MD_BAND_ROLE_SEMI + 4u);
+    CHECK(md_band_role_of(MD_BAND_CHORD_5TH, 7) == R5 && md_band_role_of(MD_BAND_CHORD_SUS4, 5) == R3 && md_band_role_of(MD_BAND_CHORD_MAJ, 9) == R7);
+    CHECK(md_band_role_of(MD_BAND_CHORD_MIN, 30) == MD_BAND_ROLE_SEMI + 18u);
+    for (uint32_t kind = 1; kind < MD_BAND_CHORD_KINDS; kind++) for (uint32_t semi = 0; semi < 24; semi++) {
+        uint8_t step = md_band_role_of(kind, semi);
+        CHECK(md_band_role_valid(step) && md_band_role_interval(kind, step) == (int)semi);
+    }
+    CHECK(md_band_role_valid(0) && md_band_role_valid(R8) && !md_band_role_valid(6) && !md_band_role_valid(7) && md_band_role_valid(8) && md_band_role_valid(31));
+    CHECK(!md_band_role_valid(0x20u | RO) && md_band_role_valid(AC | MD_BAND_ROLE_TIE | 31u) && !md_band_role_valid(256));
+    {   /* in a line: the second over each chord's root, whatever its kind */
+        static md_seq_bank_t b2;
+        md_band_chain_t c2;
+        md_band_report_t r2;
+        md_band_settings_t passing;
+        static const uint8_t ROOT2[4] = {33, 29, 38, 40};
+        backing_settings(&passing);
+        passing.bass_role[3] = MD_BAND_ROLE_SEMI + 2u;
+        passing.bass_role[4] = (MD_BAND_ROLE_SEMI + 2u) | MD_BAND_ROLE_TIE;
+        CHECK(md_band_build(&passing, &b2, &c2, &r2) == MD_OK);
+        for (uint32_t p = 0; p < 4; p++) {
+            CHECK(b2.pattern[MD_BAND_BASS][p].step[3].payload == (uint16_t)(ROOT2[p] + 2));
+            CHECK(b2.pattern[MD_BAND_BASS][p].step[4].payload == (uint16_t)(ROOT2[p] + 2) && (b2.pattern[MD_BAND_BASS][p].step[4].flags & MD_STEP_TIE));
+        }
+    }
     CHECK(md_band_bass_key(9, MD_BAND_CHORD_MIN9, RO) == 33 && md_band_bass_key(5, MD_BAND_CHORD_MAJ7, RO) == 29);   /* A1, F1 */
     CHECK(md_band_bass_key(4, MD_BAND_CHORD_MIN7, R8) == 52);                                                      /* the top: E3 */
     for (uint32_t root = 0; root < 12; root++) for (uint32_t kind = 1; kind < MD_BAND_CHORD_KINDS; kind++)

@@ -240,3 +240,12 @@ lead keys held from the sixth second; the backings on their PLAY page with a sec
 the key moved every fifteen, the macros turned between: no overrun in any run. Worst block: 21 HIGH CLOUDS 50.2 % (Slow Rock + Rock 2),
 22 OPEN WATER 61.5, 23 EVENING HORIZON 49.6, 24 NIGHT TRANSIT 60.6, 25 BLUE ATMOSPHERE 49.6. Unchanged scenes on
 the new code (LEAD page): DRIFT 50.0, PULSE 55.6, OCTAVES 56.0, MAGNET 55.1. Not measured on the device.
+
+
+## 2026-12-11, the bass line editor (ORRERY-STUDIO-PLAN.md's first slice)
+
+module.dock crc 94fd7431: code 197252 B (it was 193056 with the lamps), data 44, bss 208564 of 278528 (unchanged),
+RAM code 16324 of 16384, the file 219508 B. fm1-emu, two cores, a minute each (10304 blocks), six lead keys held, the
+scene on its BASS LINE page with a step written every 250 ms while it plays (a bank built and swapped each time):
+no overrun; worst block 21 HIGH CLOUDS 49.9 %, 22 OPEN WATER 62.0 % (50.2 and 61.5 on the PLAY page before).
+orrery_emu.py all passed, 56.0 %. Not measured on the device.

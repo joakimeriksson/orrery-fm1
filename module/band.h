@@ -63,13 +63,16 @@ typedef struct { uint8_t at, sound, degree, chance, how; } md_band_fx_event_t;
  * A role: the chord's root (F1 .. E2), its third, fifth, seventh or the octave. What a chord has no such tone for is
  * named here, not guessed: the third of a SUS2 is its second, of a SUS4 its fourth, of a bare fifth the fifth; the
  * seventh of a minor chord, a suspended one or a fifth is the minor seventh, of a major triad or an ADD9 the sixth
- * (a triad says nothing of its seventh, and the sixth is in the key of both). */
+ * (a triad says nothing of its seventh, and the sixth is in the key of both).
+ * A step that is no tone of the chord (a passing note a player wrote) is kept as semitones over the root, 0 .. 23:
+ * it moves with the root and is the same on every kind of chord (MD_BAND_ROLE_SEMI + the semitones). */
 enum { MD_BAND_SCENE_BAND, MD_BAND_SCENE_AMBIENT, MD_BAND_SCENE_BACKING, MD_BAND_SCENES };
 #define MD_BAND_BACKING_CHORDS 4u
 #define MD_BAND_BASS_STEPS 16u
 enum { MD_BAND_ROLE_REST, MD_BAND_ROLE_ROOT, MD_BAND_ROLE_THIRD, MD_BAND_ROLE_FIFTH, MD_BAND_ROLE_SEVENTH, MD_BAND_ROLE_OCTAVE,
        MD_BAND_ROLES };
-#define MD_BAND_ROLE_MASK 7u
+#define MD_BAND_ROLE_SEMI 8u                       /* 8 .. 31: that many semitones over the root, less 8 */
+#define MD_BAND_ROLE_MASK 31u                      /* (0x20 is not used: 0) */
 #define MD_BAND_ROLE_TIE 0x40u                     /* held on from the step before (another key: slid to) */
 #define MD_BAND_ROLE_ACCENT 0x80u
 /* The layers a scene of any kind can play without (md_band_settings_t.off): a layer that is off keeps its place in
@@ -137,6 +140,11 @@ int md_band_song_next(const uint8_t song[MD_BAND_SONG_SLOTS], const uint8_t div[
 int md_band_role_interval(uint32_t kind, uint32_t role);
 /* BACKING: the key the bass plays for that role on that chord (root 0..11), or -1. */
 int md_band_bass_key(uint32_t root, uint32_t kind, uint32_t role);
+/* BACKING: a step for a note `semitones` (0 .. 23) over the root of a chord of that kind: the chord's role where it
+ * has a tone there (so the step follows the chords as their kind changes), else the semitones as they are. */
+uint8_t md_band_role_of(uint32_t kind, uint32_t semitones);
+/* BACKING: whether a step byte is one the builder knows (a record or a bank is checked with it). */
+int md_band_role_valid(uint32_t step);
 /* The key an effect event's degree plays: the pentatonic of the home chord (the first chord that is not NONE; major
  * on MAJ and MAJ7, else minor; C minor without one), from its root in the C4 octave. */
 uint32_t md_band_fx_key(const md_band_settings_t *, uint32_t degree);

@@ -12,6 +12,10 @@ no Docker, no emulator, no numpy):
   5  what is kept: the macros in the settings record and back; a bank of twenty setups (0.1.x's and AIRGLOW's) read
      with its edits, the five backings the factory's after it; a record of another layout refused; a record that
      says BACKING on a setup that is none put right
+  6  the bass line (SEQ twice on a backing): written with the keys and ARP, named on the chord that plays, kept in the
+     record and by SAVE in the sequences' bank, back after a restart; a record or bank from before it could be
+     written gets the factory's line; steps that are none are rests. Written while it plays: the bass leaves and
+     comes back on its step, the drums go on, nothing hangs
 """
 import array, os, struct, subprocess, sys, tempfile, wave
 from pathlib import Path
@@ -94,6 +98,95 @@ def sounding(rms, floor, gap=40):
 def last_text(text, x, y, before=10 ** 9):
     hits = [s for ms, tx, ty, s in text if tx == x and ty == y and ms <= before]
     return hits[-1] if hits else ""
+
+
+def boxes(text, before=10 ** 9):
+    """the sixteen step boxes of the STEPS page as they last were"""
+    return [last_text(text, 6 + 29 * (k % 8), 134 + 20 * (k // 8), before) for k in range(16)]
+
+
+def bass_line():
+    SEQ_KEY, ARP_KEY, SAVE = "b11", "b10", "b9"
+    ON, GATE = SET + 84, SET + 64                                # seq_t.on, seq_t.song[0]
+    factory = "A1 E2 G2 E2 A1 E2 A2 E2 A1 E2 G2 E2 C2 E2 G2 E2".split()
+    print("the bass line (setup 21, stopped: its notes named on A MIN9)")
+    to_page = f"400:{SEQ_KEY},450:{SEQ_KEY}"                     # (a setup's banner covers the page for its first two seconds)
+    _, text, _ = play(20, 3, -1, to_page, verbose=True)
+    check(last_text(text, 4, 24) == "BASS LINE" and boxes(text) == factory and last_text(text, 4, 174) == "STEP 1: ROOT OF A MIN9",
+          f"SEQ twice: the factory's line {' '.join(boxes(text))}")
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        rec, bank, seqs = d / "rec", d / "bank", d / "seqs"
+        out = {"ORRERY_RECORD_OUT": str(rec), "ORRERY_BANK_OUT": str(bank), "ORRERY_SEQS_OUT": str(seqs)}
+        # the keys: the first A (the root), B (no tone of the chord), the E over it, ARP (a rest), the A an octave up;
+        # then back to step 2: tied, accented; the gate up two clicks; SAVE
+        write = (to_page + ",600:k4,650:k4^,700:k6,750:k6^,800:k11,850:k11^," + f"900:{ARP_KEY},1000:k16,1050:k16^,"
+                 "1200:e0:-4,1300:e3:1,1400:e4:1,1500:e5:2," + f"1800:{SAVE}")
+        _, text, _ = play(20, 5, -1, write, out, verbose=True)
+        mine = "A1 B1 E2 - A2 E2 A2 E2 A1 E2 G2 E2 C2 E2 G2 E2".split()
+        check(boxes(text) == mine and last_text(text, 4, 174) == "STEP 2: +2 OVER A MIN9" and last_text(text, 181, 78) == "65",
+              f"written: {' '.join(boxes(text))}; step 2 is two semitones over the root; the gate 65")
+        b, sq = rec.read_bytes(), seqs.read_bytes()
+        line = list(b[SET:SET + 16])
+        check(line[:5] == [1, 0x80 | 0x40 | 10, 3, 0, 5] and b[ON] == 2 and b[GATE] == 65 and not any(b[SET + 16:SET + 64]),
+              f"the record: root, +2 tied and accented, fifth, a rest, the octave {[hex(v) for v in line[:5]]}, marked an arrangement, gate {b[GATE]}")
+        at = 4 + 20 * SEQ
+        check(sq[at:at + 16] == b[SET:SET + 16] and sq[at + 84] == 2 and sq[4 + 21 * SEQ + 84] == 2 and
+              list(sq[4 + 21 * SEQ:4 + 21 * SEQ + 4]) == [1, 0, 0, 3] and sq[4 + 84] == 0,
+              "SAVE: the line in the sequences' bank, the other backings' the factory's, a BAND setup's sequences as they were")
+        _, text, _ = play(0, 2, -1, "", {"ORRERY_RECORD": str(rec)}, verbose=True)
+        check(last_text(text, 4, 24) == "BASS LINE" and boxes(text) == mine and last_text(text, 181, 78) == "65",
+              "after a restart: the record's line, on its page")
+        _, text, _ = play(20, 3, -1, to_page, {"ORRERY_BANK": str(bank), "ORRERY_SEQS": str(seqs)}, verbose=True)
+        check(boxes(text) == mine, "with the banks alone (another unit's record gone): the line SAVE kept")
+        _, text, _ = play(21, 3, -1, to_page, {"ORRERY_BANK": str(bank), "ORRERY_SEQS": str(seqs)}, verbose=True)
+        check(boxes(text)[:4] == ["D2", "-", "-", "A2"], f"and setup 22's is its own {boxes(text)[:4]}")
+        # a record from before the line could be written: sequences all zero (or a song switched on)
+        for name, on in (("zero", 0), ("song on", 1)):
+            old = bytearray(b)
+            old[SET:SET + 85] = bytes(85)
+            old[ON] = on
+            (d / "old").write_bytes(old)
+            _, text, _ = play(0, 2, -1, "", {"ORRERY_RECORD": str(d / "old")}, verbose=True)
+            check(boxes(text) == factory and last_text(text, 181, 78) == "55", f"a record from before ({name}): the factory's line and gate")
+        wild = bytearray(b)
+        wild[SET + 2], wild[SET + 3], wild[SET + 4], wild[GATE], wild[SET + 20] = 6, 0x21, 0x47, 250, 99
+        (d / "wild").write_bytes(wild)
+        _, text, _ = play(0, 2, -1, "", {"ORRERY_RECORD": str(d / "wild"), "ORRERY_RECORD_OUT": str(d / "back")}, verbose=True)
+        check(boxes(text)[:5] == ["A1", "B1", "-", "-", "-"] and last_text(text, 181, 78) == "55",
+              f"steps that are none in a record are rests, a gate out of range the factory's {boxes(text)[:5]}")
+        # the keyboard an octave down gives the same notes: the first key of the root is the root
+        _, text, _ = play(20, 3, -1, to_page + ",500:b0,600:k4,650:k4^,700:k16,750:k16^,800:k0,850:k0^", verbose=True)
+        check(boxes(text)[:3] == ["A1", "A2", "F2"], f"OCT- changes nothing: the first A, the A over it, the F under it as the sixth {boxes(text)[:3]}")
+        # NOTE by the knob: a semitone a click, a tone of the chord by its name, under the root a rest
+        _, text, _ = play(20, 3, -1, to_page + ",600:e2:3,2000:e0:0", verbose=True)
+        a = last_text(text, 4, 174)
+        _, text, _ = play(20, 3, -1, to_page + ",600:e2:-1,2000:e0:0", verbose=True)
+        check(a == "STEP 1: 3RD OF A MIN9" and last_text(text, 4, 174) == "STEP 1: REST", f"KNOB1 three up from the root: {a}; one down: a rest")
+
+    # stopped, a key is heard as the line will play it: on the bass, not the lead
+    held = to_page + ",2200:k4,2700:k4^"
+    bass, _, _ = play(20, 4, 0, held)
+    lead, _, _ = play(20, 4, 1, held)
+    check(max(bass[225:265]) > 500 and max(bass[:215]) < 10 and max(lead) < 10,
+          f"stopped, a key sounds its note on the bass ({max(bass[225:265]):.0f}), the lead stays silent ({max(lead):.0f})")
+
+    print("written while it plays (120 BPM: PLAY at 500 ms, a bar 2000 ms, the first chord two bars)")
+    rests = ",".join(f"{3000 + 20 * k}:{ARP_KEY}" for k in range(16))
+    script = f"600:{SEQ_KEY},650:{SEQ_KEY}," + rests + ",5000:e0:4,5100:k11,5150:k11^"   # all rests in bar 2; the E on step 5 in bar 3
+    rms, text, _ = play(20, 12, 0, script, verbose=True)
+    runs = sounding(rms, 40, gap=30)
+    # step 5 is the bar's second quarter: 500 ms on from a bar line (bars at 500, 2500, 4500, 6500 ...)
+    ok = len(runs) >= 2 and runs[0][0] <= 520 and 3000 <= runs[0][1] <= 3700 and runs[1][0] in range(6990, 7011)
+    check(ok, f"the bass: {runs[:3]} (out when its steps went, back on step 5 of the next bar at 7000)")
+    check(boxes(text, 2900)[0] == "A1" and boxes(text, 4900)[0] == "-" and boxes(text, 6000)[4] == "E2",
+          f"the page: the chord that plays names the notes (the E written in F MAJ7's bars: {boxes(text, 6000)[4]})")
+    rms, _, _ = play(20, 12, 3, script)
+    runs = sounding(rms, 40, gap=60)
+    check(len(runs) == 1 and runs[0][0] <= 520 and runs[0][1] >= 11900, f"the drums: one stretch through the writing {runs}")
+    rms, _, _ = play(20, 9, 0, f"600:{SEQ_KEY},650:{SEQ_KEY}," + rests)
+    # (the 2600 leaves 4 or 5 of 32767 standing once it has played, after STOP too: a held note is 2900)
+    check(max(rms[450:]) < 10, f"with every step a rest the bass is silent from 4.5 s on (loudest 10 ms {max(rms[450:]):.1f} of a note's 2900): nothing hangs")
 
 
 def main():
@@ -195,6 +288,7 @@ def main():
         short.write_bytes(bk[:4 + 3 * SET + 7])                  # a bank cut in the middle of a setup
         _, text, _ = play(1, 2, -1, "", {"ORRERY_BANK": str(short)}, verbose=True)
         check(last_text(text, 150, 2).startswith("120 "), "a bank cut short is not used: the factory's")
+    bass_line()
     print("FAILED" if failed else "all passed")
     return 1 if failed else 0
 

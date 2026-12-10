@@ -737,3 +737,25 @@ to make a Oxigene or something "song" more or less ... a backing that is very si
   render_setups -vv prints the lamp calls. module.dock crc d474a062 (code 193056, bss 208564), orrery_emu.py all
   passed (56.4 %); on the FM-1 after `delete ORRERY`: started, "ok", worst 76 % of a block since its start with
   nothing playing, 0 overruns (64 % the first time: a start's figure, to be read again while a scene plays).
+
+## 2026-12-11, ORRERY Studio's first slice: a backing's bass line written on the device (ORRERY-STUDIO-PLAN.md; docs/orrery-studio.md)
+
+- The owner put `ORRERY-STUDIO-PLAN.md` in Downloads ("there are new files in Downloads - ORRERY studio and and
+  update PLAN"); the `ORRERY-2-PLAN.md` beside it is byte for byte the one already here. Branch `orrery-studio`
+  from `orrery-2` (f084ac3). Nothing committed, nothing sent to a device.
+- The plan's first task: report, then the smallest editable slice. The record is full (240 of 240), the banks are
+  not; a backing does not use its 88 sequence bytes (the lead's sequences and song), so its arrangement is kept
+  there: `step[0]` the bass line, `song[0]` its gate, `on` == 2 the mark. No layout change, no magic; a record or
+  bank from before gets the factory's line. A backing has no STEPS sequences or SONG any more.
+- band.h: a step byte's low five bits: 0 rest, 1..5 a role, 8..31 semitones over the root less 8
+  (MD_BAND_ROLE_SEMI); md_band_role_of (a key to a step: the chord's role where it has that tone), md_band_role_valid.
+- orrery.c: the STEPS page of a BACKING is BASS LINE: line_chord (the chord the notes are named on), line_key,
+  line_knob, line_write; SEQ goes CHORDS, BASS LINE; sanitize makes a backing setup's scene BACKING both ways.
+- Checks: 17 native suites; backing_native.py (the line's page, keys, knobs, the record's bytes, bank 2, restarts,
+  old and wild records, written while playing: back on its step's 10 ms, drums unbroken, nothing hangs); listen.py;
+  fm1-emu: 21 at 49.9 %, 22 at 62.0 %, no overrun, writing four steps a second; orrery_emu.py 56.0 %.
+- Seen: the 2600 leaves 4 or 5 of 32767 on its output after it has played (STOP too). The engine's; not touched.
+- Not done: the rest of the Studio plan (docs/orrery-studio.md lists it by gate); the full capacities need a third
+  bank, which is the owner's to allow.
+- The owner, asked whether to deploy, to commit and whether ORRERY may take a third bank: "yes, please". The bank
+  is allowed; nothing uses it yet.

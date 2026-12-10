@@ -184,7 +184,7 @@ The module is written for fm1-dock 0.8 or later on an FM-1 or an SMK-37 (the sec
 
 Checks, none of which needs the toolchain: `python3 tests/run_native.py` (the units, with the sanitizers) and
 `tools/listen.py` above, and `python3 tests/integration/backing_native.py` (the backings, the sections on the bar
-line, the key, what is saved, on the module played natively). With the image built: `python3 tests/integration/orrery_emu.py` (the module in fm1-emu:
+line, the key, the bass line written with the keys, what is saved, on the module played natively). With the image built: `python3 tests/integration/orrery_emu.py` (the module in fm1-emu:
 no overruns, its worst block under 70 % of the time it has).
 
 ## Demo
