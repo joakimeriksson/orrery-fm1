@@ -234,7 +234,7 @@ typedef struct {
     uint8_t line[MD_BAND_BASS_STEPS], gate, chord_bars;
     const section_t *sections;                   /* its own four sections, or none: SECTIONS */
 } setup_t;
-#define N_SETUPS 25u
+#define N_SETUPS 26u
 static const setup_t SETUPS[N_SETUPS] = {
     {   /* 1: the string ensemble through its slow phaser in C minor (Aeolian: i v VI III, then iv), a far Bossa Nova,
          * droplets and a run up each chord; the default */
@@ -478,6 +478,15 @@ static const setup_t SETUPS[N_SETUPS] = {
         .strings_level = 90, .lead_level = 100, .bass_level = 30, .drums_level = 0, .box_level = 34, .wind_level = 55, .wind_colour = 40,
         .hall = H_VAST, .reverb = 70, .lead_reverb = 60, .echo = E_4TH_DOT, .echo_feedback = 55, .echo_tone = 35, .echo_strings = 15, .echo_lead = 50,
         .motion = 70, .box_phaser = 7 },
+    {   /* 26: nothing yet, to write one's own: no chord, no bass line, no rhythm. The chords first (SEQ, REC and the
+         * keys), then the bass (SEQ again), a rhythm (LFO), the sections (SEQ a third time) */
+        .name = "BLANK", .about = "YOURS: CHORDS, THEN BASS", .scene = BACK, .tempo = 100,
+        .gate = 50, .chord_bars = 2,
+        .strings = V_STRINGS, .octave = 1, .attack = 75, .release = 80, .depth = 100, .phaser = 20,
+        .lead = L_SOFT, .bass = P_SEQ_BASS, .rhythm = R_NONE, .extras_level = 60, .balance = 50, .fx = FXP_EMPTY,
+        .strings_level = 75, .lead_level = 100, .bass_level = 50, .drums_level = 45, .box_level = 0, .wind_level = 0, .wind_colour = 45,
+        .hall = H_HALL, .reverb = 50, .lead_reverb = 50, .echo = E_8TH_DOT, .echo_feedback = 45, .echo_tone = 40, .echo_strings = 20, .echo_lead = 40,
+        .motion = 30 },
 };
 #undef A
 #undef T

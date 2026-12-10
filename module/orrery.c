@@ -225,7 +225,7 @@ _Static_assert(__builtin_offsetof(seq_t, step) == 0u, "the bass line is the reco
  *                semitones over its root); step[2..3] are kept for a second voice's two (0)
  *   song[0]      the bass's gate: its notes' length, percent of a sixteenth, 10..100
  *   song[2]      bits 0..1 the bars a chord (0 the factory's, 1 or 2); bit 2 + i: pattern i is eight steps, not sixteen
- *   song[3]      bit 7: the order plays
+ *   song[3]      bit 7: the order plays; bits 0..4 the bass's swing over 50 percent (0 .. 25)
  *   song[4..11]  the four sections, two bytes each: bit 7 the player's own (else the factory's, setups.h), bits 0..3
  *                the layers that are out, bit 4 the bass plays pattern B, bit 6 the tambourine; then the energy
  *   song[12..15], div[0..3]   the order: up to eight entries, each bit 7 set, bits 0..1 the section, bits 2..5 how
@@ -236,6 +236,7 @@ _Static_assert(__builtin_offsetof(seq_t, step) == 0u, "the bass line is the reco
 #define LINE_GATE (sq.song[0])
 #define ARR_FLAGS (sq.song[2])
 #define ARR_MORE (sq.song[3])
+#define SWING (50u + (ARR_MORE & 31u))
 #define ARR_SEC(i) (&sq.song[4u + 2u * ((i) % N_SECTIONS)])
 #define ORDER_SLOTS 8u
 _Static_assert(MD_BAND_BASS_STEPS == MD_BAND_SEQ_STEPS, "the bass line is a sequence's sixteen bytes");
@@ -260,7 +261,8 @@ static void seq_sanitize(seq_t *q, uint32_t setup)   /* the sequences of that se
         if (q->song[0] < 10u || q->song[0] > 100u) q->song[0] = f->gate;
         q->song[1] = 0;
         if ((q->song[2] & 3u) == 3u) q->song[2] &= (uint8_t)~3u;
-        q->song[2] &= 0x0fu; q->song[3] &= 0x80u;
+        q->song[2] &= 0x0fu; q->song[3] &= 0x9fu;
+        if ((q->song[3] & 31u) > 25u) q->song[3] &= 0x80u;
         for (k = 0; k < N_SECTIONS; k++) {
             int8_t e = (int8_t)q->song[5u + 2u * k];
             q->song[4u + 2u * k] &= 0xdfu;
@@ -332,7 +334,7 @@ static uint8_t undo_has;
 static uint32_t undo_t;
 static void arr_edit(void);
 static void arr_changed(void);
-enum { M_ENERGY, M_SPACE, M_BALANCE };
+enum { M_INTENSITY, M_SPACE, M_BRIGHT };          /* seq_t.macro's three (MOVEMENT is set.motion) */
 
 /* an SMK-37 (the host says which board it is): its own four buttons come as events (HB_F_XBTN), its outer keys, pads,
  * faders and wheels as MIDI. Not saved: */
@@ -395,6 +397,7 @@ static void band_settings(md_band_settings_t *b)
     for (k = 0; k < MD_BAND_BASS_STEPS; k++) b->bass_role[k] = BACKING ? PAT(SEC.bass_b)[k] : 0u;
     b->bass_gate = BACKING ? LINE_GATE : 50u;
     b->bass_steps = BACKING ? (uint8_t)PAT_LEN(SEC.bass_b) : 16u;
+    b->bass_swing = BACKING ? (uint8_t)SWING : 50u;
     b->chord_bars = (uint8_t)chord_bars();
     b->amb_arp = set.amb_arp;
     b->phrase = set.phrase;
@@ -518,29 +521,34 @@ static int send_lead(void)
            param(T_LEAD, MD_ARP_GLIDE, set.lead_glide == 255u ? q->glide : set.lead_glide) ||
            param(T_LEAD, MD_ARP_LEVEL, set.lead_soft == 1u ? 100 : LEAD_TRIM[LEAD_BASE]);
 }
-/* ---- the macros (the PLAY page): each moves several things from where the setup has them, and nothing is written
- * into the setup itself: the levels, sends and cutoffs below are what is sent, the setup's own stay as they are.
- *   ENERGY   the drums' level, half as far the bass's, and the bass's cutoff (a section adds its own)
- *   SPACE    the reverb sends of the strings and the lead, half as far their echo sends, a quarter the echo's
- *            feedback (never past 75 by this)
- *   BALANCE  over 0 the backing down under the lead, under 0 the lead down into the backing
- * MOTION is the setup's own motion (set.motion: the slow sweeps' depth). */
-static int32_t energy(void)
+/* ---- the macros (the PLAY page, and an SMK-37's faders): each moves several things from where the setup has them,
+ * and nothing is written into the setup itself: the levels, sends and cutoffs below are what is sent, the setup's own
+ * stay as they are.
+ *   INTENSITY   the drums' level, half as far the bass's, the strings' a quarter as far the other way (a section
+ *               adds its energy to the drums and the bass)
+ *   MOVEMENT    the setup's own motion (set.motion): the slow sweeps' depth
+ *   BRIGHTNESS  the bass's cutoff and the strings' filter (a section's energy opens the bass too); no resonance
+ *   SPACE       the reverb sends of the strings and the lead, half as far their echo sends, a quarter the echo's
+ *               feedback (never past 75 by this)
+ * (macro[2] was BALANCE until the Studio's four: a value saved as that is read as BRIGHTNESS.) */
+static int32_t energy(void)                     /* for the levels */
 {
-    int32_t e = (int32_t)sq.macro[M_ENERGY] + SEC.energy;
+    int32_t e = (int32_t)sq.macro[M_INTENSITY] + SEC.energy;
     return e < -60 ? -60 : e > 60 ? 60 : e;
 }
-static uint8_t backing_level(uint32_t v)        /* a level of the backing under BALANCE */
+static int32_t bright(void)                     /* for the bass's cutoff */
 {
-    return clamp8(sq.macro[M_BALANCE] > 0 ? (int32_t)v * (100 - sq.macro[M_BALANCE]) / 100 : (int32_t)v, 0, 100);
+    int32_t e = (int32_t)sq.macro[M_BRIGHT] + SEC.energy;
+    return e < -60 ? -60 : e > 60 ? 60 : e;
 }
+static uint8_t backing_level(uint32_t v) { return clamp8((int32_t)v, 0, 100); }
 static uint8_t level(uint32_t k)                /* set.lvl's order: strings, lead, bass, drums */
 {
     int32_t v = set.lvl[k];
-    if (k == 1u) return clamp8(sq.macro[M_BALANCE] < 0 ? v * (100 + sq.macro[M_BALANCE]) / 100 : v, 0, 100);
+    if (k == 0u) v = v * (400 - sq.macro[M_INTENSITY]) / 400;
     if (k == 3u) v = v * (100 + energy()) / 100;
     if (k == 2u) v = v * (200 + energy()) / 200;
-    return backing_level((uint32_t)(v < 0 ? 0 : v > 100 ? 100 : v));
+    return clamp8(v, 0, 100);
 }
 static uint8_t spaced(uint32_t v, int32_t part) { return clamp8((int32_t)v + sq.macro[M_SPACE] / part, 0, 100); }
 static int send_bass(void)
@@ -553,7 +561,7 @@ static int send_bass(void)
     if (AMBIENT && (send_list(T_BASS, SOFT, sizeof SOFT / sizeof SOFT[0]) ||
                     param(T_BASS, MD_ARP_CUTOFF, clamp8(34 + set.bass_cut, 0, 100)))) return 1;
     if (AMBIENT) return 0;
-    return param(T_BASS, MD_ARP_CUTOFF, clamp8((int32_t)q->cutoff + set.bass_cut + energy() * 3 / 10, 0, 100)) ||
+    return param(T_BASS, MD_ARP_CUTOFF, clamp8((int32_t)q->cutoff + set.bass_cut + bright() * 3 / 10, 0, 100)) ||
            param(T_BASS, MD_ARP_LEVEL, 100);
 }
 /* the effects box's base sound (the run): a glassy ping with a little drop into each note; droplets and chirps lock
@@ -634,7 +642,7 @@ static int send_scene(void)
     /* the strings' warming filter, the reverb's character */
     return command(MD_CMD_BIND, T_LEAD, 0, set.lead_soft == 2u ? 1u : set.lead_soft == 3u ? 2u : 0u) ||   /* the Synthex, HARMONIC or the 2600 */
            command(MD_CMD_BIND, T_STRINGS, 0, STR_ENS ? 1u : 0u) ||           /* an ENSEMBLE pad or the Eminent */
-           command(MD_CMD_BYPASS, T_STRINGS, 0, AMBIENT || set.motion ? 0u : 1u) ||
+           command(MD_CMD_BYPASS, T_STRINGS, 0, AMBIENT || set.motion || sq.macro[M_BRIGHT] ? 0u : 1u) ||
            command(MD_CMD_BYPASS, T_LEAD, 0, PH_LEAD ? 0u : 1u) || command(MD_CMD_BYPASS, T_FX, 0, PH_BOX ? 0u : 1u) ||
            (PH_LEAD && param(T_LEAD, MD_TARGET_INSERT_1 | MD_PHASER_MIX, (int32_t)PH_LEAD * 10)) ||
            (PH_BOX && param(T_FX, MD_TARGET_INSERT_1 | MD_PHASER_MIX, (int32_t)PH_BOX * 10)) ||
@@ -851,7 +859,7 @@ static int32_t wave(uint32_t t, uint32_t period)  /* a smooth wave, -1000..1000 
 static void motion(void)
 {
     const arp_patch_t *q = &ARP_PATCHES[set.bass_patch % ARP_N_PATCHES];
-    int32_t base = (AMBIENT ? 34 + set.bass_cut : (int32_t)q->cutoff + set.bass_cut) + energy() * 3 / 10, bass = base, str = 745;
+    int32_t base = (AMBIENT ? 34 + set.bass_cut : (int32_t)q->cutoff + set.bass_cut) + bright() * 3 / 10, bass = base, str = 745 + sq.macro[M_BRIGHT] * 4;
     static uint32_t was;
     if (running && !was) motion_t0 = H->ms();
     was = running;
@@ -861,12 +869,12 @@ static void motion(void)
         int32_t w = wave(quarters_m + 24000u, 32000u);   /* starting closed: a quarter of the way past the top */
         depth = depth * set.motion / 100;
         bass = base - depth / 3 + depth * (w + 1000) / 2000;
-        str = 745 + 230 * (int32_t)set.motion / 100 * wave(quarters_m + 48000u, 64000u) / 1000;
+        str += 230 * (int32_t)set.motion / 100 * wave(quarters_m + 48000u, 64000u) / 1000;
     }
     bass = clamp8(bass, 0, 100);
     if (motion_bass >= 0 && bass > motion_bass + 2) bass = motion_bass + 2;   /* a section's or the ENERGY knob's step: */
     if (motion_bass >= 0 && bass < motion_bass - 2) bass = motion_bass - 2;   /* two a pass, a fifth of a second for it all */
-    if (str > 990) str = 990;
+    str = str > 990 ? 990 : str < 300 ? 300 : str;
     if (bass != motion_bass && !param(T_BASS, MD_ARP_CUTOFF, bass)) motion_bass = bass;
     if (str != motion_str && !param(T_STRINGS, MD_TARGET_INSERT_1 | MD_FILTER_CUTOFF, str)) motion_str = str;
 }
@@ -1521,6 +1529,11 @@ static void draw_body(uint32_t full)
         put_i(v[0], set.bass_cut); put_s(v[1], "--"); put_u(v[2], set.tempo); put_u(v[3], set.lvl[2]);
         bar[0] = (uint8_t)(50 + set.bass_cut); bar[2] = (uint8_t)((set.tempo - 40u) * 100u / 200u); bar[3] = set.lvl[2];
         lit[1] = 0;                             /* the sweep is not in this version: shown off, not pretended */
+        if (BACKING) {                           /* a backing: the knob is its line's swing */
+            static const char *const K_BACK[4] = {"CUTOFF", "SWING", "TEMPO", "LEVEL"};
+            put_u(v[1], SWING); bar[1] = (uint8_t)((SWING - 50u) * 4u); lit[1] = SWING > 50u;
+            draw_knobs(K_BACK, vals, bar, lit);
+        } else
         draw_knobs(K_BASS, vals, bar, lit);
         p = put_s(line, "P"); p = put_u(p, set.bass_patch + 1u); p = put_s(p, " "); put_s(p, q->name);
         H->text(4, 136, 232, 0, line, C_WHITE, 0);
@@ -1773,10 +1786,13 @@ static void draw_body(uint32_t full)
         break;
     }
     case PG_PLAY: {
-        static const char *const K_PLAY[4] = {"MOTION", "ENERGY", "SPACE", "BALANCE"}, *const LAYER[4] = {"STRINGS", "BASS", "DRUMS", "AIR"};
+        static const char *const K_PLAY[4] = {"INTENS", "MOVE", "BRIGHT", "SPACE"}, *const LAYER[4] = {"STRINGS", "BASS", "DRUMS", "AIR"};
+        static const uint8_t OF[4] = {M_INTENSITY, 0, M_BRIGHT, M_SPACE};   /* the knob's macro (the second: set.motion) */
         uint32_t loop = chain.total_bars ? chain.total_bars : 1u;
-        put_u(v[0], set.motion); bar[0] = set.motion; lit[0] = set.motion != 0;
-        for (k = 0; k < 3u; k++) { put_i(v[k + 1u], sq.macro[k]); bar[k + 1u] = (uint8_t)(50 + sq.macro[k]); lit[k + 1u] = sq.macro[k] != 0; }
+        for (k = 0; k < 4u; k++) {
+            if (k == 1u) { put_u(v[1], set.motion); bar[1] = set.motion; lit[1] = set.motion != 0; continue; }
+            put_i(v[k], sq.macro[OF[k]]); bar[k] = (uint8_t)(50 + sq.macro[OF[k]]); lit[k] = sq.macro[OF[k]] != 0;
+        }
         draw_knobs(K_PLAY, vals, bar, lit);
         /* what plays, and after " > " what waits for the bar line (asked for, or already on its way to it) */
         uint32_t now = section_from != 0xffu ? section_from : section;
@@ -2217,6 +2233,14 @@ static uint32_t seq_playing(uint32_t *slot_out)
     d = sq.div[now] % 3u;
     return (d == 0u ? quarters * 4u + snap.position.unit / 2400u : d == 1u ? quarters * 2u + snap.position.unit / 4800u : quarters) % MD_BAND_SEQ_STEPS;
 }
+/* a macro to a value: 0 INTENSITY, 2 BRIGHTNESS, 3 SPACE (-50 .. +50), 1 MOVEMENT (0 .. 100) */
+static void macro_to(uint32_t k, int32_t v)
+{
+    uint8_t filter = AMBIENT || set.motion || sq.macro[M_BRIGHT];
+    if (k == 1u) set.motion = clamp8(v, 0, 100);
+    else sq.macro[k == 0u ? M_INTENSITY : k == 2u ? M_BRIGHT : M_SPACE] = (int8_t)((int32_t)clamp8(v + 50, 0, 100) - 50);
+    todo |= G_MIX | G_ECHO | (filter != (AMBIENT || set.motion || sq.macro[M_BRIGHT]) ? G_SCENE : 0u);   /* (the strings' filter in or out) */
+}
 static void knob(uint32_t k, int32_t d)         /* KNOB1..4 on the page */
 {
     if (fx_held && k < 2u) {                     /* FX held: KNOB1 sweeps the master cutoff, KNOB2 its resonance */
@@ -2255,6 +2279,10 @@ static void knob(uint32_t k, int32_t d)         /* KNOB1..4 on the page */
     }
     case PG_BASS:
         if (k == 0) { set.bass_cut = (int8_t)((int32_t)clamp8(set.bass_cut + 50 + 2 * d, 0, 100) - 50); todo |= G_BASS; }
+        else if (k == 1 && BACKING) {           /* the line's swing, 50 (straight) .. 75 */
+            ARR_MORE = (uint8_t)((ARR_MORE & 0x80u) | (uint32_t)clamp8((int32_t)(ARR_MORE & 31u) + d, 0, 25));
+            todo |= G_BANK;
+        }
         else if (k == 1) return;                /* the sweep: not in this version */
         else if (k == 2) { int32_t v = (int32_t)set.tempo + 2 * d; set.tempo = (uint16_t)(v < 40 ? 40 : v > 240 ? 240 : v); todo |= G_TEMPO; }
         else { set.lvl[2] = clamp8(set.lvl[2] + 5 * d, 0, 100); todo |= G_MIX; }
@@ -2280,15 +2308,8 @@ static void knob(uint32_t k, int32_t d)         /* KNOB1..4 on the page */
         set.lvl[k] = clamp8(set.lvl[k] + 5 * d, 0, 100);
         todo |= G_MIX;
         break;
-    case PG_PLAY:                                /* the macros: MOTION is the setup's own, the others move from it */
-        if (k == 0) {
-            uint8_t was_on = set.motion != 0;
-            set.motion = clamp8(set.motion + 5 * d, 0, 100);
-            if (was_on != (set.motion != 0)) todo |= G_SCENE;
-        } else {
-            sq.macro[k - 1u] = (int8_t)((int32_t)clamp8(sq.macro[k - 1u] + 50 + 5 * d, 0, 100) - 50);
-            todo |= G_MIX | G_ECHO;
-        }
+    case PG_PLAY:                                /* INTENSITY, MOVEMENT, BRIGHTNESS, SPACE */
+        macro_to(k, k == 1 ? (int32_t)set.motion + 5 * d : (int32_t)sq.macro[k == 0 ? M_INTENSITY : k == 2 ? M_BRIGHT : M_SPACE] + 5 * d);
         break;
     case PG_PARTS:
         if (k == 0) { set.lvl_wind = clamp8(set.lvl_wind + 5 * d, 0, 100); break; }   /* wind_sweep sends it */
@@ -2411,10 +2432,8 @@ static void ui(uint32_t ev, int32_t arg)
                 touch();
             } else if (set.page == PG_SONG && BACKING) arr_factory();   /* the arrangement as the factory has it (OCT-: back) */
             else if (set.page == PG_PLAY) {      /* the macros back to the setup's own */
-                uint8_t was_on = set.motion != 0;
-                sq.macro[M_ENERGY] = sq.macro[M_SPACE] = sq.macro[M_BALANCE] = 0;
-                set.motion = SETUPS[set.setup % N_SETUPS].motion;
-                todo |= G_MIX | G_ECHO | (was_on != (set.motion != 0) ? G_SCENE : 0u);
+                macro_to(0, 0); macro_to(2, 0); macro_to(3, 0);
+                macro_to(1, SETUPS[set.setup % N_SETUPS].motion);
                 touch();
             } else solo_toggle();
             break;
@@ -2584,10 +2603,9 @@ static void midi(uint32_t st, uint32_t d1, uint32_t d2)
         else if (d1 == 7u) { set.lvl[1] = (uint8_t)(d2 * 100u / 127u); todo |= G_MIX; touch(); }
         else if (d1 == 123u || d1 == 120u) notes_off();
         else if (d1 >= 70u && d1 <= 73u && fader_bank) {   /* FADER BANK lit: the PLAY page's four knobs */
-            uint8_t v = (uint8_t)((d2 * 100u + 63u) / 127u), was_on = set.motion != 0;
-            if (d1 == 70u) set.motion = v;
-            else sq.macro[d1 - 71u] = (int8_t)((int32_t)v - 50);
-            todo |= G_MIX | G_ECHO | (was_on != (set.motion != 0) ? G_SCENE : 0u); touch();
+            int32_t v = (int32_t)((d2 * 100u + 63u) / 127u);
+            macro_to(d1 - 70u, d1 == 71u ? v : v - 50);
+            touch();
         }
         else if (d1 >= 70u && d1 <= 73u) {       /* the SMK-37's faders: strings, bass, drums, the effects box */
             uint8_t v = (uint8_t)(d2 * 100u / 127u);

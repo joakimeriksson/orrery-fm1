@@ -215,8 +215,8 @@ def smk37():
     r2 = last_text(text, 4, 158, 2400)
     check(last_text(text, 4, 24) == "PLAY" and r2 == "KEY A MIN > G# MIN" and last_text(text, 4, 158, 3500) == "KEY G# MIN",
           f"KNOB BANK opens PLAY; two pads down and one up: {r2}, then {last_text(text, 4, 158, 3500)}")
-    check(last_text(text, 4, 78) == "100" and last_text(text, 63, 78) == "-50" and last_text(text, 122, 78) == "0",
-          f"FADER BANK: the faders are MOTION, ENERGY, SPACE ({last_text(text, 4, 78)}, {last_text(text, 63, 78)}, {last_text(text, 122, 78)})")
+    check(last_text(text, 4, 78) == "+50" and last_text(text, 63, 78) == "0" and last_text(text, 122, 78) == "0",
+          f"FADER BANK: the faders are INTENSITY, MOVEMENT, BRIGHTNESS ({last_text(text, 4, 78)}, {last_text(text, 63, 78)}, {last_text(text, 122, 78)})")
     _, text, _ = play(20, 4, -1, "600:b14,800:b14,3000:mB04700,3500:b4", SMK, verbose=True)
     check(last_text(text, 4, 24, 3400) == "LEAD" and last_text(text, 181, 78) == "0",
           "KNOB BANK again goes back; with FADER BANK off the second fader is the bass's level")
@@ -311,6 +311,30 @@ def studio():
         _, text, _ = play(20, 4, -1, "400:b4,2500:e2:1,3000:e6:1,3900:e0:0", verbose=True)
         check(last_text(text, 4, 2) == "22 OPEN WATER" and last_text(text, 124, 24) == "NOT SAVED YET", "and on another setup while the first's change is not kept")
 
+    print("the macros, the swing, the blank setup")
+    mean = lambda r: sum(r[300:780]) / 480
+    quiet, _, _ = play(20, 8, 3, "600:b7,1000:e2:-10")
+    loud, _, _ = play(20, 8, 3, "600:b7,1000:e2:10")
+    # (this bass's filter is opened by its envelope at each note: the cutoff is heard in its level more than its edge)
+    dark, _, _ = play(20, 8, 0, "600:b7,1000:e4:-10")
+    open_, _, _ = play(20, 8, 0, "600:b7,1000:e4:10")
+    knob_lo, _, _ = play(20, 8, 0, "600:b4,1000:e2:-8")
+    knob_hi, _, _ = play(20, 8, 0, "600:b4,1000:e2:8")
+    same_way = (mean(open_) - mean(dark)) * (mean(knob_hi) - mean(knob_lo)) > 0
+    check(mean(loud) > 2 * mean(quiet) and abs(mean(open_) - mean(dark)) > 0.03 * mean(dark) and same_way,
+          f"INTENSITY moves the drums ({mean(quiet):.0f} to {mean(loud):.0f}); BRIGHTNESS moves the bass as its CUTOFF knob does "
+          f"({mean(dark):.0f} to {mean(open_):.0f}; the knob {mean(knob_lo):.0f} to {mean(knob_hi):.0f})")
+    # swing 66: the bass's second sixteenth of each pair comes later (a pair 250 ms: the second at 165, not 125)
+    straight, _, _ = play(20, 6, 0, "600:b4")
+    swung, text, _ = play(20, 6, 0, "400:b4,450:e3:16,1000:b12", verbose=True)
+    check(last_text(text, 63, 78) == "66" and max(abs(a - b) for a, b in zip(straight[60:300], swung[110:350])) > 200,
+          f"SWING on the BASS page of a backing: {last_text(text, 63, 78)}, and the line is not where it was")
+    rms, text, out = play(25, 4, -1, "", verbose=True)
+    check(last_text(text, 4, 2) == "26 BLANK" and max(rms) < 10 and "clipped 0" in out, f"setup 26 BLANK plays nothing yet (loudest {max(rms):.0f})")
+    # written from nothing: a chord by the keys (REC, A C E), a bass root, PLAY
+    rms, text, _ = play(25, 8, -1, "400:b11,500:b13,600:k4,620:k7,640:k11,700:k4^,710:k7^,720:k11^,800:b13,900:b11,1000:k4,1050:k4^,2500:b12", verbose=True)
+    check(max(rms[300:]) > 300 and boxes(text)[0] == "A1", f"BLANK with a chord held in and a bass note: it plays (loudest {max(rms[300:]):.0f})")
+
     print("played in (REC on the bass's page; bars at 2500, 4500: a sixteenth 125 ms)")
     script = f"600:{SEQ_KEY},650:{SEQ_KEY},700:{REC},3120:k6,3170:k6^,3760:k6,3800:k6^"
     _, text, _ = play(20, 6, -1, script, verbose=True)
@@ -368,17 +392,17 @@ def main():
         d = Path(d)
         rec, bank, seqs = d / "rec", d / "bank", d / "seqs"
         env_out = {"ORRERY_RECORD_OUT": str(rec), "ORRERY_BANK_OUT": str(bank), "ORRERY_SEQS_OUT": str(seqs)}
-        # ENERGY five clicks up, SPACE three down, then SAVE
-        _, text, _ = play(22, 6, -1, "600:b7,1000:e3:5,1200:e4:-3,2000:b9", env_out, verbose=True)
+        # INTENSITY five clicks up, SPACE three down, then SAVE
+        _, text, _ = play(22, 6, -1, "600:b7,1000:e2:5,1200:e5:-3,2000:b9", env_out, verbose=True)
         b, bk, sq = rec.read_bytes(), bank.read_bytes(), seqs.read_bytes()
         macro = struct.unpack_from("<bbb", b, SET + 85)
-        check(macro == (25, -15, 0) and last_text(text, 63, 78) == "+25" and last_text(text, 122, 78) == "-15",
-              f"the macros in the record: ENERGY, SPACE, BALANCE {macro}")
-        check(len(bk) == 4 + 25 * SET and len(sq) == 4 + 25 * SEQ and struct.unpack_from("<bbb", sq, 4 + 22 * SEQ + 85) == (25, -15, 0),
-              f"SAVE: twenty-five setups ({len(bk)} bytes) and their sequences ({len(sq)}), setup 23's macros in them")
+        check(macro == (25, -15, 0) and last_text(text, 4, 78) == "+25" and last_text(text, 181, 78) == "-15",
+              f"the macros in the record: INTENSITY, SPACE, BRIGHTNESS {macro}")
+        check(len(bk) == 4 + 26 * SET and len(sq) == 4 + 26 * SEQ and struct.unpack_from("<bbb", sq, 4 + 22 * SEQ + 85) == (25, -15, 0),
+              f"SAVE: twenty-six setups ({len(bk)} bytes) and their sequences ({len(sq)}), setup 23's macros in them")
         # (the record was saved on the PLAY page: it comes back on it)
         _, text, _ = play(0, 3, -1, "", {"ORRERY_RECORD": str(rec), "ORRERY_BANK": str(bank), "ORRERY_SEQS": str(seqs)}, verbose=True)
-        check(last_text(text, 4, 2) == "23 EVENING HORIZON" and last_text(text, 63, 78) == "+25" and last_text(text, 122, 78) == "-15",
+        check(last_text(text, 4, 2) == "23 EVENING HORIZON" and last_text(text, 4, 78) == "+25" and last_text(text, 181, 78) == "-15",
               "after a restart: the same setup, the macros where they were")
         # a bank as twenty setups wrote it, with an edit: PULSE at 97 BPM
         old = bytearray(bk[:4 + 20 * SET])
@@ -396,13 +420,13 @@ def main():
         plain[SET + 85:SET + 88] = b"\0\0\0"
         (d / "plain").write_bytes(plain)
         _, text, _ = play(0, 2, -1, "", {"ORRERY_RECORD": str(d / "plain")}, verbose=True)
-        check(last_text(text, 63, 78) == "0" and last_text(text, 122, 78) == "0", "a record with those bytes zero: the macros at the setup's own")
+        check(last_text(text, 4, 78) == "0" and last_text(text, 181, 78) == "0", "a record with those bytes zero: the macros at the setup's own")
         # out of range, another layout, a scene the setup cannot be
         wild = bytearray(b)
         wild[SET + 85:SET + 88] = bytes((200, 90, 128))
         (d / "wild").write_bytes(wild)
         _, text, _ = play(0, 2, -1, "", {"ORRERY_RECORD": str(d / "wild")}, verbose=True)
-        check(last_text(text, 63, 78) == "0" and last_text(text, 122, 78) == "0" and last_text(text, 181, 78) == "0",
+        check(last_text(text, 4, 78) == "0" and last_text(text, 122, 78) == "0" and last_text(text, 181, 78) == "0",
               "macros out of range in a record: put back to 0")
         bad = bytearray(b)
         bad[0] ^= 0xFF
