@@ -327,6 +327,196 @@ static int ambient_chords(void)
     CHECK((bank.pattern[MD_BAND_CHORDS][0].step[0].payload & 0xffu) == 60u);
     return 0;
 }
+/* ---- BACKING: four chords round, a bass line in roles, the strings keeping common tones ---- */
+#define RO MD_BAND_ROLE_ROOT
+#define R3 MD_BAND_ROLE_THIRD
+#define R5 MD_BAND_ROLE_FIFTH
+#define R7 MD_BAND_ROLE_SEVENTH
+#define R8 MD_BAND_ROLE_OCTAVE
+#define AC MD_BAND_ROLE_ACCENT
+static const uint8_t LINE[MD_BAND_BASS_STEPS] = {RO | AC, R5, R7, R5, RO, R5, R8, R5, RO | AC, R5, R7, R5, R3, R5, R7, R5};
+static void backing_settings(md_band_settings_t *set)
+{
+    static const md_band_chord_t CH[4] = {{9, MD_BAND_CHORD_MIN9}, {5, MD_BAND_CHORD_MAJ7}, {2, MD_BAND_CHORD_MIN9}, {4, MD_BAND_CHORD_MIN7}};
+    memset(set, 0, sizeof *set);
+    set->scene = MD_BAND_SCENE_BACKING; set->chord_octave = 1; set->chord_bars = 2; set->bass_gate = 55;
+    for (uint32_t k = 0; k < 4; k++) set->chord[k] = CH[k];
+    memcpy(set->bass_role, LINE, sizeof LINE);
+    set->rhythm_keys = 1u << 6;                  /* Rock 1 */
+}
+static uint32_t sixteenth_frame(uint32_t n, uint32_t bpm)   /* ideal sample of a sixteenth, rounded up */
+{
+    uint64_t num = (uint64_t)n * 60u * MD_SAMPLE_RATE;
+    return (uint32_t)((num + 4u * bpm - 1u) / (4u * bpm));
+}
+static uint32_t chord_keys(const md_step_t *t, uint8_t *key)   /* a chord step's four keys (seq.c's rule) */
+{
+    static const uint8_t IV[MD_CHORD_COUNT][4] = {{0, 4, 7, 12}, {0, 3, 7, 12}, {0, 4, 7, 11}, {0, 3, 7, 10}, {0, 2, 7, 12},
+                                                  {0, 5, 7, 12}, {0, 7, 12, 19}, {0, 3, 10, 14}, {0, 4, 7, 14}};
+    if (!t->gate) return 0;
+    for (uint32_t i = 0; i < 4; i++)
+        key[i] = (uint8_t)((t->payload & 255u) + IV[MD_CHORD_QUALITY(t->payload)][i] + (i && (t->payload & MD_CHORD_RAISE(i)) ? 12u : 0u));
+    return 4;
+}
+static int run_backing(uint32_t frames)          /* as the module: the bass launched link by link, the chords turning alone */
+{
+    for (uint32_t at = 0; at < frames; at += 256) {
+        memset(out, 0, sizeof out);
+        if (md_session_render(&S, out, 256)) return 1;
+        md_session_snapshot_t snap;
+        if (md_session_snapshot(&S, &snap)) return 1;
+        int next = md_band_next_link(&chain, snap.position.quarter / 4u, snap.pattern[MD_BAND_BASS], snap.queued[MD_BAND_BASS], snap.requested[MD_BAND_BASS]);
+        md_command_t launch = {.kind = MD_CMD_LAUNCH, .track = MD_BAND_BASS, .arg = (uint8_t)next, .value = 0};
+        if (next >= 0 && md_session_submit(&S, &launch)) return 1;
+    }
+    return 0;
+}
+static int backing(void)
+{
+    const uint32_t bpm = 120;
+    md_band_settings_t set;
+    backing_settings(&set);
+    /* the roles: what a chord has no tone for is named, and no chord is a rest */
+    CHECK(md_band_role_interval(MD_BAND_CHORD_SUS4, R3) == 5 && md_band_role_interval(MD_BAND_CHORD_SUS2, R3) == 2);
+    CHECK(md_band_role_interval(MD_BAND_CHORD_ADD9, R7) == 9 && md_band_role_interval(MD_BAND_CHORD_MAJ, R7) == 9);
+    CHECK(md_band_role_interval(MD_BAND_CHORD_MAJ7, R7) == 11 && md_band_role_interval(MD_BAND_CHORD_MIN9, R7) == 10);
+    CHECK(md_band_role_interval(MD_BAND_CHORD_MIN9, R3 | AC) == 3 && md_band_role_interval(MD_BAND_CHORD_5TH, R3) == 7);
+    CHECK(md_band_role_interval(MD_BAND_CHORD_NONE, RO) < 0 && md_band_role_interval(MD_BAND_CHORD_MIN, 0) < 0);
+    CHECK(md_band_role_interval(MD_BAND_CHORD_MIN, 6) < 0 && md_band_role_interval(MD_BAND_CHORD_KINDS, RO) < 0);
+    CHECK(md_band_bass_key(9, MD_BAND_CHORD_MIN9, RO) == 33 && md_band_bass_key(5, MD_BAND_CHORD_MAJ7, RO) == 29);   /* A1, F1 */
+    CHECK(md_band_bass_key(4, MD_BAND_CHORD_MIN7, R8) == 52);                                                      /* the top: E3 */
+    for (uint32_t root = 0; root < 12; root++) for (uint32_t kind = 1; kind < MD_BAND_CHORD_KINDS; kind++)
+        for (uint32_t role = 1; role < MD_BAND_ROLES; role++) {
+            int key = md_band_bass_key(root, kind, role);
+            CHECK(key >= 29 && key <= 52);
+        }
+    CHECK(!start(&set, bpm));
+    CHECK(chain.links == 4 && chain.total_bars == 8 && chain.bars[0] == 2 && chain.bars[3] == 2);
+    static const uint8_t ROOT[4] = {33, 29, 38, 40};
+    static const int8_t THIRD[4] = {3, 4, 3, 3}, SEVENTH[4] = {10, 11, 10, 10};
+    for (uint32_t p = 0; p < 4; p++) {
+        const md_seq_pattern_t *bs = &bank.pattern[MD_BAND_BASS][p], *ch = &bank.pattern[MD_BAND_CHORDS][p];
+        CHECK(bs->meta.length == 16 && bs->meta.division == MD_DIV_16TH && bs->meta.mode == MD_PATTERN_MONO);
+        CHECK(ch->meta.length == 8 && ch->meta.division == MD_DIV_BAR && ch->meta.flags == MD_PATTERN_COMMON_TONES);
+        for (uint32_t k = 0; k < 16; k++) {
+            uint32_t role = LINE[k] & MD_BAND_ROLE_MASK;
+            int iv = role == RO ? 0 : role == R3 ? THIRD[p] : role == R5 ? 7 : role == R7 ? SEVENTH[p] : 12;
+            CHECK(bs->step[k].payload == (uint16_t)(ROOT[p] + iv) && bs->step[k].gate == 55 && bs->step[k].velocity);
+            CHECK(!(bs->step[k].flags & MD_STEP_ACCENT) == !(LINE[k] & AC));
+        }
+        for (uint32_t k = 0; k < 8; k++)
+            CHECK(ch->step[k].gate == 100 && !ch->step[k].flags && (ch->step[k].payload & 255u) % 12u == (uint32_t)set.chord[k / 2u].root);
+    }
+    /* played: nine bars and a little */
+    CHECK(!run_backing(bar_frame(9, bpm) + 512u));
+    {   /* the bass: every sixteenth on its sample, the key its chord's, accents on the ones marked, an off for each */
+        uint32_t n = 0, offs = 0;
+        for (uint32_t i = 0; i < prox[0].count; i++) {
+            const entry_t *e = &prox[0].log[i];
+            if (e->kind == MD_EVENT_NOTE_OFF) { offs++; continue; }
+            if (e->kind != MD_EVENT_NOTE_ON || n >= 144u) continue;
+            uint32_t chord = n / 32u % 4u, k = n % 16u;
+            CHECK(e->frame == sixteenth_frame(n, bpm));
+            CHECK(e->key == bank.pattern[MD_BAND_BASS][chord].step[k].payload);
+            CHECK(!(e->flags & MD_NOTE_ACCENT) == !(LINE[k] & AC));
+            n++;
+        }
+        printf("  bass: %u notes over nine bars, each on its sixteenth; %u offs\n", n, offs);
+        CHECK(n == 144u && offs >= n - 1u);
+    }
+    {   /* the strings: four voices from the first bar on; a bar on the same chord is no event; a change lets go of
+         * and strikes only what differs, on the bar line */
+        uint8_t now[4], was[4];
+        uint32_t i = 0, shared = 0;
+        for (uint32_t bar = 0; bar < 9u; bar++) {
+            uint32_t ons = 0, offs = 0, want_on = 0, want_off = 0, line = bar_frame(bar, bpm);
+            CHECK(chord_keys(&bank.pattern[MD_BAND_CHORDS][0].step[bar % 8u], now) == 4);
+            for (uint32_t a = 0; a < 4; a++) {
+                uint32_t in_was = 0, in_now = 0;
+                for (uint32_t b = 0; bar && b < 4; b++) { in_was |= now[a] == was[b]; in_now |= was[a] == now[b]; }
+                want_on += !in_was; want_off += bar && !in_now;
+                if (bar && (bar % 2u) == 0u) shared += in_was;
+            }
+            for (; i < prox[2].count && prox[2].log[i].frame < line + 256u; i++) {
+                const entry_t *e = &prox[2].log[i];
+                CHECK(e->frame == line);
+                if (e->kind == MD_EVENT_NOTE_ON) ons++; else if (e->kind == MD_EVENT_NOTE_OFF) offs++;
+            }
+            CHECK(ons == want_on && offs == want_off);
+            if (bar % 2u) CHECK(!ons && !offs);
+            memcpy(was, now, sizeof was);
+        }
+        printf("  strings: %u tones kept over four chord changes\n", shared);
+        CHECK(shared >= 2u);
+    }
+    CHECK(prox[3].count > 16u && prox[3].log[0].frame == 0);   /* the drums, from the first sample */
+    {   /* stopped: the band's notes are let go, a note the player holds is not */
+        md_note_token_t token = 0;
+        uint32_t lead_on = 0, lead_off = 0, held = 0;
+        CHECK(md_session_note_on(&S, MD_BAND_LEAD, MD_SOURCE_PANEL, 72, 100, 0, &token) == MD_OK && token);
+        CHECK(!run_backing(2048));
+        md_command_t stop = {.kind = MD_CMD_STOP};
+        CHECK(md_session_submit(&S, &stop) == MD_OK && !run_backing(1024));
+        for (uint32_t k = 0; k < prox[1].count; k++) { lead_on += prox[1].log[k].kind == MD_EVENT_NOTE_ON; lead_off += prox[1].log[k].kind == MD_EVENT_NOTE_OFF; }
+        for (uint32_t k = 0; k < MD_MAX_OWNED_NOTES; k++) held += S.seq.notes[k].used;
+        CHECK(lead_on == 1 && !lead_off && !held);
+        uint32_t on[3] = {0, 0, 0}, off[3] = {0, 0, 0};
+        for (uint32_t t = 0; t < 3; t += 2) for (uint32_t k = 0; k < prox[t].count; k++) {
+            on[t] += prox[t].log[k].kind == MD_EVENT_NOTE_ON; off[t] += prox[t].log[k].kind == MD_EVENT_NOTE_OFF;
+        }
+        printf("  stopped: bass %u on / %u off, strings %u on / %u off (the rest released as a source), the lead's note held\n", on[0], off[0], on[2], off[2]);
+    }
+    /* a bar a chord: the loop is four bars; a slot without a chord is a rest for both */
+    set.chord_bars = 1; set.chord[2].kind = MD_BAND_CHORD_NONE;
+    CHECK(md_band_build(&set, &bank, &chain, &report) == MD_OK && chain.total_bars == 4 && chain.bars[1] == 1);
+    CHECK(bank.pattern[MD_BAND_CHORDS][0].meta.length == 4 && !bank.pattern[MD_BAND_CHORDS][0].step[2].gate && bank.pattern[MD_BAND_CHORDS][0].step[3].gate);
+    for (uint32_t k = 0; k < 16; k++) CHECK(!bank.pattern[MD_BAND_BASS][2].step[k].gate && bank.pattern[MD_BAND_BASS][3].step[k].gate);
+    /* a drone: the root held through the bar, struck once */
+    backing_settings(&set);
+    for (uint32_t k = 1; k < 16; k++) set.bass_role[k] = RO | MD_BAND_ROLE_TIE;
+    set.bass_role[0] = RO;
+    CHECK(md_band_build(&set, &bank, &chain, &report) == MD_OK);
+    CHECK(!(bank.pattern[MD_BAND_BASS][0].step[0].flags & MD_STEP_TIE) && bank.pattern[MD_BAND_BASS][0].step[0].gate == 55);
+    for (uint32_t k = 1; k < 16; k++) CHECK(bank.pattern[MD_BAND_BASS][0].step[k].flags == MD_STEP_TIE && bank.pattern[MD_BAND_BASS][0].step[k].gate == 100);
+    set.bass_role[5] = R5 | MD_BAND_ROLE_TIE;   /* tied to another key: slid to */
+    CHECK(md_band_build(&set, &bank, &chain, &report) == MD_OK && bank.pattern[MD_BAND_BASS][0].step[5].flags == MD_STEP_SLIDE);
+    return 0;
+}
+/* A layer that is off is silent and in time: its patterns keep their lengths. Bass and drums brought back by a bank
+ * published for the bar line start on that line's sample, on the chord the loop has come to. */
+static int layers(void)
+{
+    const uint32_t bpm = 125;
+    md_band_settings_t set;
+    backing_settings(&set);
+    set.fx[0] = (md_band_fx_event_t){4, 1, 10, 100, 0};
+    CHECK(md_band_build(&set, &bank, &chain, &report) == MD_OK && bank.lock_count == 1);
+    uint8_t drum_len = bank.pattern[MD_BAND_DRUMS][0].meta.length, drum_div = bank.pattern[MD_BAND_DRUMS][0].meta.division;
+    set.off = MD_BAND_LAYER_BASS | MD_BAND_LAYER_DRUMS | MD_BAND_LAYER_AIR;
+    CHECK(!start(&set, bpm));
+    CHECK(bank.pattern[MD_BAND_DRUMS][0].meta.length == drum_len && bank.pattern[MD_BAND_DRUMS][0].meta.division == drum_div && !bank.lock_count);
+    for (uint32_t p = 0; p < 4; p++) for (uint32_t k = 0; k < 64; k++)
+        CHECK(!bank.pattern[MD_BAND_BASS][p].step[k].gate && !bank.pattern[MD_BAND_DRUMS][p].step[k].gate && !bank.pattern[MD_BAND_FX][p].step[k].gate);
+    CHECK(bank.pattern[MD_BAND_CHORDS][0].step[0].gate);
+    CHECK(!run_backing(bar_frame(2, bpm) + 9000u));   /* into the third bar: the strings alone */
+    CHECK(!prox[0].count && !prox[3].count && prox[2].count >= 4u);
+    set.off = 0;
+    md_seq_bank_t *edit = md_session_edit_bank(&S);
+    md_band_chain_t c2;
+    CHECK(edit && md_band_build(&set, edit, &c2, &report) == MD_OK && md_session_publish_bank_at_bar(&S) == MD_OK);
+    CHECK(!run_backing(bar_frame(4, bpm) - bar_frame(2, bpm)));
+    CHECK(prox[0].count && prox[3].count);
+    CHECK(prox[0].log[0].frame == bar_frame(3, bpm) && prox[3].log[0].frame == bar_frame(3, bpm));
+    CHECK(prox[0].log[0].key == 29u);            /* the fourth bar is the second chord's: F */
+    printf("  bass and drums back on bar 4's first sample (%u), on the loop's chord\n", prox[0].log[0].frame);
+    /* every scene takes the layers */
+    md_band_settings_t amb = {.scene = MD_BAND_SCENE_AMBIENT, .amb_arp = 1, .chord_octave = 1, .off = MD_BAND_LAYER_STRINGS | MD_BAND_LAYER_AIR};
+    for (uint32_t k = 0; k < 8; k++) amb.chord[k] = AMB_DRIFT[k];
+    CHECK(md_band_build(&amb, &bank, &chain, &report) == MD_OK);
+    for (uint32_t k = 0; k < 64; k++) CHECK(!bank.pattern[MD_BAND_CHORDS][0].step[k].gate && !bank.pattern[MD_BAND_FX][0].step[k].gate);
+    CHECK(bank.pattern[MD_BAND_BASS][0].step[0].gate);
+    return 0;
+}
 /* the effect sequence: twelve droplets and two chirps over sixteen bars, as the module's DROPLETS pattern */
 static const md_band_fx_event_t FX_TEST[MD_BAND_FX_EVENTS] = {
     {6, 1, 11, 70, 0}, {12, 1, 13, 70, 0}, {20, 1, 10, 70, 0}, {26, 1, 12, 70, 0}, {42, 1, 10, 70, 0}, {48, 1, 14, 70, 0}, {54, 1, 11, 70, 0},
@@ -509,6 +699,8 @@ int main(void)
     RUN(ambient_chords);
     RUN(voicings_and_phrases);
     RUN(own_sequences);
+    RUN(backing);
+    RUN(layers);
     RUN(bass_and_chords);
     RUN(drums);
     return 0;

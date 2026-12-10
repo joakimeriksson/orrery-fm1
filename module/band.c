@@ -9,7 +9,8 @@
 #define GATE_SHORT 25u
 #define GATE_LONG 75u
 static const uint8_t CHORD_QUALITY[MD_BAND_CHORD_KINDS] = {
-    0, MD_CHORD_MINOR, MD_CHORD_MAJOR, MD_CHORD_MINOR7, MD_CHORD_MAJOR7, MD_CHORD_SUS2, MD_CHORD_SUS4, MD_CHORD_FIFTH};
+    0, MD_CHORD_MINOR, MD_CHORD_MAJOR, MD_CHORD_MINOR7, MD_CHORD_MAJOR7, MD_CHORD_SUS2, MD_CHORD_SUS4, MD_CHORD_FIFTH,
+    MD_CHORD_MINOR9, MD_CHORD_ADD9};
 
 static void empty(md_seq_pattern_t *p, uint8_t mode, uint8_t length, uint8_t division)
 {
@@ -51,7 +52,7 @@ static void bass(md_seq_pattern_t *p, const arp_seq_t *s, int8_t transpose, md_b
 static uint16_t voiced(uint32_t root, uint32_t floor, uint8_t quality)
 {
     static const uint8_t IV[MD_CHORD_COUNT][4] = {{0, 4, 7, 12}, {0, 3, 7, 12}, {0, 4, 7, 11}, {0, 3, 7, 10}, {0, 2, 7, 12},
-                                                  {0, 5, 7, 12}, {0, 7, 12, 19}};   /* (seq.c's) */
+                                                  {0, 5, 7, 12}, {0, 7, 12, 19}, {0, 3, 10, 14}, {0, 4, 7, 14}};   /* (seq.c's) */
     uint16_t v = (uint16_t)(root | (uint16_t)(quality << 8));
     if (quality == MD_CHORD_FIFTH) return v;         /* (open as it is: raised, its fifth would land on its twelfth) */
     for (uint32_t i = 1; i < 4u; i++) if (root + IV[quality][i] < floor + 12u) v |= MD_CHORD_RAISE(i);
@@ -140,8 +141,9 @@ static uint32_t amb_root(const md_band_settings_t *s, uint32_t i)
 }
 static uint32_t amb_tones(uint8_t kind, uint8_t *iv)   /* the chord's tones within an octave */
 {
-    static const uint8_t T[MD_CHORD_COUNT][4] = {{0, 4, 7}, {0, 3, 7}, {0, 4, 7, 11}, {0, 3, 7, 10}, {0, 2, 7}, {0, 5, 7}, {0, 7}};
-    static const uint8_t N[MD_CHORD_COUNT] = {3, 3, 4, 4, 3, 3, 2};
+    static const uint8_t T[MD_CHORD_COUNT][4] = {{0, 4, 7}, {0, 3, 7}, {0, 4, 7, 11}, {0, 3, 7, 10}, {0, 2, 7}, {0, 5, 7}, {0, 7},
+                                                 {0, 3, 7, 10}, {0, 4, 7}};   /* (a ninth is over the octave: a run leaves it out) */
+    static const uint8_t N[MD_CHORD_COUNT] = {3, 3, 4, 4, 3, 3, 2, 4, 3};
     for (uint32_t i = 0; i < N[kind]; i++) iv[i] = T[kind][i];
     return N[kind];
 }
@@ -207,7 +209,7 @@ uint32_t md_band_fx_key(const md_band_settings_t *s, uint32_t degree)
     for (uint32_t k = 0; s && k < MD_BAND_LINKS; k++)
         if (s->chord[k].kind != MD_BAND_CHORD_NONE && s->chord[k].kind < MD_BAND_CHORD_KINDS) {
             root = s->chord[k].root % 12u;
-            major = s->chord[k].kind == MD_BAND_CHORD_MAJ || s->chord[k].kind == MD_BAND_CHORD_MAJ7;
+            major = s->chord[k].kind == MD_BAND_CHORD_MAJ || s->chord[k].kind == MD_BAND_CHORD_MAJ7 || s->chord[k].kind == MD_BAND_CHORD_ADD9;
             break;
         }
     return 60u + root + 12u * (degree / 5u) + PENTA[major][degree % 5u];
@@ -284,6 +286,83 @@ static void ambient(const md_band_settings_t *s, md_seq_bank_t *b, md_band_chain
     drums(&b->pattern[MD_BAND_DRUMS][0], s, r);   /* soft drums: the rhythm keys, as BAND (none: no drums) */
     for (uint32_t p = 1; p < MD_PATTERNS_PER_TRACK; p++) b->pattern[MD_BAND_DRUMS][p] = b->pattern[MD_BAND_DRUMS][0];
 }
+static void lead_song(const md_band_settings_t *s, md_seq_bank_t *b);
+/* BACKING (band.h). */
+int md_band_role_interval(uint32_t kind, uint32_t role)
+{
+    static const int8_t THIRD[MD_BAND_CHORD_KINDS] = {-1, 3, 4, 3, 4, 2, 5, 7, 3, 4};
+    static const int8_t SEVENTH[MD_BAND_CHORD_KINDS] = {-1, 10, 9, 10, 11, 10, 10, 10, 10, 9};
+    if (kind == MD_BAND_CHORD_NONE || kind >= MD_BAND_CHORD_KINDS) return -1;
+    switch (role & MD_BAND_ROLE_MASK) {
+    case MD_BAND_ROLE_ROOT: return 0;
+    case MD_BAND_ROLE_THIRD: return THIRD[kind];
+    case MD_BAND_ROLE_FIFTH: return 7;
+    case MD_BAND_ROLE_SEVENTH: return SEVENTH[kind];
+    case MD_BAND_ROLE_OCTAVE: return 12;
+    default: return -1;
+    }
+}
+int md_band_bass_key(uint32_t root, uint32_t kind, uint32_t role)
+{
+    int iv = md_band_role_interval(kind, role);
+    return iv < 0 ? -1 : 29 + (int)((root % 12u + 7u) % 12u) + iv;   /* the root between F1 and E2 */
+}
+static void backing(const md_band_settings_t *s, md_seq_bank_t *b, md_band_chain_t *c, md_band_report_t *r)
+{
+    uint32_t bars = s->chord_bars == 1u ? 1u : 2u, gate = s->bass_gate >= 10u && s->bass_gate <= 100u ? s->bass_gate : 50u;
+    c->links = MD_BAND_BACKING_CHORDS;
+    c->total_bars = (uint8_t)(MD_BAND_BACKING_CHORDS * bars);
+    for (uint32_t p = 0; p < MD_PATTERNS_PER_TRACK; p++) {
+        md_seq_pattern_t *ch = &b->pattern[MD_BAND_CHORDS][p], *bs = &b->pattern[MD_BAND_BASS][p];
+        uint8_t kind = s->chord[p].kind;
+        c->bars[p] = (uint8_t)bars;
+        empty(ch, MD_PATTERN_CHORD, (uint8_t)(MD_BAND_BACKING_CHORDS * bars), MD_DIV_BAR);
+        ch->meta.flags = MD_PATTERN_COMMON_TONES;
+        for (uint32_t k = 0; k < MD_BAND_BACKING_CHORDS * bars; k++) {   /* a step a bar: what stays, stays (no tie) */
+            uint32_t i = k / bars, root = amb_root(s, i);
+            if (s->chord[i].kind == MD_BAND_CHORD_NONE || s->chord[i].kind >= MD_BAND_CHORD_KINDS) continue;
+            ch->step[k] = (md_step_t){.payload = voiced(root, root - (s->chord[i].root % 12u + 7u) % 12u, CHORD_QUALITY[s->chord[i].kind]),
+                                      .velocity = 80, .gate = 100, .probability = 100};
+        }
+        empty(bs, MD_PATTERN_MONO, MD_BAND_BASS_STEPS, MD_DIV_16TH);
+        for (uint32_t k = 0; k < MD_BAND_BASS_STEPS; k++) {
+            uint8_t v = s->bass_role[k], before = s->bass_role[(k + MD_BAND_BASS_STEPS - 1u) % MD_BAND_BASS_STEPS];
+            int key = md_band_bass_key(s->chord[p].root, kind, v), was = md_band_bass_key(s->chord[p].root, kind, before);
+            md_step_t *t = &bs->step[k];
+            if (key < 0) continue;
+            *t = (md_step_t){.payload = (uint16_t)key, .velocity = 100, .gate = (uint8_t)gate, .probability = 100};
+            if (v & MD_BAND_ROLE_ACCENT) t->flags |= MD_STEP_ACCENT;
+            if ((v & MD_BAND_ROLE_TIE) && was >= 0) {   /* (after a rest it is a note like any) */
+                t->flags |= was == key ? MD_STEP_TIE : MD_STEP_SLIDE;
+                t->gate = 100;
+            }
+        }
+        if (p == 0) drums(&b->pattern[MD_BAND_DRUMS][0], s, r);
+        else b->pattern[MD_BAND_DRUMS][p] = b->pattern[MD_BAND_DRUMS][0];
+    }
+    {   /* the effect sequence as BAND's: one eight-bar pattern under the chords */
+        md_seq_pattern_t *fx = &b->pattern[MD_BAND_FX][0];
+        uint8_t lock[64] = {0};
+        empty(fx, MD_PATTERN_MONO, 64, MD_DIV_8TH);
+        fx_events(s, fx, lock, 0, 64u);
+        fx_locks(b, 0, lock);
+    }
+}
+/* the layers that are off: their steps empty, their patterns as long as they were */
+static void silence(md_seq_bank_t *b, uint32_t track)
+{
+    for (uint32_t p = 0; p < MD_PATTERNS_PER_TRACK; p++)
+        for (uint32_t k = 0; k < MD_STEPS_PER_PATTERN; k++) b->pattern[track][p].step[k] = (md_step_t){.probability = 100};
+}
+static int finish(const md_band_settings_t *s, md_seq_bank_t *b)
+{
+    if (s->off & MD_BAND_LAYER_STRINGS) silence(b, MD_BAND_CHORDS);
+    if (s->off & MD_BAND_LAYER_BASS) silence(b, MD_BAND_BASS);
+    if (s->off & MD_BAND_LAYER_DRUMS) silence(b, MD_BAND_DRUMS);
+    if (s->off & MD_BAND_LAYER_AIR) { silence(b, MD_BAND_FX); b->lock_count = 0; }   /* (the box's kit locks are the only ones) */
+    if (s->song_on) lead_song(s, b);
+    return md_seq_bank_validate(b);
+}
 /* the player's sequences as the lead's four patterns */
 static void lead_song(const md_band_settings_t *s, md_seq_bank_t *b)
 {
@@ -341,8 +420,11 @@ int md_band_build(const md_band_settings_t *s, md_seq_bank_t *b, md_band_chain_t
         for (uint32_t p = 0; p < MD_PATTERNS_PER_TRACK; p++) empty(&b->pattern[t][p], MD_PATTERN_MONO, 16, MD_DIV_16TH);
     if (s->scene == MD_BAND_SCENE_AMBIENT) {
         ambient(s, b, c, r);
-        if (s->song_on) lead_song(s, b);
-        return md_seq_bank_validate(b);
+        return finish(s, b);
+    }
+    if (s->scene == MD_BAND_SCENE_BACKING) {
+        backing(s, b, c, r);
+        return finish(s, b);
     }
     const arp_seq_t *q = &ARP_SEQS[s->bass_seq % ARP_N_SEQS];
     c->links = q->n_chain ? (uint8_t)(q->n_chain < MD_PATTERNS_PER_TRACK ? q->n_chain : MD_PATTERNS_PER_TRACK) : 1u;
@@ -365,8 +447,7 @@ int md_band_build(const md_band_settings_t *s, md_seq_bank_t *b, md_band_chain_t
         fx_events(s, fx, lock, 0, 64u);
         fx_locks(b, 0, lock);
     }
-    if (s->song_on) lead_song(s, b);
-    return md_seq_bank_validate(b);
+    return finish(s, b);
 }
 
 uint32_t md_band_link_at(const md_band_chain_t *c, uint32_t bar)

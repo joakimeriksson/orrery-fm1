@@ -23,7 +23,7 @@ WORK.json is live progress (`python3 tools/work.py status`), and work/agents/ ho
 - The player's own sequences and song (`seq_t` in `module/orrery.c`, `lead_song()` and `md_band_song_at()` in
   `module/band.c`): four sequences of sixteen steps a setup on the lead track, the STEPS and SONG pages. The setup in
   hand is saved with the settings record (the two are exactly its 240 bytes); every setup's in bank 2 on SAVE.
-- `module/setups.h` — the factory setups (twenty) and the effect patterns, one named-field block each: edit style
+- `module/setups.h` — the factory setups (twenty-five; 21 on are the BACKING scenes: four chords, a bass line in roles, sections) and the effect patterns, one named-field block each: edit style
   sets there. `tools/listen.py` (`uv run --with numpy --with pillow tools/listen.py [SETUP ...] [--png]`) renders the
   module itself natively (`tools/render_setups.c`, a second a setup) and prints each part's level, pitch classes and
   the mix's bands: balance and check keys with it before the emulator. Changing `set_t`'s layout needs new
@@ -41,7 +41,7 @@ The toolchain lives in fm1-harbor (Docker on this Mac; the compiler is emulated,
 
     cd ~/work/fm1-harbor-proc && PYTHON=$HOME/work/fm1-harbor/.venv/bin/python3 \
       HB_MOUNT=$HOME/work/orrery-fm1 ./build.sh --no-package \
-      --modules cs1,scintilla,$HOME/work/orrery-fm1/module
+      --only --modules cs1,$HOME/work/orrery-fm1/module
 
 - The module comes out as `build/modules/module.dock` (named after the directory); the emulator image is
   `build/fm1-dock_xip.bin`. A quick syntax check on the Mac without Docker:

@@ -3,7 +3,7 @@
 #include <stddef.h>
 
 static const uint8_t chord[MD_CHORD_COUNT][4]={
-    {0,4,7,12},{0,3,7,12},{0,4,7,11},{0,3,7,10},{0,2,7,12},{0,5,7,12},{0,7,12,19}
+    {0,4,7,12},{0,3,7,12},{0,4,7,11},{0,3,7,10},{0,2,7,12},{0,5,7,12},{0,7,12,19},{0,3,10,14},{0,4,7,14}
 };
 static int pos_valid(md_position_t p){return !p.reserved && p.unit<MD_UNITS_PER_QUARTER;}
 int md_seq_bank_validate(const md_seq_bank_t *b)
@@ -14,7 +14,8 @@ int md_seq_bank_validate(const md_seq_bank_t *b)
     for(uint32_t t=0;t<MD_TRACKS;t++)for(uint32_t p=0;p<MD_PATTERNS_PER_TRACK;p++){
         const md_seq_pattern_t *pat=&b->pattern[t][p];const md_pattern_meta_t *m=&pat->meta;
         if(!m->length || m->length>64 || m->division>MD_DIV_BAR || m->swing<50 || m->swing>75 ||
-            m->transpose < -48 || m->transpose>48 || m->mode>MD_PATTERN_DRUM || m->flags || m->reserved ||
+            m->transpose < -48 || m->transpose>48 || m->mode>MD_PATTERN_DRUM || m->reserved ||
+            (m->flags && (m->flags!=MD_PATTERN_COMMON_TONES || m->mode!=MD_PATTERN_CHORD)) ||
             (m->mode==MD_PATTERN_DRUM && m->transpose))return MD_ERR_RANGE;
         for(uint32_t k=0;k<MD_STEPS_PER_PATTERN;k++){
             const md_step_t *s=&pat->step[k];
@@ -25,7 +26,7 @@ int md_seq_bank_validate(const md_seq_bank_t *b)
             if(m->mode==MD_PATTERN_DRUM){
                 if((s->payload & 0xc000u) || (s->flags & (MD_STEP_TIE|MD_STEP_SLIDE)))return MD_ERR_RANGE;
             }else if(m->mode==MD_PATTERN_MONO){if(s->payload>127)return MD_ERR_RANGE;}
-            else if((s->payload & 255u)>127 || ((s->payload>>8)&7u)>=MD_CHORD_COUNT || (s->payload & 0xc000u) || (s->flags & MD_STEP_SLIDE))return MD_ERR_RANGE;
+            else if((s->payload & 255u)>127 || MD_CHORD_QUALITY(s->payload)>=MD_CHORD_COUNT || (s->payload & 0x8000u) || (s->flags & MD_STEP_SLIDE))return MD_ERR_RANGE;
         }
     }
     for(uint32_t i=0;i<b->lock_count;i++){
@@ -161,6 +162,8 @@ typedef struct {
     md_position_t on,off;
     uint8_t mode,trigger;
     int8_t transpose;
+    uint8_t common,kept; /* a chord pattern that keeps common tones; bit i: tone i is held on from the chord before */
+    md_note_token_t kept_token[4];
 } step_plan_t;
 static int prepare(md_seq_t *s,uint8_t track,uint32_t offset,step_plan_t *plan)
 {
@@ -206,7 +209,8 @@ static int prepare(md_seq_t *s,uint8_t track,uint32_t offset,step_plan_t *plan)
         s->notes[i].off=on;s->notes[i].cleanup=1;predecessor=1;
     }
     md_step_t planned=*step;if(slide && !predecessor)planned.flags&=(uint8_t)~MD_STEP_SLIDE;
-    *plan=(step_plan_t){.step=planned,.on=on,.off=off,.mode=p->meta.mode,.trigger=1,.transpose=p->meta.transpose};
+    *plan=(step_plan_t){.step=planned,.on=on,.off=off,.mode=p->meta.mode,.trigger=1,.transpose=p->meta.transpose,
+        .common=p->meta.mode==MD_PATTERN_CHORD && (p->meta.flags & MD_PATTERN_COMMON_TONES)};
     (void)offset;return MD_OK;
 }
 static int token_exists(const md_seq_t *s,md_note_token_t token)
@@ -225,8 +229,29 @@ static int trigger_note(md_seq_t *s,uint8_t track,const step_plan_t *p,int32_t k
     if(p->step.flags & MD_STEP_ACCENT)e.flags|=MD_NOTE_ACCENT;
     if(p->step.flags & MD_STEP_SLIDE)e.flags|=MD_NOTE_SLIDE;
     int status=add(s,e,MD_SEQ_TRIGGER);if(status)return status;
-    s->notes[slot]=(md_seq_note_t){.off=p->off,.token=token,.used=1,.track=track};
+    s->notes[slot]=(md_seq_note_t){.off=p->off,.token=token,.used=1,.track=track,.key=(uint8_t)key};
     md_seq_track_t *t=&s->track[track];if(t->last_count<4)t->last[t->last_count++]=token;return MD_OK;
+}
+static int32_t chord_key(const step_plan_t *p,uint32_t i)
+{
+    /* MD_CHORD_RAISE: tone i (1..3) an octave up, an open voicing (the root stays) */
+    int32_t up=i && (p->step.payload & MD_CHORD_RAISE(i))?12:0;
+    return (int32_t)(p->step.payload & 255u)+(int32_t)p->transpose+chord[MD_CHORD_QUALITY(p->step.payload)][i]+up;
+}
+/* MD_PATTERN_COMMON_TONES, before the note-offs of this timestamp are made: a tone of the new chord that a note of
+ * this track holds until exactly now goes on to the new step's end instead (one note a tone, one tone a note). */
+static void keep_common(md_seq_t *s,uint8_t track,step_plan_t *p)
+{
+    if(!p->trigger || !p->common)return;
+    for(uint32_t i=0;i<4;i++){
+        int32_t key=chord_key(p,i);
+        for(uint32_t n=0;n<MD_MAX_OWNED_NOTES;n++){
+            md_seq_note_t *note=&s->notes[n];
+            if(!note->used || note->track!=track || note->cleanup || (int32_t)note->key!=key ||
+                note->off.quarter!=p->on.quarter || note->off.unit!=p->on.unit)continue;
+            note->off=p->off;p->kept|=(uint8_t)(1u<<i);p->kept_token[i]=note->token;break;
+        }
+    }
 }
 static int triggers(md_seq_t *s,uint8_t track,const step_plan_t *p)
 {
@@ -239,12 +264,12 @@ static int triggers(md_seq_t *s,uint8_t track,const step_plan_t *p)
         }
         return MD_OK;
     }
-    int32_t root=(int32_t)(p->step.payload & 255u)+(int32_t)p->transpose;
-    if(p->mode==MD_PATTERN_MONO)return trigger_note(s,track,p,root);
+    if(p->mode==MD_PATTERN_MONO)return trigger_note(s,track,p,(int32_t)(p->step.payload & 255u)+(int32_t)p->transpose);
     for(uint32_t i=0;i<4;i++){
-        /* MD_CHORD_RAISE: tone i (1..3) an octave up, an open voicing (the root stays) */
-        int32_t up=i && (p->step.payload & (1u<<(10u+i)))?12:0;
-        int status=trigger_note(s,track,p,root+chord[(p->step.payload>>8)&7u][i]+up);if(status)return status;
+        if(p->kept & (1u<<i)){
+            md_seq_track_t *t=&s->track[track];if(t->last_count<4)t->last[t->last_count++]=p->kept_token[i];continue;
+        }
+        int status=trigger_note(s,track,p,chord_key(p,i));if(status)return status;
     }
     return MD_OK;
 }
@@ -261,6 +286,7 @@ static int build_batch(md_seq_t *s,uint32_t offset)
         }
         if(due(s,track->next,offset)){int status=prepare(s,t,offset,&plans[t]);if(status)return status;}
     }
+    for(uint8_t t=0;t<MD_TRACKS;t++)keep_common(s,t,&plans[t]);
     for(uint32_t i=0;i<MD_MAX_OWNED_NOTES;i++)if(s->notes[i].used && due(s,s->notes[i].off,offset)){
         md_seq_note_t *n=&s->notes[i];md_event_t e={.kind=MD_EVENT_NOTE_OFF,.track=n->track,.source=n->track,.token=n->token};
         int status=add(s,e,n->cleanup?MD_SEQ_LEGATO_CLEANUP:MD_SEQ_RELEASE);if(status)return status;*n=(md_seq_note_t){0};

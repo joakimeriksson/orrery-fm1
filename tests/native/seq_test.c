@@ -120,7 +120,7 @@ static int chords_drums_ties_and_slide(void)
     for(uint32_t i=0;i<log.count;i++){const md_event_t *e=&log.row[i].event.timed.event;
         if(e->kind==MD_EVENT_NOTE_ON){CHECK(n<4 && e->data.note.key==open[n]);n++;}}
     CHECK(n==4);}
-    p->step[0].payload|=0x4000u;CHECK(md_seq_bank_validate(&f.bank)==MD_ERR_RANGE);
+    p->step[0].payload|=0x8000u;CHECK(md_seq_bank_validate(&f.bank)==MD_ERR_RANGE);
     defaults(&f);p=&f.bank.pattern[0][0];p->step[0].payload=48;p->step[0].gate=1;
     p->step[1].payload=55;p->step[1].gate=50;p->step[1].flags=MD_STEP_SLIDE;
     CHECK(!start(&f));memset(&log,0,sizeof log);CHECK(run(&f,6000,255,&log,0)==MD_OK);
@@ -274,9 +274,56 @@ static int validation_failures_and_silent_catchup_bound(void)
     while((status=md_seq_next(&f.seq,&e))>0){CHECK(e.timed.event.kind==MD_EVENT_SOURCE_RELEASE);events++;}
     CHECK(!status && events==MD_TRACKS);return 0;
 }
+/* A chord pattern that keeps common tones: A minor 9 (A C G B) to F major 7 (F A C E) lets go of G and B and strikes
+ * F and E, the A and the C sound on; the same chord again is no event at all; without the flag every chord is four
+ * offs and four ons. The two four-voice ninths play root, third, seventh, ninth and root, third, fifth, ninth. */
+static int common_tones_and_ninths(void)
+{
+    static log_t log;
+    for(uint32_t keep=0;keep<2;keep++){
+        fixture_t f;defaults(&f);
+        md_seq_pattern_t *p=&f.bank.pattern[0][0];p->meta.mode=MD_PATTERN_CHORD;p->meta.flags=keep?MD_PATTERN_COMMON_TONES:0;
+        p->step[0]=(md_step_t){.payload=57u|(MD_CHORD_MINOR9<<8),.velocity=90,.gate=100,.probability=100};
+        p->step[1]=(md_step_t){.payload=53u|(MD_CHORD_MAJOR7<<8),.velocity=90,.gate=100,.probability=100};
+        p->step[2]=p->step[1];
+        CHECK(md_seq_bank_validate(&f.bank)==MD_OK && !start(&f));memset(&log,0,sizeof log);
+        CHECK(run(&f,16000,17,&log,0)==MD_OK);          /* three steps of 5512.5 samples, not the wrap */
+        const uint8_t first[]={57,60,67,71},kept[]={53,64},all[]={53,57,60,64};uint32_t n=0,offs[3]={0,0,0};
+        for(uint32_t i=0;i<log.count;i++){
+            const md_event_t *e=&log.row[i].event.timed.event;uint32_t at=log.row[i].sample<5000?0u:log.row[i].sample<11000?1u:2u;
+            if(e->kind==MD_EVENT_NOTE_OFF)offs[at]++;
+            if(e->kind!=MD_EVENT_NOTE_ON)continue;
+            if(n<4){CHECK(at==0 && e->data.note.key==first[n]);}
+            else if(keep){CHECK(n<6 && at==1 && e->data.note.key==kept[n-4]);}
+            else CHECK(n<12 && at==1u+(n-4)/4u && e->data.note.key==all[n%4]);
+            n++;
+        }
+        CHECK(n==(keep?6u:12u) && !offs[0] && offs[1]==(keep?2u:4u) && offs[2]==(keep?0u:4u));
+        uint32_t held=0;for(uint32_t i=0;i<MD_MAX_OWNED_NOTES;i++)held+=f.seq.notes[i].used;
+        CHECK(held==4 && f.seq.track[0].last_count==4);  /* four sound, and the step holds all four (a tie would extend them) */
+        /* round to the first chord: the A and the C stay again; a mute lets everything go */
+        memset(&log,0,sizeof log);CHECK(run(&f,1000,64,&log,0)==MD_OK);
+        CHECK(count_kind(&log,MD_EVENT_NOTE_ON)==(keep?2u:4u) && count_kind(&log,MD_EVENT_NOTE_OFF)==(keep?2u:4u));
+        CHECK(md_seq_mute(&f.seq,0,1)==MD_OK);memset(&log,0,sizeof log);CHECK(run(&f,64,64,&log,0)==MD_OK);
+        CHECK(count_kind(&log,MD_EVENT_SOURCE_RELEASE)==1);
+        held=0;for(uint32_t i=0;i<MD_MAX_OWNED_NOTES;i++)held+=f.seq.notes[i].used;CHECK(!held);
+    }
+    fixture_t f;defaults(&f);md_seq_pattern_t *p=&f.bank.pattern[0][0];
+    p->meta.flags=MD_PATTERN_COMMON_TONES;CHECK(md_seq_bank_validate(&f.bank)==MD_ERR_RANGE);   /* a chord pattern's only */
+    p->meta.mode=MD_PATTERN_CHORD;for(uint32_t k=0;k<64;k++)p->step[k].payload=60;
+    CHECK(md_seq_bank_validate(&f.bank)==MD_OK);p->meta.flags=2;CHECK(md_seq_bank_validate(&f.bank)==MD_ERR_RANGE);
+    p->meta.flags=0;p->step[0]=(md_step_t){.payload=60u|(MD_CHORD_ADD9<<8),.velocity=90,.gate=50,.probability=100};
+    CHECK(md_seq_bank_validate(&f.bank)==MD_OK && !start(&f));memset(&log,0,sizeof log);CHECK(run(&f,100,17,&log,0)==MD_OK);
+    {const uint8_t add9[]={60,64,67,74};uint32_t n=0;
+    for(uint32_t i=0;i<log.count;i++){const md_event_t *e=&log.row[i].event.timed.event;
+        if(e->kind==MD_EVENT_NOTE_ON){CHECK(n<4 && e->data.note.key==add9[n]);n++;}}
+    CHECK(n==4);}
+    p->step[0].payload=60u|(MD_CHORD_COUNT<<8);CHECK(md_seq_bank_validate(&f.bank)==MD_ERR_RANGE);
+    return 0;
+}
 int main(void)
 {
-    RUN(division_and_partition_timing);RUN(chords_drums_ties_and_slide);RUN(chance_swing_odd_loops_and_invalid_pitch);
+    RUN(division_and_partition_timing);RUN(chords_drums_ties_and_slide);RUN(common_tones_and_ninths);RUN(chance_swing_odd_loops_and_invalid_pitch);
     RUN(locks_restore_live_base_and_stop);RUN(queued_immediate_and_stopped_launch);RUN(source_stop_preserves_live_note);
     RUN(slide_without_predecessor_and_length_edit);RUN(validation_failures_and_silent_catchup_bound);return 0;
 }

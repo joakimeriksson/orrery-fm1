@@ -41,7 +41,7 @@ page: read them, they change with the page.
 
 | Control | What it does |
 | --- | --- |
-| **EDIT**, **GLO**, **ENV**, **LFO** | open the STRINGS, LEAD, BASS and DRUMS pages |
+| **EDIT**, **GLO**, **ENV**, **LFO** | open the STRINGS, LEAD, BASS and DRUMS pages. **GLO** again is the PLAY page |
 | **SEQ** | CHORDS, then round: STEPS (your own sequences) and SONG (their order) |
 | **FX** | the effect pages, round: MIX, PARTS, FX SEQ, ECHO. Held, it is a shift key (see [FX held](#fx-held-the-sweep-and-the-phasers)) |
 | **KNOB1..4** | the four values named on the screen |
@@ -85,13 +85,16 @@ page: read them, they change with the page.
 ## Scenes
 
 A scene is a whole setting: the key and chords, every sound, the rhythm, the levels, the echo and the hall. There are
-twenty. **PRESETS** goes round them on any page.
+twenty-five. **PRESETS** goes round them on any page.
 
-Scenes are of two kinds, and the kind is fixed for each:
+Scenes are of three kinds, and the kind is fixed for each:
 
 - **AMBIENT** scenes play eight chords, two bars each, over a held bass. Nothing drives them, so they suit slow
   playing. The wind and the background parts belong to these.
 - **BAND** scenes play a bass line from the ARP 2600's sequencer with a chord on each of its links, and a rhythm.
+- **BACKING** scenes (21 on) are made to solo over. Four chords go round, one or two bars each. The strings hold
+  each chord and keep the notes two chords share. The bass plays a line of its own that follows the chords: change
+  a chord and the bass changes with it. The rhythm machine, the wind and the effects box play along.
 
 | | Scene | Kind | What you hear |
 | --- | --- | --- | --- |
@@ -115,6 +118,11 @@ Scenes are of two kinds, and the kind is fixed for each:
 | 18 | PRISM | ambient | the harmonic pluck, bubbles, phasers |
 | 19 | VESPER | ambient | a combo organ through its phaser |
 | 20 | AIRGLOW | ambient | a backing to play a tune over: phased strings, Slow Rock and Rock 2 together, wind and noise sweeps |
+| 21 | HIGH CLOUDS | backing | A minor, 120: phased strings, a bouncing bass, Slow Rock and Rock 2 together |
+| 22 | OPEN WATER | backing | D minor, 85: deep phased strings, a sparse bass, Rumba and Bossa Nova far back, waves and gulls |
+| 23 | EVENING HORIZON | backing | A minor, 85: low cellos, a plucked pulse that never stops, a rhythm barely there |
+| 24 | NIGHT TRANSIT | backing | E minor, 125: a chord a bar, a driving bass, Rock 3, bright violins |
+| 25 | BLUE ATMOSPHERE | backing | C minor, 65: no pulse at all. A pad in a vast hall, wind; the bass comes only in the LIFT |
 
 What you change in a scene stays with it while the unit is on. See [saving](#saving) for keeping it.
 
@@ -186,6 +194,46 @@ quick sweep; 1/16 keeps time with the tempo.
 A phaser for the lead is on [FX held](#fx-held-the-sweep-and-the-phasers), its echo on [ECHO](#echo-and-hall-fx-four-times)
 (or KNOB4 on PARTS), its reverb on [PARTS](#parts-fx-twice) (ALGORITHM).
 
+## Play (GLO twice)
+
+![The PLAY page](docs/manual/play.png)
+
+The page to perform from. The keys play the lead here, as on most pages. It works in every scene; the backings
+(21 on) are made for it.
+
+| Control | |
+| --- | --- |
+| SELECT | the SECTION to go to: INTRO, MAIN, LIFT, OUTRO |
+| ALGORITHM | the KEY, a semitone a click (not in BAND scenes, whose bass line has its own key) |
+| KNOB1 | MOTION: how far the slow filter sweeps go (the same value as on the MIX page) |
+| KNOB2 | ENERGY: the drums' level, the bass's level and how open the bass sounds |
+| KNOB3 | SPACE: more or less reverb and echo on the strings and the lead |
+| KNOB4 | BALANCE: up, the backing drops under your lead; down, the lead sinks into the backing |
+| SEL | the four knobs back to where the scene has them |
+
+**Sections.** A section is the same scene played with some of it left out:
+
+| Section | What plays |
+| --- | --- |
+| INTRO | strings, wind and the effects box |
+| MAIN | everything. PLAY always starts here unless you chose another first |
+| LIFT | everything, harder: the tambourine joins and the bass opens |
+| OUTRO | strings, wind and the effects box again |
+
+BLUE ATMOSPHERE has its own: its MAIN has no bass, its LIFT brings one in, its OUTRO is the pad alone.
+
+A section and a key change never cut in: they wait for **the next bar line**. Until then the screen shows what is
+waiting (`MAIN > LIFT`, `KEY A MIN > B MIN`) and the PLAY light blinks on the beat. Turn back before the line and
+nothing happens. A turn in the last beat of a bar lands a bar later. Bass and drums that were out come back on the
+line's first note, and the strings keep sounding through the change. The row of names under the key shows which
+layers the section plays; the number at the right is the bar of the loop and the beat.
+
+The key moves the scene's chords, so it is kept with the scene like any other change. The keys you play are not
+transposed. The section is not kept: a scene starts in MAIN.
+
+ENERGY, SPACE and BALANCE are offsets, from -50 to +50, on top of the scene's own levels. At 0 the scene sounds as
+it was made. They are kept with the scene.
+
 ## Bass (ENV)
 
 ![The BASS page](docs/manual/bass.png)
@@ -235,13 +283,15 @@ The row of boxes is the scene's chords. The one playing is lit while the scene r
 | --- | --- |
 | SELECT (or ALGORITHM) | move to a chord |
 | KNOB1 | ROOT: its note |
-| KNOB2 | KIND: none, MIN, MAJ, MIN7, MAJ7, SUS2, SUS4, 5TH |
+| KNOB2 | KIND: none, MIN, MAJ, MIN7, MAJ7, SUS2, SUS4, 5TH, MIN9, ADD9 |
 | KNOB3 | OCTAVE: the strings' octave, 0 .. 4 |
 | KNOB4 | STRINGS: their level |
 | REC | LATCH: while it is lit, pressing a key sets the chosen chord's root (a minor chord if there was none) |
 
 An AMBIENT scene plays all eight, two bars each. A BAND scene plays as many as its bass sequence has links (two or
-four); the rest are grey.
+four); the rest are grey. A BACKING scene plays the first four.
+
+MIN9 and ADD9 are played with four notes: root, third, seventh and ninth; root, third, fifth and ninth.
 
 ## Steps (SEQ twice)
 
@@ -382,7 +432,7 @@ The PARTS page shows the two phaser values on its last line. The strings have th
 
 - **The scene you are in is kept by itself**, with its sequences and song. Two seconds after any change the module
   stores where you are, so the unit comes back as you left it.
-- **Changes to the other scenes last until power-off** unless you press **SAVE**, which stores all twenty, each
+- **Changes to the other scenes last until power-off** unless you press **SAVE**, which stores all twenty-five, each
   with its sequences.
 - There is no way on the panel to get a factory scene back once you have saved over it.
 
@@ -509,4 +559,7 @@ CASCADES, CITY, FROST, GONGS, SWEEPS.
 - **Record what you play.** Notes go in a step at a time.
 - **The bass's SWEEP knob** and **the strings' COLOR switch** are shown but do nothing yet.
 - **A factory reset** of a saved scene.
+- **Editing a backing's bass line or its sections.** The BASS page shows the line (R the root, 3, 5, 7, 8 the octave,
+  - a rest); it is the scene's own. You change what it plays by changing the chords.
+- **More than four chords in a backing**, or a different number of bars for each.
 - **Editing the harmonic voice's or the Synthex's sounds.** You choose one; only its level changes.

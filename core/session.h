@@ -148,6 +148,8 @@ typedef struct {
     md_router_t router;
     md_transport_t clock;
     md_seq_t seq;
+    md_command_t bank_wait;                               /* a bank published for the next bar line */
+    uint8_t bank_waiting;
     md_mixer_t mixer;
     int32_t base[MD_SESSION_SLOTS][MD_SESSION_MAX_PARAMS];
     int32_t mix_base[MD_TRACKS][MD_MIX_TRACK_PARAM_COUNT];
@@ -187,6 +189,11 @@ int md_session_param(md_session_t *, uint8_t track, uint16_t target, int32_t val
  * a sound payload for the track's instrument and queues it (one in flight). */
 md_seq_bank_t *md_session_edit_bank(md_session_t *);
 int md_session_publish_bank(md_session_t *);
+/* The same, but while the sequencer runs the swap waits for the next bar line: it is made in the block that line
+ * falls in, before any of the block's steps (no step of a pattern lies between a block's start and a bar line in
+ * it), so the new bank plays from the bar's first step and the old one to its last. Stopped, or the transport
+ * stopped while it waits: at once. The publish is pending (and the staging closed) until then. */
+int md_session_publish_bank_at_bar(md_session_t *);
 int md_session_stage_sound(md_session_t *, uint8_t track, uint16_t version, const uint8_t *src,
                            uint32_t bytes);
 /* MAIN. Bits: 1 bank swap pending, 2 sound pending. */

@@ -147,6 +147,46 @@ static int refused_releases_never_strand(void)
     return 0;
 }
 
+/* A bank published for the bar line: the old one plays to the bar's last step, the new one from the first step of
+ * the next bar, on its sample; stopped, or stopped while it waits, it is swapped at once. */
+static int bank_at_the_bar_line(void)
+{
+    empty_bank(&bank);
+    for (uint32_t k = 0; k < 16; k++) note(&bank, 0, 0, k, 60, 50);
+    CHECK(!setup(&bank));
+    CHECK(command(MD_CMD_START, 0, 0, 0) == MD_OK);
+    for (uint32_t b = 0; b < 40; b++) CHECK(!run(256));
+    md_seq_bank_t *edit = md_session_edit_bank(&S);
+    CHECK(edit);
+    for (uint32_t k = 0; k < 16; k++) note(edit, 0, 0, k, 72, 50);
+    CHECK(md_session_publish_bank_at_bar(&S) == MD_OK && md_session_pending(&S) == 1u);
+    for (uint32_t b = 40; b < 344; b++) {        /* to sample 88064: the bar line is 88200 at 120 BPM */
+        CHECK(!run(256));
+        CHECK(md_session_pending(&S) == 1u && S.seq.bank != edit && !md_session_edit_bank(&S));
+        for (uint32_t v = 0; v < fake[0].voice_count; v++) CHECK(fake[0].voices[v].key == 60);
+    }
+    CHECK(!run(256));                            /* the block the line falls in */
+    CHECK(md_session_pending(&S) == 0 && S.seq.bank == edit);
+    uint32_t ons = 0;
+    for (uint32_t i = 0; i < fake[0].trace_count; i++) {
+        const fake_trace_t *t = fake_trace_at(&fake[0], i);
+        if (t->event.kind != MD_EVENT_NOTE_ON) continue;
+        CHECK(t->event.data.note.key == 72 && t->frame == 88200u);
+        ons++;
+    }
+    CHECK(ons == 1 && fake[0].voice_count == 1 && fake[0].voices[0].key == 72);
+    /* stopped while one waits: swapped in the next block; and published while stopped: at once */
+    edit = md_session_edit_bank(&S);
+    CHECK(edit);
+    for (uint32_t k = 0; k < 16; k++) note(edit, 0, 0, k, 48, 50);
+    CHECK(md_session_publish_bank_at_bar(&S) == MD_OK && !run(256) && md_session_pending(&S) == 1u);
+    CHECK(command(MD_CMD_STOP, 0, 0, 0) == MD_OK && !run(256) && !run(256));
+    CHECK(md_session_pending(&S) == 0 && S.seq.bank == edit);
+    edit = md_session_edit_bank(&S);
+    CHECK(edit);
+    CHECK(md_session_publish_bank_at_bar(&S) == MD_OK && !run(256) && md_session_pending(&S) == 0 && S.seq.bank == edit);
+    return 0;
+}
 static int bank_edits_are_acknowledged(void)
 {
     empty_bank(&bank);
@@ -709,6 +749,7 @@ int main(void)
     RUN(reserve_and_emergency_flush);
     RUN(refused_releases_never_strand);
     RUN(bank_edits_are_acknowledged);
+    RUN(bank_at_the_bar_line);
     RUN(sound_handoff);
     RUN(locks_keep_ui_base_underneath);
     RUN(namespaces);

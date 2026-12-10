@@ -31,7 +31,7 @@ typedef struct {
 typedef struct {
     md_position_t off;
     md_note_token_t token;
-    uint8_t used,track,cleanup;
+    uint8_t used,track,cleanup,key;
 } md_seq_note_t;
 /* At one timestamp: <=128 offs, <=56 triggers, <=8 locks, <=12 source flushes. */
 #define MD_SEQ_STEP_LIMIT (MD_TRACKS * 4u) /* normal block <=8 visits incl launches */
