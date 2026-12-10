@@ -65,7 +65,8 @@ enum { H_ONCE = MD_BAND_FX_ONCE, H_UP = MD_BAND_FX_UP, H_DOWN = MD_BAND_FX_DOWN,
 #define EV(bar, eighth, sound, degree, chance) {(uint8_t)(((bar) - 1) * 8 + (eighth) - 1), sound, degree, chance, H_ONCE}
 #define RUN(bar, eighth, sound, how, degree, chance) {(uint8_t)(((bar) - 1) * 8 + (eighth) - 1), sound, degree, chance, how}
 enum { FXP_EMPTY, FXP_DROPLETS, FXP_SPARSE, FXP_RAIN, FXP_BELLS, FXP_BUBBLES, FXP_SIGNALS, FXP_CAVERN, FXP_SHORE, FXP_STORM,
-       FXP_BIRDS, FXP_COMPUTER, FXP_LASERS, FXP_SPACE, FXP_SCALES, FXP_CASCADES, FXP_CITY, FXP_FROST, FXP_GONGS, N_FX_PATTERNS };
+       FXP_BIRDS, FXP_COMPUTER, FXP_LASERS, FXP_SPACE, FXP_SCALES, FXP_CASCADES, FXP_CITY, FXP_FROST, FXP_GONGS, FXP_SWEEPS,
+       N_FX_PATTERNS };
 typedef struct { const char *name; md_band_fx_event_t ev[MD_BAND_FX_EVENTS]; } fx_pattern_t;
 static const fx_pattern_t FX_PATTERNS[N_FX_PATTERNS] = {
     [FXP_EMPTY] = {"EMPTY", {{0, 0, 0, 0, 0}}},
@@ -174,6 +175,12 @@ static const fx_pattern_t FX_PATTERNS[N_FX_PATTERNS] = {
         EV(5, 1, FX_PING, 10, 80), EV(6, 5, FX_PING, 8, 80), RUN(8, 1, FX_PING, H_UP, 5, 70), EV(9, 1, FX_METAL, 2, 90),
         EV(10, 5, FX_PING, 9, 80), EV(11, 5, FX_PING, 7, 80), EV(12, 7, FX_DROP, 13, 50), EV(13, 1, FX_PING, 8, 80),
         EV(14, 5, FX_PING, 5, 80), EV(16, 3, FX_DROP, 11, 50)}},
+    /* noise only, and what answers it: a sweep every four bars, lower then higher, an electronic bird far off
+     * between them, two low bubbles on the beat */
+    [FXP_SWEEPS] = {"SWEEPS", {
+        EV(1, 1, FX_WHOOSH, 3, 90), EV(3, 5, FX_TWITTER, 12, 60), EV(5, 1, FX_WHOOSH, 6, 80), EV(6, 5, FX_BUBBLE, 3, 60),
+        EV(6, 7, FX_BUBBLE, 5, 60), EV(8, 3, FX_TWITTER, 11, 50), EV(9, 1, FX_WHOOSH, 2, 90), EV(11, 5, FX_TWITTER, 13, 60),
+        EV(13, 1, FX_WHOOSH, 7, 80), EV(14, 3, FX_BUBBLE, 2, 60), EV(14, 5, FX_BUBBLE, 4, 60), EV(16, 5, FX_WHOOSH, 4, 70)}},
 };
 #undef EV
 #undef RUN
@@ -198,6 +205,7 @@ typedef struct {
     uint8_t bass;                                /* the 2600 patch (AMBIENT softens it and holds the roots) */
     int8_t bass_cut;                             /* its cutoff, -50 .. +50 from the patch's */
     uint8_t rhythm, extras, extras_level, balance;   /* R_..., X_... bits, their level, the drums' balance (dark .. bright) */
+    uint8_t rhythm2;                             /* a second rhythm key held with the first (of the same lever), or R_NONE */
     uint8_t fx;                                  /* the effect pattern, FXP_... */
     uint8_t strings_level, lead_level, bass_level, drums_level, box_level, wind_level, wind_colour;
     uint8_t hall, reverb, lead_reverb;           /* the hall (H_...); the strings' (and BAND's parts') send to it, the lead's */
@@ -205,7 +213,7 @@ typedef struct {
     uint8_t motion;                              /* the slow filter sweeps' depth */
     uint8_t lead_phaser, box_phaser;             /* the phasers on the lead and on the effects box: 0 off .. 10 */
 } setup_t;
-#define N_SETUPS 19u
+#define N_SETUPS 20u
 static const setup_t SETUPS[N_SETUPS] = {
     {   /* 1: the string ensemble through its slow phaser in C minor (Aeolian: i v VI III, then iv), a far Bossa Nova,
          * droplets and a run up each chord; the default */
@@ -381,5 +389,16 @@ static const setup_t SETUPS[N_SETUPS] = {
         .strings_level = 72, .lead_level = 60, .bass_level = 16, .drums_level = 0, .box_level = 34, .wind_level = 35, .wind_colour = 40,
         .hall = H_PLATE, .reverb = 55, .lead_reverb = 50, .echo = E_4TH, .echo_feedback = 45, .echo_tone = 40, .echo_strings = 15, .echo_lead = 35,
         .motion = 50, .lead_phaser = 7, .box_phaser = 6 },
+    {   /* 20: a backing to play a tune over: the string ensemble through its slow phaser in C minor (i v i v, then the
+         * Dorian IV, i, iv and the dominant), the bass holding each root, two rhythm keys held together on the lever's
+         * B side (the bar is Slow Rock's twelve), wind, and noise sweeps through the box's phaser. The lead is the
+         * 2600's, in a quarter-note echo, and plays nothing by itself */
+        .name = "AIRGLOW", .about = "SLOW ROCK + ROCK 2, SWEEPS", .scene = AMB, .tempo = 126,
+        .chord = {{nC, CH_MIN}, {nG, CH_MIN}, {nC, CH_MIN}, {nG, CH_MIN}, {nF, CH_MAJ}, {nC, CH_MIN}, {nF, CH_MIN}, {nG, CH_MAJ}},
+        .strings = V_STRINGS, .octave = 1, .attack = 85, .release = 90, .depth = 100, .phaser = 35,
+        .lead = L_2600(P_ARP_LEAD), .bass = P_WARM_BASS, .rhythm = R_SLOW_ROCK, .rhythm2 = R_ROCK2, .extras_level = 70, .balance = 45, .fx = FXP_SWEEPS,
+        .strings_level = 84, .lead_level = 100, .bass_level = 18, .drums_level = 54, .box_level = 34, .wind_level = 40, .wind_colour = 50,
+        .hall = H_BIG_HALL, .reverb = 55, .lead_reverb = 50, .echo = E_4TH, .echo_feedback = 45, .echo_tone = 40, .echo_strings = 10, .echo_lead = 45,
+        .motion = 50, .box_phaser = 6 },
 };
 #endif

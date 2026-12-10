@@ -119,8 +119,11 @@ static void drums(md_seq_pattern_t *p, const md_band_settings_t *s, md_band_repo
     for (uint32_t k = 0; k < MP_KEYS; k++)
         if (s->rhythm_keys >> k & 1u) {
             const mp_rhythm_t *rh = mp_rhythm(s->rhythm_section, k);
+            /* (a sixteen-step key held with a twelve-step one: the machine's counter turns at twelve, the key's last
+             * four steps are never reached: mp_engine.c's add_hit) */
             for (uint32_t i = 0; i < rh->n; i++)
-                place(p, &g, MP_HITS[rh->first + i].voice, MP_HITS[rh->first + i].pos100, r);
+                if (MP_HITS[rh->first + i].pos100 < 100u * len)
+                    place(p, &g, MP_HITS[rh->first + i].voice, MP_HITS[rh->first + i].pos100, r);
         }
     const mp_extra_t *ex = &MP_EXTRA[len == 16 ? 0 : div == 2 ? 1 : 2];
     if (s->extras & 1u) for (uint32_t i = 0; i < len; i++) place(p, &g, MP_TA, 100u * i, r);

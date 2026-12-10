@@ -85,7 +85,7 @@ page: read them, they change with the page.
 ## Scenes
 
 A scene is a whole setting: the key and chords, every sound, the rhythm, the levels, the echo and the hall. There are
-nineteen. **PRESETS** goes round them on any page.
+twenty. **PRESETS** goes round them on any page.
 
 Scenes are of two kinds, and the kind is fixed for each:
 
@@ -114,6 +114,7 @@ Scenes are of two kinds, and the kind is fixed for each:
 | 17 | TEMPLE | ambient | five notes, a pan flute, a gong |
 | 18 | PRISM | ambient | the harmonic pluck, bubbles, phasers |
 | 19 | VESPER | ambient | a combo organ through its phaser |
+| 20 | AIRGLOW | ambient | a backing to play a tune over: phased strings, Slow Rock and Rock 2 together, wind and noise sweeps |
 
 What you change in a scene stays with it while the unit is on. See [saving](#saving) for keeping it.
 
@@ -219,6 +220,10 @@ In an AMBIENT scene the bass holds the chord's root and there is no line to choo
 voices, as when two keys of the machine this is after are held down (the trick those records used). More keys add
 the same way. A key pressed by itself goes back to one rhythm. Both keys take the lever's side, A or B. The rhythms
 by key are in [the lists](#the-rhythms).
+
+A rhythm in three (Slow Rock, March 6/8, the waltzes) sets the bar for everything held with it: twelve steps, as the
+machine's counter does. A four-four rhythm held with one loses its last four steps. Scene 20 starts with Slow Rock
+and Rock 2 held together this way (lever B, keys 6 and 7); lever A on the same two keys is Bossanova and Rock 1.
 
 ## Chords (SEQ)
 
@@ -377,7 +382,7 @@ The PARTS page shows the two phaser values on its last line. The strings have th
 
 - **The scene you are in is kept by itself**, with its sequences and song. Two seconds after any change the module
   stores where you are, so the unit comes back as you left it.
-- **Changes to the other scenes last until power-off** unless you press **SAVE**, which stores all nineteen, each
+- **Changes to the other scenes last until power-off** unless you press **SAVE**, which stores all twenty, each
   with its sequences.
 - There is no way on the panel to get a factory scene back once you have saved over it.
 
@@ -493,7 +498,7 @@ DROP, PING, BUBBLE, CHIRP, METAL, ZAP, WHISTLE, GULL, TWITTER, BLEEPS, WHOOSH, S
 ### The effect patterns
 
 EMPTY, DROPLETS, SPARSE, RAIN, BELLS, BUBBLES, SIGNALS, CAVERN, SHORE, STORM, BIRDS, COMPUTER, LASERS, SPACE, SCALES,
-CASCADES, CITY, FROST, GONGS.
+CASCADES, CITY, FROST, GONGS, SWEEPS.
 
 ## What it cannot do
 

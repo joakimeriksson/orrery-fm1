@@ -46,7 +46,7 @@ before claiming work. Progress and handoffs live in `WORK.json` and `work/agents
 | | |
 | --- | --- |
 | **EDIT** | STRINGS: KNOB1..4 attack, release, chorus, phaser; ALGORITHM the registration (the phaser's colour is on, and not on the panel yet) |
-| **PRESETS** | on every page: the setup, round the nineteen (below); a banner names it for two seconds (the header says PRESETS: SETUP) |
+| **PRESETS** | on every page: the setup, round the twenty (below); a banner names it for two seconds (the header says PRESETS: SETUP) |
 | **GLO** | LEAD: ALGORITHM the patch; KNOB1..4 cutoff, resonance, glide, level; SELECT the run: OFF, PENTA / SCALE / CHORD, each FAST (70 ms a note) or 1/16 of the tempo; glide off and, on the soft lead, a short attack while a run plays. With a run on, a key (or a MIDI note) plays a rise from itself through the chord's scale, two octaves up, and holds the top while held |
 | **ENV** | BASS: ALGORITHM the patch, SELECT the sequence (its pattern and tempo with it); KNOB1..4 cutoff, sweep (not in this version: shown as --), tempo, level |
 | **LFO** | DRUMS: the white keys from the lowest F are the rhythm keys (one by itself; hold one and press another and they play together, their hits on the one machine's voices), F#3 G#3 A#3 the tambourine, guiro and quijada, OCT−/OCT+ the lever; ALGORITHM one rhythm; KNOB1..4 tempo, level, balance, the extras' level |
@@ -66,7 +66,7 @@ mod wheel) closes a low-pass over everything, CC 64 holds the lead.
 
 ## The setups
 
-Nineteen scenes to play a lead over, each a different place in the manner of the French and Greek electronic
+Twenty scenes to play a lead over, each a different place in the manner of the French and Greek electronic
 records of 1976-82 (none copied, and no name a title): PRESETS steps through them, SAVE keeps them all as edited.
 Each ambient scene has a harmony and a hall of its own, and its chords are voiced the way hands play them: the
 notes two chords share stay where they are.
@@ -92,6 +92,7 @@ notes two chords share stay where they are.
 | 17 **TEMPLE** | ambient, D minor's five notes, 64 | fifths and suspensions, a pan flute calling three notes and waiting, a gong, a slow bell line, a cathedral |
 | 18 **PRISM** | ambient, G Lydian, 92 | the string ensemble through a quicker phaser, the harmonic voice's pluck playing a phrase of its own into a dotted echo, bubbles; the pluck and the bubbles through their phasers |
 | 19 **VESPER** | ambient, E flat major, 58 | the full string ensemble under a combo organ holding long notes through the lead's phaser, sweeps and whistles through the box's, a plate |
+| 20 **AIRGLOW** | ambient, C minor, 126 | a backing to play a tune over: the string ensemble through its phaser, the bass holding each root, Slow Rock and Rock 2 held together (a bar of twelve), wind, noise sweeps through the box's phaser; the 2600's lead in a quarter-note echo plays nothing by itself |
 
 In NEON, DAWN, ICE and TEMPLE the lead is one of the Synthex's own sounds (a brass that swells, vibes, chimes, pan
 flutes), in PRISM the harmonic voice's pluck, in VESPER its organ, and it plays a phrase by itself; the keys play the same sound over it, and SEL on PARTS turns the phrase off.
@@ -124,7 +125,7 @@ pentatonic (the first chord's: major on a major chord), so a sequence is in key 
 the chords when they are changed. ALGORITHM puts a whole pattern there: EMPTY, DROPLETS, SPARSE, RAIN, BELLS,
 BUBBLES, SIGNALS, CAVERN, SHORE (waves and gulls), STORM (thunder and rain), BIRDS (bells and twitter), COMPUTER
 (bleeps, sweeps, a whistle), LASERS (shots and sweeps, nothing that holds a pitch), SPACE (sweeps and whistles), SCALES (glass scales up and down
-in every second bar), CASCADES (gestures of droplets, glass, shots, gulls and bubbles), CITY (thin rain, a siren's tone falling, thunder once), FROST (glass far up, a gust, the ice cracking), GONGS (a gong on the first and ninth bar, a bell line), and YOURS, the sequence as it was last edited (kept while the others are tried, until the
+in every second bar), CASCADES (gestures of droplets, glass, shots, gulls and bubbles), CITY (thin rain, a siren's tone falling, thunder once), FROST (glass far up, a gust, the ice cracking), GONGS (a gong on the first and ninth bar, a bell line), SWEEPS (a noise sweep every four bars, an electronic bird, two bubbles), and YOURS, the sequence as it was last edited (kept while the others are tried, until the
 power goes). SEL solos the box. The line shows each event at its time, higher for a higher note, in its sound's
 colour, with the cursor and the bar that plays.
 
@@ -160,7 +161,7 @@ oscillator, a tap at a time, the saws in runs between their steps) and the Mini 
 The same samples came out, and a block of all five parts on one core went from 50 .. 58 % of fm1-emu's budget to
 44 .. 53 %. Then the scenes were rewritten and the reverb rebuilt (above): it takes 4.5 % of a block where the old
 one took 3.7, and NEON's abyss pad with a Synthex brass over it is as dear as MAGNET's band (both about 54 % on one
-core, 63 at their peaks). All nineteen setups run a minute each in fm1-emu with six lead keys held and no overrun (worst block 47 .. 56 %;
+core, 63 at their peaks). All twenty setups run a minute each in fm1-emu with six lead keys held and no overrun (worst block 47 .. 56 %;
 VESPER, with the organ through its phaser, 47 %; a phaser adds about three). By these counts the
 device's worst block should be 50 .. 55 %; the next run on it will say.
 

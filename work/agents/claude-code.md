@@ -667,3 +667,23 @@ left), then: "but there was no reverb in the original synthex?" and "do that and
   orrery_emu.py all passed (worst 55.6 %). All nineteen setups a minute each in fm1-emu, six lead keys held: no
   overrun, worst block 47.3 .. 56.0 %, as before. build/listen/scenes rendered again. Not heard, not on a device.
 - Not done, small now: first_bank (7.9 KiB, used only at start) and init's second copy of the setups (2.8 KiB).
+
+2026-12-10, a backing to play a tune over (AIRGLOW, the twentieth setup). The owner: "we need to make this possible
+to make a Oxigene or something "song" more or less ... a backing that is very similar and me playing some of the
+"songs" ... something using the miniposp."
+- What is written about that record's fourth part, not heard here: two Mini Pops keys held together, "rock" and
+  "slow rock" (Wikipedia; a MetaFilter post says rumba and bossa nova, which others give for the sixth part); about
+  125 BPM, C minor / C Dorian (machine estimates and Hooktheory); chord lists that agree on Cm, Gm, F, Fm and
+  differ after. On this machine Slow Rock and Rock 2 are keys 6 and 7 with the lever at B (at A the same two keys
+  are Bossanova and Rock 1): the combination was already playable since the rhythm keys go together.
+- A fault found by it: band.c's drums() wrapped a sixteen-step key's steps 12 .. 15 onto 0 .. 3 when a twelve-step
+  key set the bar; the machine never reaches them (mp_engine.c add_hit). band_test's drums now holds Slow Rock +
+  Rock 2 against the machine, with and without the extras: 4 hits in 4 bars were wrong before, none now.
+- setups.h: setup_t.rhythm2 (a second key of the same lever), the pattern SWEEPS (noise sweeps, an electronic bird,
+  two bubbles), AIRGLOW: AMBIENT at 126, C MIN G MIN C MIN G MIN F MAJ C MIN F MIN G MAJ (two bars each: a guess
+  from the chord lists, to be put right by ear on CHORDS), the Eminent's strings through its phaser, the bass on
+  each root, wind, the 2600's ARP LEAD in a quarter-note echo with no phrase of its own. Levels by listen.py against
+  PULSE and DRIFT (bass 62.3 dB, strings 67.5, drums 59.5, box 54.6; under 150 Hz 29 %).
+- 17 native suites, orrery_emu.py all passed; AIRGLOW a minute in fm1-emu with six lead keys held: no overrun, worst
+  block 50.6 %. module.dock crc 4e6a31e4, bss 206516. build/listen/scenes/20_AIRGLOW.wav (a minute) and
+  20_AIRGLOW_drums_only.wav. Not heard, not on a device. Not committed (PR 2 is open on this branch).

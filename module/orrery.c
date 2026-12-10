@@ -571,6 +571,8 @@ static void factory(uint32_t i)
     set.hall = (uint8_t)(f->hall % N_HALLS);
     set.bass_patch = f->bass; set.bass_cut = f->bass_cut;
     set.rh_keys = f->rhythm ? (uint16_t)(1u << ((f->rhythm - 1u) % 10u)) : 0u;
+    if (f->rhythm && f->rhythm2 && (f->rhythm2 > 10u) == (f->rhythm > 10u))   /* two keys held together */
+        set.rh_keys = (uint16_t)(set.rh_keys | 1u << ((f->rhythm2 - 1u) % 10u));
     set.rh_section = f->rhythm > 10u; set.rh_xmask = f->extras; set.rh_extra = f->extras_level; set.rh_balance = f->balance;
     for (k = 0; k < MD_BAND_FX_EVENTS; k++) set.fx[k] = FX_PATTERNS[f->fx % N_FX_PATTERNS].ev[k];
     set.lvl[0] = f->strings_level; set.lvl[1] = f->lead_level; set.lvl[2] = f->bass_level; set.lvl[3] = f->drums_level;

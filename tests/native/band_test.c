@@ -257,7 +257,10 @@ static int drums(void)
             }
         }
     if (drums_match_machine(0x41, 0, 0, 132, &worst)) return 1;   /* two keys combined, no extras */
-    printf("  drums: 20 rhythms + a combination match the machine; on-grid hits within %u samples; %u rhythms quantised\n",
+    /* a twelve-step key with a sixteen-step one (Slow Rock + Rock 2, then with the extras): the bar is the twelve,
+     * and the machine never reaches the other's last four steps */
+    if (drums_match_machine(0x60, 1, 0, 126, &worst) || drums_match_machine(0x60, 1, 7, 126, &worst)) return 1;
+    printf("  drums: 20 rhythms + three combinations match the machine; on-grid hits within %u samples; %u rhythms quantised\n",
            worst, moved_rhythms);
     CHECK(worst <= 2u);
     return 0;
