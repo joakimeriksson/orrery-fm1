@@ -39,6 +39,11 @@ The screen's top line is the scene and its tempo (RUN while it plays). The secon
 that are the four knobs' names and values, and the bottom lines say what SELECT, ALGORITHM and the keys do on that
 page: read them, they change with the page.
 
+The lamps say the same. **Lit** is what is on: the button of the page you are on, PLAY while the scene runs, REC
+while the latch is set, SEL while a part is heard alone, a key while you hold it. **A dim glow** is what you can
+press. On the DRUMS page the rhythm's keys are lit, the other rhythm keys and the three extras glow, and OCT- or
+OCT+ is lit for lever A or B. While a section or a key change waits for the bar line, PLAY blinks on the beat.
+
 | Control | What it does |
 | --- | --- |
 | **EDIT**, **GLO**, **ENV**, **LFO** | open the STRINGS, LEAD, BASS and DRUMS pages. **GLO** again is the PLAY page |

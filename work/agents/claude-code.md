@@ -730,3 +730,10 @@ to make a Oxigene or something "song" more or less ... a backing that is very si
   no ORRERY: nothing deleted): module.dock crc c795571d in flash at 0x0205a000, started, slot 3, "ok". Read back
   with `modules` and `logs` only, nothing played from here: render worst 64 % of a block since it started, 0
   overruns; 296 KiB left for deploys. The scenes' own load on the device is still to be read while they play.
+- The lamps (the owner, at the device: "the lamps are off - we need to see what we do"): the module lit PLAY, REC,
+  SEL and FX only. orrery.c leds(): the dock's way (1 lit, 2 the glow): the page's button lit and the others a
+  glow, PLAY lit running / a glow stopped / blinking while a change waits, the keys a glow and lit while held, on
+  DRUMS the rhythm's keys and the lever. Sent on change, all again once a second and on a full draw.
+  render_setups -vv prints the lamp calls. module.dock crc d474a062 (code 193056, bss 208564), orrery_emu.py all
+  passed (56.4 %); on the FM-1 after `delete ORRERY`: started, "ok", worst 76 % of a block since its start with
+  nothing playing, 0 overruns (64 % the first time: a start's figure, to be read again while a scene plays).

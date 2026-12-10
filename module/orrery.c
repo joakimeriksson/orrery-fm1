@@ -159,7 +159,7 @@ _Static_assert(4u + N_SETUPS * sizeof(set_t) <= 8176u, "the setups' bank");
 
 static const hb_host_t *H;
 static set_t set;
-static uint32_t dirty, t_save, drawn = ~0u, drawn_page = ~0u, drawn_live = ~0u, room_forced;
+static uint32_t dirty, t_save, drawn = ~0u, drawn_page = ~0u, room_forced;
 
 /* ---- the session and what it plays: caller-owned instances, all in the module's RAM */
 static md_session_t S;
@@ -1521,6 +1521,54 @@ static void draw_banner(void)                   /* the setup just chosen, over t
     H->text(16, 150, 208, 0, AMBIENT ? "AMBIENT: PLAY TO START" : BACKING ? "BACKING: PLAY, THEN SOLO" : "BAND: PLAY TO START", C_WHITE, 1);
     H->text(16, 180, 208, 0, "PRESETS: ANOTHER SETUP", C_GREY, 1);
 }
+/* The lamps, so the panel says what it does (the dock's way: lit is what is on, a glow what could be pressed):
+ *   EDIT GLO ENV LFO SEQ FX   the page's own button lit, the others a glow
+ *   PLAY                      lit while the band runs (off for the first half of each beat while a section or a key
+ *                             waits for the bar line), a glow when it is stopped
+ *   REC                       lit: the latch; SEL lit: a part is heard alone; else a glow where the page gives it a use
+ *   OCT- OCT+                 a glow while there is an octave to go to; on DRUMS the lever: A or B lit
+ *   SAVE ARP                  a glow
+ *   the keys                  a glow where they play, lit while held; on DRUMS the rhythm's keys lit, the other
+ *                             rhythm keys and the three extras a glow
+ * Sent when one changes, and all of them again once a second and when the host asks for the whole screen (a host
+ * that had the lamps while the module was away gives no other sign). HOME is the host's. */
+static uint8_t page_part(void);
+static void leds(uint32_t full)
+{
+    enum { N_LAMPS = 14u + 27u };
+    static uint8_t sent[N_LAMPS];
+    static uint32_t all_at;
+    uint8_t want[N_LAMPS];
+    uint32_t k, waits = section_next != 0xffu || key_next || section_from != 0xffu || key_from;
+    uint32_t fx_page = set.page == PG_MIX || set.page == PG_ECHO || set.page == PG_PARTS || set.page == PG_FXSEQ;
+    if (H->ms() - all_at > 1000u) { full = 1; all_at = H->ms(); }
+    for (k = 0; k < N_LAMPS; k++) want[k] = 0;
+    want[HB_BTN_EDIT] = set.page == PG_STRINGS ? 1 : 2;
+    want[HB_BTN_GLO] = set.page == PG_LEAD || set.page == PG_PLAY ? 1 : 2;
+    want[HB_BTN_ENV] = set.page == PG_BASS ? 1 : 2;
+    want[HB_BTN_LFO] = set.page == PG_DRUMS ? 1 : 2;
+    want[HB_BTN_SEQ] = set.page == PG_CHORDS || set.page == PG_STEPS || set.page == PG_SONG ? 1 : 2;
+    want[HB_BTN_FX] = fx_page ? 1 : 2;
+    want[HB_BTN_PLAY] = !running ? 2 : waits && snap.position.unit < MD_UNITS_PER_QUARTER / 2u ? 0 : 1;
+    want[HB_BTN_REC] = set.latch ? 1 : 2;
+    want[HB_BTN_SEL] = solo_track != 0xffu ? 1 : page_part() != 0xffu || set.page == PG_PARTS || set.page == PG_PLAY ? 2 : 0;
+    want[HB_BTN_SAVE] = want[HB_BTN_ARP] = 2;
+    if (set.page == PG_DRUMS) { want[HB_BTN_OCT_DOWN] = set.rh_section ? 2 : 1; want[HB_BTN_OCT_UP] = set.rh_section ? 1 : 2; }
+    else { want[HB_BTN_OCT_DOWN] = set.oct > 0 ? 2 : 0; want[HB_BTN_OCT_UP] = set.oct < 6u ? 2 : 0; }
+    for (k = 0; k < 27u; k++) {
+        uint8_t v;
+        if (set.page != PG_DRUMS) v = key_token[k] ? 1 : 2;
+        else if (k >= 17u) v = 0;
+        else if (WHITE[k] >= 0) v = set.rh_keys >> WHITE[k] & 1u ? 1 : 2;
+        else v = k == 1u ? (set.rh_xmask & 1u ? 1 : 2) : k == 3u ? (set.rh_xmask & 2u ? 1 : 2) : k == 5u ? (set.rh_xmask & 4u ? 1 : 2) : 0;
+        want[HB_LED_KEY(k)] = v;
+    }
+    for (k = 0; k < N_LAMPS; k++) {
+        if (k == HB_BTN_HOME || (!full && sent[k] == want[k])) continue;
+        H->led(k, want[k]);
+        sent[k] = want[k];
+    }
+}
 static void draw(uint32_t full)
 {
     uint32_t h;
@@ -1543,23 +1591,7 @@ static void draw(uint32_t full)
     if (full || set.page != drawn_page) { H->fill(0, 0, 240, 240, C_BLACK); drawn_page = set.page; drawn = ~0u; banner_shown = 0xffu; }
     if (h != drawn) { draw_head(); if (!banner_on) draw_body(full); drawn = h; }
     if (banner_on && banner_shown != set.setup) { draw_banner(); banner_shown = set.setup; }
-    if (set.page == PG_DRUMS) {
-        uint32_t k;
-        for (k = 0; k < 17u; k++)
-            H->led(HB_LED_KEY(k), WHITE[k] >= 0 ? (set.rh_keys >> WHITE[k] & 1u) :
-                   k == 1u ? (set.rh_xmask & 1u) : k == 3u ? (set.rh_xmask >> 1 & 1u) : k == 5u ? (set.rh_xmask >> 2 & 1u) : 0u);
-        drawn_live = 1;
-    } else if (drawn_live) {
-        uint32_t k;
-        for (k = 0; k < 17u; k++) H->led(HB_LED_KEY(k), 0);
-        drawn_live = 0;
-    }
-    /* (something waits for the bar line: PLAY's light off for the first half of each beat) */
-    H->led(HB_BTN_PLAY, running && !((section_next != 0xffu || key_next || section_from != 0xffu || key_from) &&
-                                     snap.position.unit < MD_UNITS_PER_QUARTER / 2u));
-    H->led(HB_BTN_REC, set.latch);
-    H->led(HB_BTN_SEL, solo_track != 0xffu);
-    H->led(HB_BTN_FX, set.page == PG_MIX || set.page == PG_ECHO || set.page == PG_PARTS || set.page == PG_FXSEQ);
+    leds(full);
     if (dirty && H->ms() - t_save > 2000u) {
         record_save();
         dirty = 0;
