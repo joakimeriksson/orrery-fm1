@@ -56,9 +56,12 @@
  *                 or BAND (the 1601 bass sequences, the Mini Pops, the chord links)
  *   PLAY          the scene: everything starts together on one clock, and stops
  *   ARP           all notes off; SAVE: the settings now (else two seconds after a change)
- *   SMK-37        pads (channel 10, notes 36..51): mutes, everyone back, scene, PLAY, the box's first five hits, a wind gust,
- *                 bells (see pad()); faders CC 70..73: strings, bass, drums, box levels; mod wheel CC 1: the master
- *                 low-pass; pedal CC 64: the lead's sustain
+ *   SMK-37        pads (channel 10, notes 36..51): mutes, everyone back, the next setup, PLAY; the four sections, the
+ *                 key down and up, a wind gust, a bell (see pad()); faders CC 70..73: strings, bass, drums, box
+ *                 levels, or with FADER BANK lit the PLAY page's four knobs; < and > the section before and after;
+ *                 KNOB BANK the PLAY page and back; the pitch wheel bends the lead; mod wheel CC 1: the master
+ *                 low-pass; pedal CC 64: the lead's sustain; the outer keys go on from the panel's (the lead; on a
+ *                 backing's BASS LINE page they write steps too)
  *   keys          the lead (OCT- / OCT+ its octave); MIDI notes the lead too, PC its sound (0 SOFT LEAD, 1 LASER HARP, 2..11 the 2600's, then the Synthex's), CC 74 its cutoff
  *
  * Contexts: render() is the audio interrupt and only calls md_session_render. Everything else is the main loop,
@@ -268,6 +271,12 @@ static uint32_t land_bar;
 #define SEC SECTION_OF(section)
 enum { M_ENERGY, M_SPACE, M_BALANCE };
 
+/* an SMK-37 (the host says which board it is): its own four buttons come as events (HB_F_XBTN), its outer keys, pads,
+ * faders and wheels as MIDI. Not saved: */
+static uint8_t smk;                             /* the host runs on one */
+static uint8_t fader_bank;                      /* FADER BANK: 0 the faders are four levels, 1 the PLAY page's four knobs */
+static uint8_t play_back = 0xffu;               /* KNOB BANK: the page PLAY was opened from */
+static md_note_token_t outer_token[10];         /* the outer keys' notes on the bass (the bass line's page) */
 static md_seq_bank_t first_bank;
 static md_band_chain_t chain;
 static md_band_report_t report;
@@ -1123,20 +1132,31 @@ static void line_write(uint32_t step)            /* a step (0: a rest) at the cu
  * octaves over it (the ones under it are the same notes an octave up; the OCT buttons change nothing here). A tone of
  * the chord is kept as its role, so it follows the chords; any other as its semitones over the root. Stopped, the
  * bass plays it as the line will. */
-static void line_key(uint32_t k, int32_t vel)
+static void line_key(int32_t k, int32_t vel)     /* k 0 .. 26 the panel's keys; -5 .. -1 and 27 .. 31 an SMK-37's outer ones */
 {
-    uint32_t c = line_chord(), first, step;
+    uint32_t c = line_chord(), step;
+    md_note_token_t *slot = k >= 0 && k < 27 ? &key_token[k] : &outer_token[k < 0 ? k + 5 : k - 22];
+    int32_t rel;
     int key;
-    if (c == 0xffu) return;
-    first = (set.chord[c].root % 12u + 12u - (29u + 12u * set.oct) % 12u) % 12u;   /* the keyboard's first key of the root */
-    step = md_band_role_of(set.chord[c].kind, (k + 12u - first) % 12u + (k >= first + 12u ? 12u : 0u));
+    if (c == 0xffu || k < -5 || k > 31) return;
+    rel = k - (int32_t)((set.chord[c].root % 12u + 12u - (29u + 12u * set.oct) % 12u) % 12u);   /* from the keyboard's first key of the root */
+    while (rel < 0) rel += 12;
+    while (rel > 23) rel -= 12;
+    step = md_band_role_of(set.chord[c].kind, (uint32_t)rel);
     key = md_band_bass_key(set.chord[c].root, set.chord[c].kind, step);
     line_write(step);
     if (running || key < 0) return;              /* (running: the line plays it when it comes round) */
-    if (key_token[k]) (void)md_session_note_off(&S, key_track[k], MD_SOURCE_PANEL, key_token[k]);
-    key_token[k] = 0;
-    key_track[k] = T_BASS;
-    (void)md_session_note_on(&S, T_BASS, MD_SOURCE_PANEL, (uint8_t)key, (uint8_t)(vel > 0 && vel < 128 ? vel : 100), 0, &key_token[k]);
+    if (*slot) (void)md_session_note_off(&S, k >= 0 && k < 27 ? key_track[k] : T_BASS, MD_SOURCE_PANEL, *slot);
+    *slot = 0;
+    if (k >= 0 && k < 27) key_track[k] = T_BASS;
+    (void)md_session_note_on(&S, T_BASS, MD_SOURCE_PANEL, (uint8_t)key, (uint8_t)(vel > 0 && vel < 128 ? vel : 100), 0, slot);
+}
+/* an SMK-37's outer keys come as MIDI notes that go on from the panel's keys (octave_tell): the place of a note among
+ * the 37, -5 .. 31, or 99 when it is none of the outer ten */
+static int32_t outer_key(uint32_t note)
+{
+    int32_t k = (int32_t)note - (int32_t)(29u + 12u * set.oct);
+    return smk && ((k >= -5 && k < 0) || (k >= 27 && k <= 31)) ? k : 99;
 }
 static void line_knob(uint32_t k, int32_t d)     /* NOTE (a semitone a click, under the root a rest), TIE, ACCENT, GATE */
 {
@@ -1195,6 +1215,19 @@ static void arrange(void)
     }
     todo |= (running ? G_BANK_BAR : G_BANK) | G_MIX | G_DRUMS;
 }
+static void section_ask(uint32_t to)             /* for the next bar line; the one playing: nothing waits */
+{
+    to %= N_SECTIONS;
+    section_next = to == section ? 0xffu : (uint8_t)to;
+}
+static void section_step(int32_t d)              /* from the one asked for, or the one playing */
+{
+    section_ask(clamp8((int32_t)(section_next != 0xffu ? section_next : section) + d, 0, N_SECTIONS - 1));
+}
+static void key_step(int32_t d)                  /* the key, a semitone a step, from the next bar line (not BAND's) */
+{
+    if (set.scene != MD_BAND_SCENE_BAND) key_next = (int8_t)((int32_t)clamp8(key_next + 11 + d, 0, 22) - 11);
+}
 static void draw_knobs(const char *const name[4], const char *const val[4], const uint8_t bar[4], const uint8_t lit[4])
 {
     uint32_t k;
@@ -1223,7 +1256,11 @@ static void draw_head(void)
     } else if (sweep_cut < 990 || sweep_res > 0) {
         p = put_s(t, "SWEEP "); put_u(p, (uint32_t)sweep_cut / 10u);
         H->text(124, 24, 112, 0, t, C_ACC, 1);
-    } else H->text(124, 24, 112, 0, "PRESETS: SETUP", C_GREY, 1);
+    } else if (set.page != PG_PLAY && (section_next != 0xffu || section_from != 0xffu)) {   /* asked from another page (an SMK-37's < >, a pad) */
+        p = put_s(t, "> "); put_s(p, SECTION_NAME[(section_next != 0xffu ? section_next : section) % N_SECTIONS]);
+        H->text(124, 24, 112, 0, t, C_ACC, 1);
+    } else if (set.page != PG_PLAY && section != SEC_MAIN) H->text(124, 24, 112, 0, SECTION_NAME[section % N_SECTIONS], C_CREAM, 1);
+    else H->text(124, 24, 112, 0, "PRESETS: SETUP", C_GREY, 1);
     H->fill(0, 46, 240, 2, C_DIM);
 }
 static void box(int32_t x, int32_t y, uint16_t col)   /* a step's or a slot's frame, 27 by 18, over its text */
@@ -1691,6 +1728,16 @@ static void leds(uint32_t full)
         H->led(k, want[k]);
         sent[k] = want[k];
     }
+    if (smk) {   /* KNOB BANK lit: the PLAY page; FADER BANK lit: the faders are its knobs; < > a glow where a section is */
+        static uint8_t xsent[4];
+        uint32_t at = section_next != 0xffu ? section_next : section;
+        uint8_t x[4] = {set.page == PG_PLAY ? 1 : 2, fader_bank ? 1 : 2, at > 0u ? 2 : 0, at + 1u < N_SECTIONS ? 2 : 0};
+        for (k = 0; k < 4u; k++) {
+            if (!full && xsent[k] == x[k]) continue;
+            H->led(HB_LED_XBTN(HB_BTN_KNOB_BANK + k), x[k]);
+            xsent[k] = x[k];
+        }
+    }
 }
 static void draw(uint32_t full)
 {
@@ -1723,6 +1770,9 @@ static void draw(uint32_t full)
 
 /* ---- the panel */
 static void page_to(uint32_t pg) { set.page = (uint8_t)pg; touch(); }
+/* the note the first key plays, for the host: an SMK-37's outer keys then go on from the module's octave, not the
+ * host's own */
+static void octave_tell(void) { if (HB_HOST_HAS(H, key_base) && H->key_base) H->key_base(29u + 12u * set.oct); }
 
 static void lead_on(uint8_t note, uint8_t vel, md_source_id_t source, md_note_token_t *slot)
 {
@@ -1838,7 +1888,7 @@ static void key_down(uint32_t k, int32_t vel)
         todo |= G_BANK; touch();
         return;
     }
-    if (set.page == PG_STEPS && BACKING) { line_key(k, vel); return; }   /* the bass line's step */
+    if (set.page == PG_STEPS && BACKING) { line_key((int32_t)k, vel); return; }   /* the bass line's step */
     if (set.page == PG_STEPS) seq_write(note ? note : 1u);   /* step entry: written, and heard (the lead plays it below) */
     else if (set.latch) {                       /* the chord under the cursor: this key's note, a minor chord if none */
         chord_t *c = &set.chord[set.cursor];
@@ -2049,7 +2099,7 @@ static void algo(int32_t d)                     /* ALGORITHM on the page */
     case PG_CHORDS: set.cursor = (uint8_t)((((int32_t)set.cursor + d) % ARP_CHAIN) + ARP_CHAIN) % ARP_CHAIN; break;
     case PG_MIX: set.reverb = clamp8(set.reverb + 5 * d, 0, 100); todo |= G_MIX; break;
     case PG_PLAY:                                /* the key, a semitone a click, from the next bar line */
-        if (set.scene != MD_BAND_SCENE_BAND) key_next = (int8_t)((int32_t)clamp8(key_next + 11 + d, 0, 22) - 11);
+        key_step(d);
         return;                                  /* (nothing of the setup changed yet) */
     case PG_PARTS: set.lead_rev = clamp8(set.lead_rev + 5 * d, 0, 100); todo |= G_MIX; break;
     case PG_FXSEQ: fx_pattern_to(d); break;
@@ -2104,14 +2154,23 @@ static void ui(uint32_t ev, int32_t arg)
             else notes_off();
             break;
         case HB_BTN_SAVE: save_all(); break;
+        case HB_BTN_LEFT: section_step(-1); break;    /* an SMK-37: the section before, the next one, on any page */
+        case HB_BTN_RIGHT: section_step(1); break;
+        case HB_BTN_FADER_BANK: fader_bank = !fader_bank; break;
+        case HB_BTN_KNOB_BANK:                   /* to the PLAY page, and back to where it was opened from */
+            if (set.page != PG_PLAY) { play_back = set.page; page_to(PG_PLAY); }
+            else page_to(play_back < N_PAGES && play_back != PG_PLAY ? play_back : PG_LEAD);
+            break;
         case HB_BTN_OCT_DOWN:
             if (set.page == PG_DRUMS) { set.rh_section = 0; todo |= G_BANK; }
             else if (set.oct > 0) set.oct--;
+            octave_tell();
             touch();
             break;
         case HB_BTN_OCT_UP:
             if (set.page == PG_DRUMS) { set.rh_section = 1; todo |= G_BANK; }
             else if (set.oct < 6u) set.oct++;
+            octave_tell();
             touch();
             break;
         default: break;
@@ -2132,10 +2191,7 @@ static void ui(uint32_t ev, int32_t arg)
             return;
         case HB_ENC_SELECT:
             if (set.page == PG_CHORDS) algo(arg);
-            else if (set.page == PG_PLAY && arg) {   /* the section for the next bar line; back on the one playing: none */
-                uint8_t to = clamp8((int32_t)(section_next != 0xffu ? section_next : section) + arg, 0, N_SECTIONS - 1);
-                section_next = to == section ? 0xffu : to;
-            }
+            else if (set.page == PG_PLAY && arg) section_step(arg);   /* the section for the next bar line */
             else if (set.page == PG_STEPS) { sq_step = (uint8_t)((((int32_t)sq_step + arg) % 16 + 16) % 16); touch(); }
             else if (set.page == PG_SONG) { sq_slot = clamp8((int32_t)sq_slot + arg, 0, MD_BAND_SONG_SLOTS - 1); touch(); }
             else if (set.page == PG_LEAD) { set.run = clamp8((int32_t)set.run + arg, 0, N_RUNS - 1); touch(); }
@@ -2165,21 +2221,25 @@ static void ui(uint32_t ev, int32_t arg)
 }
 /* An SMK-37 (or any controller): its 16 pads (notes 36..51, channel 10) play the band.
  *   bottom row 36..40  mute / unmute bass, lead, strings, drums, the effects box; 41 everyone back (mutes, solo)
- *              42      the scene (AMBIENT / BAND); 43 PLAY / STOP
- *   top row    44..48  the effects box's hits: drop, ping, bubble, chirp, metal (with the pad's velocity)
- *              49      a gust: the wind at full while held; 50, 51 two glass bells (notes 84, 91 on the box) */
+ *              42      the next setup; 43 PLAY / STOP
+ *   top row    44..47  the section for the next bar line: INTRO, MAIN, LIFT, OUTRO
+ *              48, 49  the key a semitone down, up, from the next bar line
+ *              50      a gust: the wind at full while held; 51 a glass bell (note 84 on the box)
+ * (The top row was the box's five hits, the gust and two bells until the sections had a place: the box's hits are
+ * the PARTS page's keys.) */
 static void pad(uint32_t k, uint32_t vel, md_source_id_t source)
 {
-    static const uint8_t BELL[2] = {84, 91};
-    if (k == 13u) { wind_gust = vel != 0; return; }
-    if (k >= 14u) {
+    if (k == 14u) { wind_gust = vel != 0; return; }
+    if (k == 15u) {
         md_note_token_t *slot = &midi_token[9][36u + k];
         if (*slot) (void)md_session_note_off(&S, T_FX, source, *slot);
         *slot = 0;
-        if (vel) (void)md_session_note_on(&S, T_FX, source, BELL[k - 14u], (uint8_t)vel, 0, slot);
+        if (vel) (void)md_session_note_on(&S, T_FX, source, 84, (uint8_t)vel, 0, slot);
         return;
     }
     if (!vel) return;                            /* the rest act on the hit */
+    if (k >= 8u && k <= 11u) { section_ask(k - 8u); return; }
+    if (k == 12u || k == 13u) { key_step(k == 12u ? -1 : 1); return; }
     if (k < 5u) {
         uint8_t on = (uint8_t)!(muted >> k & 1u);
         if (!command(MD_CMD_MUTE, (uint8_t)k, 0, on)) muted = (uint8_t)(on ? muted | 1u << k : muted & ~(1u << k));
@@ -2189,13 +2249,6 @@ static void pad(uint32_t k, uint32_t vel, md_source_id_t source)
         if (solo_track != 0xffu && !command(MD_CMD_SOLO, solo_track, 0, 0)) solo_track = 0xffu;
     } else if (k == 6u) setup_to(set.setup + 1u);   /* the next setup */
     else if (k == 7u) band(!running);
-    else {
-        md_command_t c = {.kind = MD_CMD_EVENT};
-        c.event = (md_event_t){.kind = MD_EVENT_HIT, .track = T_FX, .source = source};
-        c.event.data.hit.voice = (uint16_t)(k - 8u);
-        c.event.data.hit.velocity = (uint8_t)vel;
-        (void)md_session_submit(&S, &c);
-    }
     touch();
 }
 static void midi(uint32_t st, uint32_t d1, uint32_t d2)
@@ -2206,18 +2259,37 @@ static void midi(uint32_t st, uint32_t d1, uint32_t d2)
     switch (st & 0xF0u) {
     case 0x90:
         if (ch == 9u && d1 >= 36u && d1 <= 51u) { pad(d1 - 36u, d2, source); break; }
+        if (d2 && set.page == PG_STEPS && BACKING && outer_key(d1) != 99) { line_key(outer_key(d1), (int32_t)d2); break; }   /* an SMK-37's outer key on the bass line */
         if (d2) { lead_on((uint8_t)d1, (uint8_t)d2, source, &midi_token[ch][d1]); break; }
-        lead_off(source, &midi_token[ch][d1]);   /* velocity 0 is off */
-        break;
+        /* velocity 0 is off */
+        /* fall through */
     case 0x80:
-        if (ch == 9u && d1 >= 36u && d1 <= 51u) { pad(d1 - 36u, 0, source); break; }
+        if ((st & 0xF0u) == 0x80u && ch == 9u && d1 >= 36u && d1 <= 51u) { pad(d1 - 36u, 0, source); break; }
+        if (outer_key(d1) != 99) {               /* (a note it sounded on the bass, whatever the page now) */
+            md_note_token_t *slot = &outer_token[outer_key(d1) < 0 ? outer_key(d1) + 5 : outer_key(d1) - 22];
+            if (*slot) { (void)md_session_note_off(&S, T_BASS, MD_SOURCE_PANEL, *slot); *slot = 0; break; }
+        }
         lead_off(source, &midi_token[ch][d1]);
         break;
+    case 0xE0: {                                 /* the pitch wheel: the lead, two semitones either way (the 2600 and
+                                                  * the Synthex; the harmonic voice has no bend) */
+        md_command_t c = {.kind = MD_CMD_EVENT};
+        c.event = (md_event_t){.kind = MD_EVENT_BEND, .track = T_LEAD, .source = source};
+        c.event.data.value = ((int32_t)(d1 | (d2 & 127u) << 7) - 8192) * 16;
+        (void)md_session_submit(&S, &c);
+        break;
+    }
     case 0xC0: if (d1 < N_LEAD_SOUNDS) { lead_select((int32_t)d1); touch(); } break;   /* 0 SOFT, 1 HARP, 2..11 */
     case 0xB0:
         if (d1 == 74u) { set.lead_cut = (int8_t)((int32_t)d2 * 100 / 127 - 50); todo |= G_LEAD; touch(); }
         else if (d1 == 7u) { set.lvl[1] = (uint8_t)(d2 * 100u / 127u); todo |= G_MIX; touch(); }
         else if (d1 == 123u || d1 == 120u) notes_off();
+        else if (d1 >= 70u && d1 <= 73u && fader_bank) {   /* FADER BANK lit: the PLAY page's four knobs */
+            uint8_t v = (uint8_t)((d2 * 100u + 63u) / 127u), was_on = set.motion != 0;
+            if (d1 == 70u) set.motion = v;
+            else sq.macro[d1 - 71u] = (int8_t)((int32_t)v - 50);
+            todo |= G_MIX | G_ECHO | (was_on != (set.motion != 0) ? G_SCENE : 0u); touch();
+        }
         else if (d1 >= 70u && d1 <= 73u) {       /* the SMK-37's faders: strings, bass, drums, the effects box */
             uint8_t v = (uint8_t)(d2 * 100u / 127u);
             if (d1 == 70u) set.lvl[0] = v; else if (d1 == 71u) set.lvl[2] = v; else if (d1 == 72u) set.lvl[3] = v;
@@ -2345,7 +2417,7 @@ static int init(const hb_host_t *h)
 #ifdef ORRERY_ONE_CORE                        /* (a timing build: every part's own cost, in fm1-emu too) */
     if (0) {
 #else
-    if (HB_HOST_HAS(H, c1_wait)) {
+    if (HB_HOST_HAS(H, c1_wait) && H->c1_wait && H->c1_run) {
 #endif
         c.parallel.run = H->c1_run;
         c.parallel.wait = H->c1_wait;
@@ -2370,7 +2442,10 @@ static int init(const hb_host_t *h)
 #endif
     if (md_session_init(&S, &c)) { H->log("orrery: the session failed to start"); return 1; }
     reverb_room();
+    smk = HB_HOST_HAS(H, board) && H->board == HB_BOARD_SMK37;
+    octave_tell();
     for (k = 0; k < 27u; k++) key_token[k] = 0;
+    for (k = 0; k < 10u; k++) outer_token[k] = 0;
     for (k = 0; k < 16u * 128u; k++) midi_token[k / 128u][k % 128u] = 0;
     n_chord_on = 0;
     running = 0;
@@ -2392,4 +2467,4 @@ static void release(void)
     (void)md_session_submit(&S, &p);
 }
 
-HB_DESC = {HB_ABI, "ORRERY", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL, midi};
+HB_DESC = {HB_ABI, "ORRERY", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL | HB_F_XBTN, midi};

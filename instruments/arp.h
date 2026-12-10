@@ -22,6 +22,6 @@ enum {
     MD_ARP_LFO_WAVE, MD_ARP_LFO_RATE, MD_ARP_LFO_PITCH, MD_ARP_LFO_PULSE_WIDTH,
     MD_ARP_ACCENT_AMOUNT, MD_ARP_ENVELOPE_PITCH
 };
-typedef struct { arp_t engine; md_adapter_voice_t voice; } md_arp_state_t;
+typedef struct { arp_t engine; md_adapter_voice_t voice; int32_t bend; /* the pitch wheel: semitones, Q16 */ } md_arp_state_t;
 extern const md_instrument_desc_t MD_ARP2600;
 #endif

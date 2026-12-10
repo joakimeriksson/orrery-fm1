@@ -16,6 +16,9 @@ no Docker, no emulator, no numpy):
      record and by SAVE in the sequences' bank, back after a restart; a record or bank from before it could be
      written gets the factory's line; steps that are none are rests. Written while it plays: the bass leaves and
      comes back on its step, the drums go on, nothing hangs
+  7  an SMK-37 (the host says so): the module tells it its first key's note; < and > and the top row's pads ask for
+     sections, two pads move the key; KNOB BANK is the PLAY page and back; FADER BANK puts the PLAY page's knobs on
+     the faders; the pitch wheel bends the lead; the outer keys write the bass line's steps (on an FM-1 they play)
 """
 import array, os, struct, subprocess, sys, tempfile, wave
 from pathlib import Path
@@ -189,6 +192,52 @@ def bass_line():
     check(max(rms[450:]) < 10, f"with every step a rest the bass is silent from 4.5 s on (loudest 10 ms {max(rms[450:]):.1f} of a note's 2900): nothing hangs")
 
 
+def smk37():
+    SMK = {"ORRERY_BOARD": "smk37"}
+    print("an SMK-37")
+    r = subprocess.run([str(BIN), "0", "2", os.devnull, "-1", "400:b0,900:b1,1000:b1", "-vv"], capture_output=True, text=True, env={**os.environ, **SMK})
+    bases = [int(l.split()[2]) for l in r.stderr.splitlines() if " key_base " in l]
+    check(bases == [65, 53, 65, 77], f"the first key's note told at the start and with each octave: {bases}")
+    r = subprocess.run([str(BIN), "0", "1", os.devnull, "-1", "", "-vv"], capture_output=True, text=True)
+    lamps = {int(l.split()[2]) for l in r.stderr.splitlines() if len(l.split()) == 4 and l.split()[1] == "led"}
+    check(" key_base " not in r.stderr and lamps and max(lamps) < 128,
+          "an FM-1's host is asked nothing of it, and no lamp of the SMK's buttons is sent")
+    # > on the LEAD page in bar 2 (setup 21: bars at 500, 2500, 4500): LIFT from the line; the INTRO pad in bar 3
+    script = "600:b6,3000:b17,5000:m992C64,5050:m892C00"
+    rms, text, _ = play(20, 9, 0, script, SMK, verbose=True)
+    runs = sounding(rms, 40)
+    check(last_text(text, 124, 24, 3500) == "> LIFT" and last_text(text, 124, 24, 4800) == "LIFT" and
+          last_text(text, 124, 24, 6000) == "> INTRO" and last_text(text, 124, 24, 7000) == "INTRO",
+          "> asks for LIFT, the pad for INTRO: the header says what waits, then what plays")
+    check(len(runs) == 1 and 6300 <= runs[0][1] <= 6900, f"the bass leaves on INTRO's line at 6500: {runs}")
+    # the key pads, KNOB BANK and FADER BANK
+    _, text, _ = play(20, 6, -1, "600:b14,1000:m993064,1100:m993064,1200:m993164,3600:b15,3700:mB0467F,3800:mB04700,3900:mB04840", SMK, verbose=True)
+    r2 = last_text(text, 4, 158, 2400)
+    check(last_text(text, 4, 24) == "PLAY" and r2 == "KEY A MIN > G# MIN" and last_text(text, 4, 158, 3500) == "KEY G# MIN",
+          f"KNOB BANK opens PLAY; two pads down and one up: {r2}, then {last_text(text, 4, 158, 3500)}")
+    check(last_text(text, 4, 78) == "100" and last_text(text, 63, 78) == "-50" and last_text(text, 122, 78) == "0",
+          f"FADER BANK: the faders are MOTION, ENERGY, SPACE ({last_text(text, 4, 78)}, {last_text(text, 63, 78)}, {last_text(text, 122, 78)})")
+    _, text, _ = play(20, 4, -1, "600:b14,800:b14,3000:mB04700,3500:b4", SMK, verbose=True)
+    check(last_text(text, 4, 24, 3400) == "LEAD" and last_text(text, 181, 78) == "0",
+          "KNOB BANK again goes back; with FADER BANK off the second fader is the bass's level")
+    # the pitch wheel: the lead alone, a key held; the same run without the wheel is the same up to it
+    held = "600:b7,1500:k12"
+    plain, _, _ = play(20, 5, 1, held, SMK)
+    bent, _, _ = play(20, 5, 1, held + ",3000:mE07F7F", SMK)
+    same = max(abs(a - b) for a, b in zip(plain[:295], bent[:295]))
+    moved = max(abs(a - b) for a, b in zip(plain[305:400], bent[305:400]))
+    check(same == 0 and moved > 100, f"the pitch wheel changes the held lead note from the moment it moves (before {same:.0f}, after {moved:.0f})")
+    # the outer keys on the bass line's page: the C under the first key (the third of A MIN9), the G# over the last
+    to_page = "400:b11,450:b11"
+    _, text, _ = play(20, 3, -1, to_page + ",600:m903C64,650:m803C00,700:m905C64,750:m805C00", SMK, verbose=True)
+    check(boxes(text)[:3] == ["C2", "G#3", "G2"], f"an SMK-37's outer keys write steps: {boxes(text)[:3]}")
+    bass, _, _ = play(20, 6, 0, to_page + ",2200:m903C64,2700:m803C00", SMK)
+    check(max(bass[225:265]) > 500 and max(bass[500:]) < 10, f"and are heard on the bass while held ({max(bass[225:265]):.0f}; {max(bass[500:]):.0f} two seconds after)")
+    _, text, _ = play(20, 3, -1, to_page + ",600:m903C64,650:m803C00", verbose=True)
+    lead, _, _ = play(20, 3, 1, to_page + ",2200:m903C64,2700:m803C00")
+    check(boxes(text)[0] == "A1" and max(lead[225:265]) > 100, "on an FM-1 the same MIDI note writes nothing and plays the lead")
+
+
 def main():
     build()
     print("the backings play by themselves")
@@ -289,6 +338,7 @@ def main():
         _, text, _ = play(1, 2, -1, "", {"ORRERY_BANK": str(short)}, verbose=True)
         check(last_text(text, 150, 2).startswith("120 "), "a bank cut short is not used: the factory's")
     bass_line()
+    smk37()
     print("FAILED" if failed else "all passed")
     return 1 if failed else 0
 

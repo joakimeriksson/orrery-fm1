@@ -482,20 +482,23 @@ The PARTS page shows the two phaser values on its last line. The strings have th
   with its sequences.
 - There is no way on the panel to get a factory scene back once you have saved over it.
 
-## MIDI and the SMK-37's pads
+## On an SMK-37
 
-| MIDI | |
+fm1-dock runs on the M-Vave SMK-37 too, and ORRERY uses what it has more than an FM-1. Its buttons carry other
+names: fm1-dock's own SMK-37 page says which is which (K5 .. K8 are KNOB1 .. 4, PATCH is HOME, and so on).
+
+| SMK-37 | |
 | --- | --- |
-| notes (any channel but the pads') | the lead |
-| program change 0 .. 99 | the lead's sound, by its number |
-| CC 7 | the lead's level |
-| CC 74 | the lead's cutoff |
-| CC 70, 71, 72, 73 | the levels of the strings, the bass, the drums, the effects box |
-| CC 1 (mod wheel) | closes the filter over everything |
-| CC 64 (pedal) | holds the lead |
-| CC 120, 123 | all notes off |
+| all 37 keys | play together: the outer keys go on from the middle ones, in the same octave. They play the lead; on a backing's BASS LINE page they write steps like the others |
+| **<** and **>** | the section before and the next one (INTRO, MAIN, LIFT, OUTRO), on any page, from the next bar line. The screen's second line shows what waits |
+| **KNOB BANK** | the PLAY page, and back to the page you were on. Lit on PLAY |
+| **FADER BANK** | what the four faders are. Off: the levels of the strings, the bass, the drums and the effects box. Lit: the PLAY page's four knobs (MOTION, ENERGY, SPACE, BALANCE), so they are under your hand on any page |
+| pitch wheel | bends the lead two semitones either way. Not the harmonic voice's sounds |
+| mod wheel | closes the filter over everything |
 
-The sixteen pads are channel 10, notes 36 .. 51:
+A fader takes its value when you move it: after FADER BANK the first touch jumps to where the fader stands.
+
+The sixteen pads, the bottom row first:
 
 | Pad | |
 | --- | --- |
@@ -503,9 +506,32 @@ The sixteen pads are channel 10, notes 36 .. 51:
 | 6 | everyone back (mutes and solo off) |
 | 7 | the next scene |
 | 8 | PLAY and stop |
-| 9 .. 13 | the effects box's DROP, PING, BUBBLE, CHIRP, METAL, as hard as you hit |
-| 14 | a gust of wind while held |
-| 15, 16 | two glass bells |
+| 9 .. 12 | the section: INTRO, MAIN, LIFT, OUTRO, from the next bar line |
+| 13, 14 | the key a semitone down, a semitone up, from the next bar line (not in BAND scenes) |
+| 15 | a gust of wind while held |
+| 16 | a glass bell |
+
+Pads 9 to 16 were the effects box's hits and two bells before the sections had a place. The box's hits are still
+on the keys of the [PARTS](#parts-fx-twice) page.
+
+## MIDI
+
+Any controller can do what the SMK-37's pads, faders and wheels do: they are plain MIDI.
+
+| MIDI | |
+| --- | --- |
+| notes (any channel but the pads') | the lead |
+| pitch bend | the lead, two semitones either way |
+| program change 0 .. 99 | the lead's sound, by its number |
+| CC 7 | the lead's level |
+| CC 74 | the lead's cutoff |
+| CC 70, 71, 72, 73 | the levels of the strings, the bass, the drums, the effects box |
+| CC 1 (mod wheel) | closes the filter over everything |
+| CC 64 (pedal) | holds the lead |
+| CC 120, 123 | all notes off |
+| channel 10, notes 36 .. 51 | the pads above, 1 to 16 |
+
+ORRERY does not follow a MIDI clock and sends no MIDI: fm1-dock gives a module neither.
 
 ## Lists
 

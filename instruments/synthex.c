@@ -172,6 +172,7 @@ static int event(void *state,const md_event_t *e)
         return MD_OK;
     }
     if(e->kind==MD_EVENT_PANIC){reset(s);return MD_OK;}
+    if(e->kind==MD_EVENT_BEND){sc_pitch_bend(&s->engine,e->data.value);return MD_OK;}   /* the wheel: every voice */
     if(e->kind!=MD_EVENT_NOTE_ON && e->kind!=MD_EVENT_NOTE_OFF)return MD_ERR_UNSUPPORTED;
     int result=md_adapter_note_check(e);if(result)return result;
     int found=md_adapter_voice_find(s->voices,s->voice_count,e->token);
@@ -206,6 +207,6 @@ const md_instrument_desc_t MD_SYNTHEX={
         .name="SYNTHEX",.state_bytes=sizeof(md_synthex_state_t),.state_alignment=_Alignof(md_synthex_state_t),
         .sample_rates=rates,.sample_rate_count=1,.params=params,.param_count=sizeof params/sizeof params[0],
         .max_settings_bytes=MD_SYNTHEX_SETTINGS_BYTES},
-    .capabilities=MD_CAP_POLY|MD_CAP_VELOCITY,.max_polyphony=SC_VOICES,.presets=presets,.preset_count=MD_SYNTHEX_PATCHES,
+    .capabilities=MD_CAP_POLY|MD_CAP_VELOCITY|MD_CAP_BEND,.max_polyphony=SC_VOICES,.presets=presets,.preset_count=MD_SYNTHEX_PATCHES,
     .init=init,.event=event,.get_param=get_param,.render_add=render,.reset=reset,.encode=encode,.validate=validate,.apply=apply
 };
