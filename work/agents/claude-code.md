@@ -667,3 +667,73 @@ left), then: "but there was no reverb in the original synthex?" and "do that and
   orrery_emu.py all passed (worst 55.6 %). All nineteen setups a minute each in fm1-emu, six lead keys held: no
   overrun, worst block 47.3 .. 56.0 %, as before. build/listen/scenes rendered again. Not heard, not on a device.
 - Not done, small now: first_bank (7.9 KiB, used only at start) and init's second copy of the setups (2.8 KiB).
+
+2026-12-10, a backing to play a tune over (AIRGLOW, the twentieth setup). The owner: "we need to make this possible
+to make a Oxigene or something "song" more or less ... a backing that is very similar and me playing some of the
+"songs" ... something using the miniposp."
+- What is written about that record's fourth part, not heard here: two Mini Pops keys held together, "rock" and
+  "slow rock" (Wikipedia; a MetaFilter post says rumba and bossa nova, which others give for the sixth part); about
+  125 BPM, C minor / C Dorian (machine estimates and Hooktheory); chord lists that agree on Cm, Gm, F, Fm and
+  differ after. On this machine Slow Rock and Rock 2 are keys 6 and 7 with the lever at B (at A the same two keys
+  are Bossanova and Rock 1): the combination was already playable since the rhythm keys go together.
+- A fault found by it: band.c's drums() wrapped a sixteen-step key's steps 12 .. 15 onto 0 .. 3 when a twelve-step
+  key set the bar; the machine never reaches them (mp_engine.c add_hit). band_test's drums now holds Slow Rock +
+  Rock 2 against the machine, with and without the extras: 4 hits in 4 bars were wrong before, none now.
+- setups.h: setup_t.rhythm2 (a second key of the same lever), the pattern SWEEPS (noise sweeps, an electronic bird,
+  two bubbles), AIRGLOW: AMBIENT at 126, C MIN G MIN C MIN G MIN F MAJ C MIN F MIN G MAJ (two bars each: a guess
+  from the chord lists, to be put right by ear on CHORDS), the Eminent's strings through its phaser, the bass on
+  each root, wind, the 2600's ARP LEAD in a quarter-note echo with no phrase of its own. Levels by listen.py against
+  PULSE and DRIFT (bass 62.3 dB, strings 67.5, drums 59.5, box 54.6; under 150 Hz 29 %).
+- 17 native suites, orrery_emu.py all passed; AIRGLOW a minute in fm1-emu with six lead keys held: no overrun, worst
+  block 50.6 %. module.dock crc 4e6a31e4, bss 206516. build/listen/scenes/20_AIRGLOW.wav (a minute) and
+  20_AIRGLOW_drums_only.wav. Not heard, not on a device. Not committed (PR 2 is open on this branch).
+
+## 2026-12-10, ORRERY 2: the backings, sections, the PLAY page (ORRERY-2-PLAN.md; docs/orrery-2-baseline.md)
+
+- Branch `orrery-2` from `phaser-organ` (PR 2 open), the AIRGLOW work still uncommitted under it; its state before
+  this is kept as `refs/wip/airglow` (c743c58, a `git stash create`: `git diff refs/wip/airglow` is this work alone).
+  Nothing committed, pushed or sent to a device.
+- The decision: ORRERY's own sequencer extended, fm1-dock's tracker not used (a pack's parts and a notes-only song
+  of 8024 bytes against one module with one mixer and two full banks). The baseline note has the gate point by point.
+- core/project_format.h, module/seq.c: MD_CHORD_MINOR9 (0 3 10 14) and MD_CHORD_ADD9 (0 4 7 14); the quality is
+  bits 8..11 of a chord step and MD_CHORD_RAISE(i) bit 11 + i now (it was 10 + i: nothing saved holds a payload);
+  MD_PATTERN_COMMON_TONES on a chord pattern keeps a tone the chord before holds to this step's start
+  (md_seq_note_t.key in what was padding). core/session.c: md_session_publish_bank_at_bar (MD_CMD_BANK with
+  track 1): swapped in the block the next bar line falls in, or when nothing runs.
+- module/band.c: MD_BAND_SCENE_BACKING (chord[0..3], chord_bars 1 or 2, bass_role[16] with TIE and ACCENT, bass_gate;
+  the chords one pattern that turns alone, the bass a pattern a chord launched as BAND's links), md_band_settings_t.off
+  (layers silent and in time, every scene), md_band_role_interval / md_band_bass_key (root F1 .. E2).
+- module/orrery.c: PG_PLAY (GLO round: LEAD, PLAY). SELECT the section for the next bar line, ALGORITHM the key
+  (the chords' roots moved; not in BAND), KNOB1 MOTION (set.motion), KNOB2..4 ENERGY, SPACE, BALANCE in
+  seq_t.macro[3] (the three spare bytes: no layout change, no new magic), SEL the macros back. arrange() hands the
+  patterns over in the bar's last beat (G_BANK_BAR); the screen shows a change as waiting until its bar begins.
+  schedule_links does not launch the strings in BACKING. Chord kinds MIN9 and ADD9 on CHORDS.
+- module/setups.h: section_t and SECTIONS (INTRO and OUTRO without bass and drums, LIFT +25 energy and the
+  tambourine), SECTIONS_NO_PULSE, setup_t.line / gate / chord_bars / sections, setups 21 HIGH CLOUDS, 22 OPEN WATER,
+  23 EVENING HORIZON, 24 NIGHT TRANSIT, 25 BLUE ATMOSPHERE (the plan's five; two names changed for the no-titles rule,
+  one because DRIFT and TIDES exist; 21 holds Slow Rock + Rock 2 as the plan says: it was Rock 1 + Bossa Nova first,
+  for the twelve-step bar against sixteenths, and the owner chose the plan's). Levels by listen.py: bass 61.9 .. 63.6 dB, strings 65.2 .. 69.7, every pitched part on its key.
+- Checks: 17 native suites (new: seq_test common_tones_and_ninths, session_test bank_at_the_bar_line, band_test
+  backing and layers); tests/integration/backing_native.py (new: the module natively; sections on the bar line's
+  10 ms, the key, STOP and a held lead key, the record and banks, a twenty-setup bank read) all passed;
+  orrery_emu.py all passed (55.5 %).
+- fm1-emu, a minute each, six lead keys, the backings on PLAY with section, key and macros turned: no overrun;
+  worst block 21: 50.2 %, 22: 61.5, 23: 49.6, 24: 60.6, 25: 49.6. Unchanged scenes with the new code: DRIFT 50.0,
+  PULSE 55.6, OCTAVES 56.0, MAGNET 55.1 (as before). 22 and 24 are five points over OCTAVES: the device will say.
+- module.dock crc c795571d: code 192792 B, bss 208512 of 278528, ram_text 16324, the file 214796 B. The emulator
+  image no longer holds cs1 + scintilla + ORRERY (a slot boundary): build with `--only --modules cs1,<module>`.
+  A wrong figure nearly went out: the first emulator run of scene 21 was the old image (the build had failed on
+  the image's size after printing the module's line) and showed scene 1; check the screen's header of a run.
+- Not done: any device run; the sixteen other old scenes in the emulator; swing, MIDI clock, MIDI out; editing a
+  bass line or sections on the device; fm1-dock's catalogue.
+- Deployed to the FM-1 at the owner's word (fm1-dock 1.1.0, 6cc3f05, 2 cores; it held SINE, KLINGKLANG and VARIA,
+  no ORRERY: nothing deleted): module.dock crc c795571d in flash at 0x0205a000, started, slot 3, "ok". Read back
+  with `modules` and `logs` only, nothing played from here: render worst 64 % of a block since it started, 0
+  overruns; 296 KiB left for deploys. The scenes' own load on the device is still to be read while they play.
+- The lamps (the owner, at the device: "the lamps are off - we need to see what we do"): the module lit PLAY, REC,
+  SEL and FX only. orrery.c leds(): the dock's way (1 lit, 2 the glow): the page's button lit and the others a
+  glow, PLAY lit running / a glow stopped / blinking while a change waits, the keys a glow and lit while held, on
+  DRUMS the rhythm's keys and the lever. Sent on change, all again once a second and on a full draw.
+  render_setups -vv prints the lamp calls. module.dock crc d474a062 (code 193056, bss 208564), orrery_emu.py all
+  passed (56.4 %); on the FM-1 after `delete ORRERY`: started, "ok", worst 76 % of a block since its start with
+  nothing playing, 0 overruns (64 % the first time: a start's figure, to be read again while a scene plays).

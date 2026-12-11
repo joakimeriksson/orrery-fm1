@@ -15,7 +15,7 @@
 
 /* ---- names for the table (the numbers the engines use) */
 enum { nC, nCs, nD, nEb, nE, nF, nFs, nG, nAb, nA, nBb, nB };                 /* chord roots */
-enum { BAND = MD_BAND_SCENE_BAND, AMB = MD_BAND_SCENE_AMBIENT };
+enum { BAND = MD_BAND_SCENE_BAND, AMB = MD_BAND_SCENE_AMBIENT, BACK = MD_BAND_SCENE_BACKING };
 /* the strings' voice: the Eminent's four registrations, then the fourteen ENSEMBLE pads (ens_engine.c's order) */
 enum { V_STRINGS, V_CELLO, V_VIOLIN, V_FULL, V_VINTAGE_STRINGS, V_GLASS_CHOIR, V_DUSK_ORCHESTRA, V_ABYSS_PAD, V_PROFILE_A,
        V_STRING_MACHINE, V_BREATH_CHOIR, V_DEEP_DRONE, V_GLASS_SHIMMER, V_SLOW_SWELL, V_ROUGH_PULSE, V_SOLO_DRIFT,
@@ -42,6 +42,24 @@ enum { R_NONE, R_WALTZ, R_SAMBA, R_MAMBO, R_RUMBA, R_TANGO, R_BOSSA, R_ROCK1, R_
        R_MERINGUE, R_CHACHA, R_BEGUINE, R_HABANERA, R_SLOW_ROCK, R_ROCK2, R_ROCK4, R_MARCH68, R_LATIN_SWING };
 enum { X_TAMBOURINE = 1, X_GUIRO = 2, X_QUIJADA = 4 };
 enum { E_OFF, E_16TH, E_8TH, E_8TH_DOT, E_4TH, E_4TH_DOT, E_HALF };            /* the echo's time, of the tempo */
+/* a BACKING setup's bass line: sixteen sixteenths, each a role on whatever chord plays (band.h): the root, the third,
+ * the fifth, the seventh, the octave, or a rest; A(role) an accent, T(role) held on from the step before */
+enum { b_ = MD_BAND_ROLE_REST, bR = MD_BAND_ROLE_ROOT, b3 = MD_BAND_ROLE_THIRD, b5 = MD_BAND_ROLE_FIFTH, b7 = MD_BAND_ROLE_SEVENTH,
+       b8 = MD_BAND_ROLE_OCTAVE };
+#define A(role) ((role) | MD_BAND_ROLE_ACCENT)
+#define T(role) ((role) | MD_BAND_ROLE_TIE)
+/* ---- the sections: a setup played four ways, chosen on the PLAY page and changed on a bar line. A section is the
+ * layers it plays without (L_...: they keep their place and come back in time), how far it moves the ENERGY (the
+ * drums' and the bass's level, the bass's cutoff), and the rhythm's extras it adds. A setup without a table of its
+ * own has these: the INTRO and the OUTRO are the strings, the wind and the box; the LIFT is all of it, harder, with
+ * the tambourine. */
+enum { SEC_INTRO, SEC_MAIN, SEC_LIFT, SEC_OUTRO, N_SECTIONS };
+enum { L_STRINGS = MD_BAND_LAYER_STRINGS, L_BASS = MD_BAND_LAYER_BASS, L_DRUMS = MD_BAND_LAYER_DRUMS, L_AIR = MD_BAND_LAYER_AIR };
+typedef struct { uint8_t off; int8_t energy; uint8_t extras; } section_t;
+static const section_t SECTIONS[N_SECTIONS] = {{L_BASS | L_DRUMS, -15, 0}, {0, 0, 0}, {0, 25, X_TAMBOURINE}, {L_BASS | L_DRUMS, -10, 0}};
+/* a setup without a pulse: no bass until the LIFT, the OUTRO the strings alone */
+static const section_t SECTIONS_NO_PULSE[N_SECTIONS] = {{L_BASS | L_DRUMS, -10, 0}, {L_BASS | L_DRUMS, 0, 0}, {L_DRUMS, 15, 0},
+                                                         {L_BASS | L_DRUMS | L_AIR, -10, 0}};
 
 /* ---- the effect patterns: sixteen events at most. An event is a sound and how it is played:
  *     EV(bar 1..16, eighth 1..8, sound, degree 0..14, chance %)         the sound once, on its step
@@ -65,7 +83,8 @@ enum { H_ONCE = MD_BAND_FX_ONCE, H_UP = MD_BAND_FX_UP, H_DOWN = MD_BAND_FX_DOWN,
 #define EV(bar, eighth, sound, degree, chance) {(uint8_t)(((bar) - 1) * 8 + (eighth) - 1), sound, degree, chance, H_ONCE}
 #define RUN(bar, eighth, sound, how, degree, chance) {(uint8_t)(((bar) - 1) * 8 + (eighth) - 1), sound, degree, chance, how}
 enum { FXP_EMPTY, FXP_DROPLETS, FXP_SPARSE, FXP_RAIN, FXP_BELLS, FXP_BUBBLES, FXP_SIGNALS, FXP_CAVERN, FXP_SHORE, FXP_STORM,
-       FXP_BIRDS, FXP_COMPUTER, FXP_LASERS, FXP_SPACE, FXP_SCALES, FXP_CASCADES, FXP_CITY, FXP_FROST, FXP_GONGS, N_FX_PATTERNS };
+       FXP_BIRDS, FXP_COMPUTER, FXP_LASERS, FXP_SPACE, FXP_SCALES, FXP_CASCADES, FXP_CITY, FXP_FROST, FXP_GONGS, FXP_SWEEPS,
+       N_FX_PATTERNS };
 typedef struct { const char *name; md_band_fx_event_t ev[MD_BAND_FX_EVENTS]; } fx_pattern_t;
 static const fx_pattern_t FX_PATTERNS[N_FX_PATTERNS] = {
     [FXP_EMPTY] = {"EMPTY", {{0, 0, 0, 0, 0}}},
@@ -174,6 +193,12 @@ static const fx_pattern_t FX_PATTERNS[N_FX_PATTERNS] = {
         EV(5, 1, FX_PING, 10, 80), EV(6, 5, FX_PING, 8, 80), RUN(8, 1, FX_PING, H_UP, 5, 70), EV(9, 1, FX_METAL, 2, 90),
         EV(10, 5, FX_PING, 9, 80), EV(11, 5, FX_PING, 7, 80), EV(12, 7, FX_DROP, 13, 50), EV(13, 1, FX_PING, 8, 80),
         EV(14, 5, FX_PING, 5, 80), EV(16, 3, FX_DROP, 11, 50)}},
+    /* noise only, and what answers it: a sweep every four bars, lower then higher, an electronic bird far off
+     * between them, two low bubbles on the beat */
+    [FXP_SWEEPS] = {"SWEEPS", {
+        EV(1, 1, FX_WHOOSH, 3, 90), EV(3, 5, FX_TWITTER, 12, 60), EV(5, 1, FX_WHOOSH, 6, 80), EV(6, 5, FX_BUBBLE, 3, 60),
+        EV(6, 7, FX_BUBBLE, 5, 60), EV(8, 3, FX_TWITTER, 11, 50), EV(9, 1, FX_WHOOSH, 2, 90), EV(11, 5, FX_TWITTER, 13, 60),
+        EV(13, 1, FX_WHOOSH, 7, 80), EV(14, 3, FX_BUBBLE, 2, 60), EV(14, 5, FX_BUBBLE, 4, 60), EV(16, 5, FX_WHOOSH, 4, 70)}},
 };
 #undef EV
 #undef RUN
@@ -198,14 +223,18 @@ typedef struct {
     uint8_t bass;                                /* the 2600 patch (AMBIENT softens it and holds the roots) */
     int8_t bass_cut;                             /* its cutoff, -50 .. +50 from the patch's */
     uint8_t rhythm, extras, extras_level, balance;   /* R_..., X_... bits, their level, the drums' balance (dark .. bright) */
+    uint8_t rhythm2;                             /* a second rhythm key held with the first (of the same lever), or R_NONE */
     uint8_t fx;                                  /* the effect pattern, FXP_... */
     uint8_t strings_level, lead_level, bass_level, drums_level, box_level, wind_level, wind_colour;
     uint8_t hall, reverb, lead_reverb;           /* the hall (H_...); the strings' (and BAND's parts') send to it, the lead's */
     uint8_t echo, echo_feedback, echo_tone, echo_strings, echo_lead;   /* E_..., then percent */
     uint8_t motion;                              /* the slow filter sweeps' depth */
     uint8_t lead_phaser, box_phaser;             /* the phasers on the lead and on the effects box: 0 off .. 10 */
+    /* BACKING: the bass line (bR b3 b5 b7 b8 b_), a note's length (percent of a sixteenth), the bars a chord (1 or 2) */
+    uint8_t line[MD_BAND_BASS_STEPS], gate, chord_bars;
+    const section_t *sections;                   /* its own four sections, or none: SECTIONS */
 } setup_t;
-#define N_SETUPS 19u
+#define N_SETUPS 25u
 static const setup_t SETUPS[N_SETUPS] = {
     {   /* 1: the string ensemble through its slow phaser in C minor (Aeolian: i v VI III, then iv), a far Bossa Nova,
          * droplets and a run up each chord; the default */
@@ -381,5 +410,75 @@ static const setup_t SETUPS[N_SETUPS] = {
         .strings_level = 72, .lead_level = 60, .bass_level = 16, .drums_level = 0, .box_level = 34, .wind_level = 35, .wind_colour = 40,
         .hall = H_PLATE, .reverb = 55, .lead_reverb = 50, .echo = E_4TH, .echo_feedback = 45, .echo_tone = 40, .echo_strings = 15, .echo_lead = 35,
         .motion = 50, .lead_phaser = 7, .box_phaser = 6 },
+    {   /* 20: a backing to play a tune over: the string ensemble through its slow phaser in C minor (i v i v, then the
+         * Dorian IV, i, iv and the dominant), the bass holding each root, two rhythm keys held together on the lever's
+         * B side (the bar is Slow Rock's twelve), wind, and noise sweeps through the box's phaser. The lead is the
+         * 2600's, in a quarter-note echo, and plays nothing by itself */
+        .name = "AIRGLOW", .about = "SLOW ROCK + ROCK 2, SWEEPS", .scene = AMB, .tempo = 126,
+        .chord = {{nC, CH_MIN}, {nG, CH_MIN}, {nC, CH_MIN}, {nG, CH_MIN}, {nF, CH_MAJ}, {nC, CH_MIN}, {nF, CH_MIN}, {nG, CH_MAJ}},
+        .strings = V_STRINGS, .octave = 1, .attack = 85, .release = 90, .depth = 100, .phaser = 35,
+        .lead = L_2600(P_ARP_LEAD), .bass = P_WARM_BASS, .rhythm = R_SLOW_ROCK, .rhythm2 = R_ROCK2, .extras_level = 70, .balance = 45, .fx = FXP_SWEEPS,
+        .strings_level = 84, .lead_level = 100, .bass_level = 18, .drums_level = 54, .box_level = 34, .wind_level = 40, .wind_colour = 50,
+        .hall = H_BIG_HALL, .reverb = 55, .lead_reverb = 50, .echo = E_4TH, .echo_feedback = 45, .echo_tone = 40, .echo_strings = 10, .echo_lead = 45,
+        .motion = 50, .box_phaser = 6 },
+    /* ---- the backings (21 on): press PLAY and solo. Four chords round, the strings keeping what two chords share,
+     * a bass line that follows the chords, the rhythm machine, air; INTRO, MAIN, LIFT and OUTRO on the PLAY page.
+     * Originals in the manner of the mid-seventies' French electronic records, none a transcription. */
+    {   /* 21: bright: the string ensemble through its phaser in A minor (i9 VImaj7 iv9 v7, two bars each), a bass that
+         * bounces root, fifth and seventh in sixteenths, Slow Rock and Rock 2 held together on the lever's B side (the
+         * bar is Slow Rock's twelve: its triplets roll under the bass's sixteenths), the 2600's lead in a dotted echo */
+        .name = "HIGH CLOUDS", .about = "BOUNCING BASS, PHASED STR", .scene = BACK, .tempo = 120,
+        .chord = {{nA, CH_MIN9}, {nF, CH_MAJ7}, {nD, CH_MIN9}, {nE, CH_MIN7}},
+        .line = {A(bR), b5, b7, b5, bR, b5, b8, b5, A(bR), b5, b7, b5, b3, b5, b7, b5}, .gate = 55, .chord_bars = 2,
+        .strings = V_STRINGS, .octave = 1, .attack = 70, .release = 80, .depth = 100, .phaser = 45,
+        .lead = L_2600(P_ARP_LEAD), .bass = P_SEQ_BASS, .rhythm = R_SLOW_ROCK, .rhythm2 = R_ROCK2, .extras_level = 60, .balance = 45, .fx = FXP_SPARSE,
+        .strings_level = 84, .lead_level = 100, .bass_level = 45, .drums_level = 50, .box_level = 28, .wind_level = 20, .wind_colour = 60,
+        .hall = H_HALL, .reverb = 40, .lead_reverb = 45, .echo = E_8TH_DOT, .echo_feedback = 40, .echo_tone = 40, .echo_strings = 10, .echo_lead = 45,
+        .motion = 60, .box_phaser = 5 },
+    {   /* 22: the sea, slowly: D minor (i9 VImaj7 iv7 VIIadd9), the full ensemble deep in its phaser and a big hall, a
+         * bass of few notes that leaves the bar open, the Rumba and the Bossa Nova held together and far back, waves
+         * and gulls from the box, the soft lead */
+        .name = "OPEN WATER", .about = "RUMBA + BOSSA, WAVES", .scene = BACK, .tempo = 85,
+        .chord = {{nD, CH_MIN9}, {nBb, CH_MAJ7}, {nG, CH_MIN7}, {nC, CH_ADD9}},
+        .line = {bR, b_, b_, b5, b_, b7, b_, b_, bR, b_, b8, b_, b5, b_, b_, b_}, .gate = 70, .chord_bars = 2,
+        .strings = V_FULL, .octave = 1, .attack = 85, .release = 90, .depth = 100, .phaser = 55,
+        .lead = L_SOFT, .bass = P_WARM_BASS, .rhythm = R_RUMBA, .rhythm2 = R_BOSSA, .extras_level = 60, .balance = 35, .fx = FXP_SHORE,
+        .strings_level = 76, .lead_level = 100, .bass_level = 30, .drums_level = 36, .box_level = 28, .wind_level = 40, .wind_colour = 40,
+        .hall = H_BIG_HALL, .reverb = 60, .lead_reverb = 55, .echo = E_8TH_DOT, .echo_feedback = 50, .echo_tone = 35, .echo_strings = 18, .echo_lead = 45,
+        .motion = 70, .box_phaser = 6 },
+    {   /* 23: evening: A minor turning to its relative major and back (i9 IIImaj7 VImaj7 v7), cellos low and warm, a
+         * plucked pulse that never stops, the Bossa Nova barely there (the LIFT brings its tambourine), pan flutes */
+        .name = "EVENING HORIZON", .about = "PLUCKED PULSE, CELLOS", .scene = BACK, .tempo = 85,
+        .chord = {{nA, CH_MIN9}, {nC, CH_MAJ7}, {nF, CH_MAJ7}, {nE, CH_MIN7}},
+        .line = {A(bR), b5, b8, b5, bR, b5, b3, b5, A(bR), b5, b8, b5, b7, b5, b3, b5}, .gate = 45, .chord_bars = 2,
+        .strings = V_CELLO, .octave = 1, .attack = 80, .release = 85, .depth = 100, .phaser = 35,
+        .lead = L_SX(4), .bass = P_PLUCK_SEQ, .bass_cut = 5, .rhythm = R_BOSSA, .extras_level = 55, .balance = 30, .fx = FXP_BELLS,
+        .strings_level = 84, .lead_level = 60, .bass_level = 40, .drums_level = 18, .box_level = 30, .wind_level = 25, .wind_colour = 45,
+        .hall = H_DARK_HALL, .reverb = 50, .lead_reverb = 55, .echo = E_8TH_DOT, .echo_feedback = 50, .echo_tone = 38, .echo_strings = 12, .echo_lead = 45,
+        .motion = 55 },
+    {   /* 24: driving: E minor, a chord a bar (i7 VImaj7 IIIadd9 VIIsus4), bright violins an octave up, a bass that
+         * hammers its root and jumps the octave, Rock 3, shots and sweeps, the twin-saw lead in a short echo */
+        .name = "NIGHT TRANSIT", .about = "DRIVING BASS, ROCK 3", .scene = BACK, .tempo = 125,
+        .chord = {{nE, CH_MIN7}, {nC, CH_MAJ7}, {nG, CH_ADD9}, {nD, CH_SUS4}},
+        .line = {A(bR), bR, b_, b8, bR, b5, bR, b_, A(bR), bR, b7, b8, bR, b5, b_, b3}, .gate = 40, .chord_bars = 1,
+        .strings = V_VIOLIN, .octave = 2, .attack = 55, .release = 60, .depth = 100, .phaser = 25,
+        .lead = L_2600(P_TWIN_SAWS), .bass = P_SEQ_BASS, .bass_cut = 5, .rhythm = R_ROCK3, .extras_level = 60, .balance = 50, .fx = FXP_LASERS,
+        .strings_level = 68, .lead_level = 100, .bass_level = 64, .drums_level = 55, .box_level = 26, .wind_level = 0, .wind_colour = 60,
+        .hall = H_PLATE, .reverb = 35, .lead_reverb = 40, .echo = E_8TH, .echo_feedback = 35, .echo_tone = 45, .echo_strings = 0, .echo_lead = 35,
+        .motion = 45, .box_phaser = 4 },
+    {   /* 25: no pulse at all: C minor (i9 VImaj7 iv9 v7), a dusk orchestra in a vast hall, wind, sweeps and whistles
+         * far off, the soft lead in a long echo. Its MAIN has no bass; the LIFT brings one in, a root held through each
+         * chord, and the OUTRO is the pad alone */
+        .name = "BLUE ATMOSPHERE", .about = "NO PULSE: PAD, WIND, VAST", .scene = BACK, .tempo = 65,
+        .chord = {{nC, CH_MIN9}, {nAb, CH_MAJ7}, {nF, CH_MIN9}, {nG, CH_MIN7}},
+        .line = {bR, T(bR), T(bR), T(bR), T(bR), T(bR), T(bR), T(bR), T(bR), T(bR), T(bR), T(bR), T(bR), T(bR), T(bR), T(bR)},
+        .gate = 100, .chord_bars = 2, .sections = SECTIONS_NO_PULSE,
+        .strings = V_DUSK_ORCHESTRA, .octave = 1, .attack = PAD_OWN, .release = PAD_OWN, .depth = PAD_OWN, .phaser = PAD_OWN,
+        .lead = L_SOFT, .bass = P_SUB_BASS, .rhythm = R_NONE, .extras_level = 60, .balance = 30, .fx = FXP_SPACE,
+        .strings_level = 90, .lead_level = 100, .bass_level = 30, .drums_level = 0, .box_level = 34, .wind_level = 55, .wind_colour = 40,
+        .hall = H_VAST, .reverb = 70, .lead_reverb = 60, .echo = E_4TH_DOT, .echo_feedback = 55, .echo_tone = 35, .echo_strings = 15, .echo_lead = 50,
+        .motion = 70, .box_phaser = 7 },
 };
+#undef A
+#undef T
 #endif

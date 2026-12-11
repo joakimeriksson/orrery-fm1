@@ -51,6 +51,8 @@ SHOTS = {
     "bass": setup(1) + press(ENV, 3600),
     "drums": setup(1) + press(LFO, 3600) + ",3900:25,4000:23,4100:23^,4200:25^",   # Rock 1 held, Bossanova added
     "chords": setup(0) + press(SEQ, 3600) + press(PLAY, 3800),
+    # the PLAY page of a backing (GLO from the LEAD page it starts on): running, ENERGY up two clicks, the LIFT asked for and waiting for the bar line
+    "play": setup(20) + press(GLO, 3600) + press(PLAY, 3800) + ",4000:e3:2,5200:e0:1",
     "mix": setup(0) + press(FX, 3600),
     "parts": setup(18) + press(FX, 3600) + press(FX, 3800),
     "fxseq": setup(0) + press(FX, 3600) + press(FX, 3800) + press(FX, 4000) + press(PLAY, 4200),
@@ -65,7 +67,7 @@ SHOTS = {
 for name, keys in SHOTS.items():
     if only and name not in only: continue
     d = tmp / name; d.mkdir(parents=True, exist_ok=True)
-    ms = 2300 if name == "banner" else 9000 if name in ("steps", "song") else 6500
+    ms = 2300 if name == "banner" else 9000 if name in ("steps", "song") else 5600 if name == "play" else 6500
     r = subprocess.run(["/usr/bin/env", "python3", str(harbor / "tools" / "dock.py"), "emu", "--bin", str(image), "--ms", str(ms),
                         "--keys", PICK + keys, "--out", str(d)], capture_output=True, text=True, cwd=harbor)
     for f in ("panel.ppm", "panel.png"):

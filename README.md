@@ -46,7 +46,7 @@ before claiming work. Progress and handoffs live in `WORK.json` and `work/agents
 | | |
 | --- | --- |
 | **EDIT** | STRINGS: KNOB1..4 attack, release, chorus, phaser; ALGORITHM the registration (the phaser's colour is on, and not on the panel yet) |
-| **PRESETS** | on every page: the setup, round the nineteen (below); a banner names it for two seconds (the header says PRESETS: SETUP) |
+| **PRESETS** | on every page: the setup, round the twenty-five (below); a banner names it for two seconds (the header says PRESETS: SETUP) |
 | **GLO** | LEAD: ALGORITHM the patch; KNOB1..4 cutoff, resonance, glide, level; SELECT the run: OFF, PENTA / SCALE / CHORD, each FAST (70 ms a note) or 1/16 of the tempo; glide off and, on the soft lead, a short attack while a run plays. With a run on, a key (or a MIDI note) plays a rise from itself through the chord's scale, two octaves up, and holds the top while held |
 | **ENV** | BASS: ALGORITHM the patch, SELECT the sequence (its pattern and tempo with it); KNOB1..4 cutoff, sweep (not in this version: shown as --), tempo, level |
 | **LFO** | DRUMS: the white keys from the lowest F are the rhythm keys (one by itself; hold one and press another and they play together, their hits on the one machine's voices), F#3 G#3 A#3 the tambourine, guiro and quijada, OCT−/OCT+ the lever; ALGORITHM one rhythm; KNOB1..4 tempo, level, balance, the extras' level |
@@ -66,7 +66,7 @@ mod wheel) closes a low-pass over everything, CC 64 holds the lead.
 
 ## The setups
 
-Nineteen scenes to play a lead over, each a different place in the manner of the French and Greek electronic
+Twenty-five scenes to play a lead over, each a different place in the manner of the French and Greek electronic
 records of 1976-82 (none copied, and no name a title): PRESETS steps through them, SAVE keeps them all as edited.
 Each ambient scene has a harmony and a hall of its own, and its chords are voiced the way hands play them: the
 notes two chords share stay where they are.
@@ -92,6 +92,12 @@ notes two chords share stay where they are.
 | 17 **TEMPLE** | ambient, D minor's five notes, 64 | fifths and suspensions, a pan flute calling three notes and waiting, a gong, a slow bell line, a cathedral |
 | 18 **PRISM** | ambient, G Lydian, 92 | the string ensemble through a quicker phaser, the harmonic voice's pluck playing a phrase of its own into a dotted echo, bubbles; the pluck and the bubbles through their phasers |
 | 19 **VESPER** | ambient, E flat major, 58 | the full string ensemble under a combo organ holding long notes through the lead's phaser, sweeps and whistles through the box's, a plate |
+| 20 **AIRGLOW** | ambient, C minor, 126 | a backing to play a tune over: the string ensemble through its phaser, the bass holding each root, Slow Rock and Rock 2 held together (a bar of twelve), wind, noise sweeps through the box's phaser; the 2600's lead in a quarter-note echo plays nothing by itself |
+| 21 **HIGH CLOUDS** | backing, A minor, 120 | the string ensemble through its phaser over Am9 Fmaj7 Dm9 Em7, two bars each; a bass that bounces root, fifth and seventh in sixteenths; Slow Rock and Rock 2 held together (a bar of twelve under the bass's sixteenths); the 2600's lead in a dotted echo |
+| 22 **OPEN WATER** | backing, D minor, 85 | the full ensemble deep in its phaser and a big hall over Dm9 Bbmaj7 Gm7 Cadd9; a bass of few notes; Rumba and Bossa Nova together, far back; waves and gulls; the soft lead |
+| 23 **EVENING HORIZON** | backing, A minor, 85 | low cellos over Am9 Cmaj7 Fmaj7 Em7; a plucked pulse that never stops; the Bossa Nova barely there; pan flutes |
+| 24 **NIGHT TRANSIT** | backing, E minor, 125 | a chord a bar (Em7 Cmaj7 Gadd9 Dsus4); bright violins; a bass that hammers its root and jumps the octave; Rock 3; shots and sweeps; the twin-saw lead |
+| 25 **BLUE ATMOSPHERE** | backing, C minor, 65 | no pulse: a dusk orchestra in a vast hall over Cm9 Abmaj7 Fm9 Gm7, wind, far sweeps; no bass until the LIFT section holds each root |
 
 In NEON, DAWN, ICE and TEMPLE the lead is one of the Synthex's own sounds (a brass that swells, vibes, chimes, pan
 flutes), in PRISM the harmonic voice's pluck, in VESPER its organ, and it plays a phrase by itself; the keys play the same sound over it, and SEL on PARTS turns the phrase off.
@@ -124,7 +130,7 @@ pentatonic (the first chord's: major on a major chord), so a sequence is in key 
 the chords when they are changed. ALGORITHM puts a whole pattern there: EMPTY, DROPLETS, SPARSE, RAIN, BELLS,
 BUBBLES, SIGNALS, CAVERN, SHORE (waves and gulls), STORM (thunder and rain), BIRDS (bells and twitter), COMPUTER
 (bleeps, sweeps, a whistle), LASERS (shots and sweeps, nothing that holds a pitch), SPACE (sweeps and whistles), SCALES (glass scales up and down
-in every second bar), CASCADES (gestures of droplets, glass, shots, gulls and bubbles), CITY (thin rain, a siren's tone falling, thunder once), FROST (glass far up, a gust, the ice cracking), GONGS (a gong on the first and ninth bar, a bell line), and YOURS, the sequence as it was last edited (kept while the others are tried, until the
+in every second bar), CASCADES (gestures of droplets, glass, shots, gulls and bubbles), CITY (thin rain, a siren's tone falling, thunder once), FROST (glass far up, a gust, the ice cracking), GONGS (a gong on the first and ninth bar, a bell line), SWEEPS (a noise sweep every four bars, an electronic bird, two bubbles), and YOURS, the sequence as it was last edited (kept while the others are tried, until the
 power goes). SEL solos the box. The line shows each event at its time, higher for a higher note, in its sound's
 colour, with the cursor and the bar that plays.
 
@@ -160,7 +166,7 @@ oscillator, a tap at a time, the saws in runs between their steps) and the Mini 
 The same samples came out, and a block of all five parts on one core went from 50 .. 58 % of fm1-emu's budget to
 44 .. 53 %. Then the scenes were rewritten and the reverb rebuilt (above): it takes 4.5 % of a block where the old
 one took 3.7, and NEON's abyss pad with a Synthex brass over it is as dear as MAGNET's band (both about 54 % on one
-core, 63 at their peaks). All nineteen setups run a minute each in fm1-emu with six lead keys held and no overrun (worst block 47 .. 56 %;
+core, 63 at their peaks). All twenty setups run a minute each in fm1-emu with six lead keys held and no overrun (worst block 47 .. 56 %;
 VESPER, with the organ through its phaser, 47 %; a phaser adds about three). By these counts the
 device's worst block should be 50 .. 55 %; the next run on it will say.
 
@@ -169,15 +175,16 @@ device's worst block should be 50 .. 55 %; the next run on it will say.
 In an [fm1-dock](https://github.com/joakimeriksson/fm1-dock) checkout, with its toolchain (Docker on a Mac), and
 this repository beside it:
 
-    HB_MOUNT=$HOME/work/orrery-fm1 ./build.sh --no-package \
-        --modules cs1,scintilla,$HOME/work/orrery-fm1/module
+    HB_MOUNT=$HOME/work/orrery-fm1 ./build.sh --no-package --only \
+        --modules cs1,$HOME/work/orrery-fm1/module
 
 gives `build/modules/module.dock`, the module to deploy (`tools/dock.py deploy build/modules/module.dock`, or
 fm1-dock's page: your own module over USB), and `build/fm1-dock_xip.bin` for fm1-emu with the module in its list.
 The module is written for fm1-dock 0.8 or later on an FM-1 or an SMK-37 (the second core, indexed banks).
 
 Checks, none of which needs the toolchain: `python3 tests/run_native.py` (the units, with the sanitizers) and
-`tools/listen.py` above. With the image built: `python3 tests/integration/orrery_emu.py` (the module in fm1-emu:
+`tools/listen.py` above, and `python3 tests/integration/backing_native.py` (the backings, the sections on the bar
+line, the key, what is saved, on the module played natively). With the image built: `python3 tests/integration/orrery_emu.py` (the module in fm1-emu:
 no overruns, its worst block under 70 % of the time it has).
 
 ## Demo

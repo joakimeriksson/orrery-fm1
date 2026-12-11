@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""The backings, the sections and what is kept, checked on the module itself played natively (tools/render_setups.c:
+no Docker, no emulator, no numpy):
+
+    python3 tests/integration/backing_native.py
+
+  1  every backing (setups 21..25) plays by itself: sound within two seconds of PLAY, no clipping
+  2  a section lands on the bar line: bass and drums stop with INTRO and come back with MAIN on the line's 10 ms
+  3  the key, asked for while it plays, is the screen's and the record's from the next bar on
+  4  STOP leaves a held lead key sounding; ARP (all notes off) ends it
+  5  what is kept: the macros in the settings record and back; a bank of twenty setups (0.1.x's and AIRGLOW's) read
+     with its edits, the five backings the factory's after it; a record of another layout refused; a record that
+     says BACKING on a setup that is none put right
+"""
+import array, os, struct, subprocess, sys, tempfile, wave
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+BIN = ROOT / "build" / "listen" / "render_setups"
+SET, SEQ = 152, 88                       # sizeof set_t, seq_t (orrery.c's static asserts)
+TEMPO, CHORD, SCENE, SETUP = 24, 42, 58, 65   # offsets in set_t (checked below against a saved record)
+failed = 0
+
+
+def check(ok, what):
+    global failed
+    print(("  ok    " if ok else "  FAIL  ") + what)
+    failed += not ok
+
+
+def build():
+    import platform
+    cc = ["arch", "-arm64", "cc"] if sys.platform == "darwin" and platform.machine() != "arm64" else ["cc"]
+    harbor = Path(os.environ.get("HARBOR", ROOT.parent / "fm1-harbor-proc"))
+    # (tools/listen.py's list: read from it, so there is one)
+    listen = (ROOT / "tools" / "listen.py").read_text()
+    names = listen.split('SOURCES = """', 1)[1].split('"""', 1)[0].split()
+    src = [ROOT / "tools" / "render_setups.c"] + [ROOT / n for n in names]
+    BIN.parent.mkdir(parents=True, exist_ok=True)
+    cmd = cc + ["-std=gnu11", "-O2", "-DMD_SINGLE_CORE", "-w", "-I", str(ROOT), "-I", str(ROOT / "engines"), "-I",
+                str(harbor / "firmware" / "dock")] + [str(s) for s in src] + ["-lm", "-o", str(BIN)]
+    if subprocess.run(cmd, cwd=ROOT).returncode:
+        raise SystemExit("render_setups did not build")
+
+
+def play(setup, seconds, part=-1, script="", env=None, verbose=False):
+    """-> (the 10 ms windows' RMS, the screen's text lines [(ms, x, y, text)], stdout)"""
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d) / "a.wav"
+        cmd = [str(BIN), str(setup), str(seconds), str(out), str(part)] + ([script] if script else []) + (["-vv"] if verbose else [])
+        r = subprocess.run(cmd, capture_output=True, text=True, env={**os.environ, **(env or {})})
+        if r.returncode:
+            raise SystemExit(f"render_setups failed: {r.stderr[-400:]}")
+        w = wave.open(str(out))
+        pcm = array.array("h", w.readframes(w.getnframes()))
+    rms = []
+    for i in range(0, len(pcm) - 881, 882):                      # 441 frames, both channels
+        chunk = pcm[i:i + 882]
+        rms.append((sum(v * v for v in chunk) / 882.0) ** 0.5)
+    text = []
+    for line in r.stderr.splitlines():
+        parts = line.split(None, 3)
+        if len(parts) >= 3 and parts[1] == "text":
+            rest = line.split("text", 1)[1]
+            xy, _, s = rest.strip().partition(" ")
+            if "," not in xy:
+                continue
+            x, y = xy.split(",")
+            if not y.strip():                                    # "4, 78 TEXT": the y is the next word
+                y, _, s = s.strip().partition(" ")
+            text.append((int(parts[0]), int(x), int(y), s.strip()))
+    return rms, text, r.stdout
+
+
+def sounding(rms, floor, gap=40):
+    """the stretches (ms) where the level is over the floor, pauses shorter than gap windows joined"""
+    runs, start, quiet = [], None, 0
+    for i, v in enumerate(rms):
+        if v > floor:
+            if start is None:
+                start = i
+            quiet = 0
+        elif start is not None:
+            quiet += 1
+            if quiet > gap:
+                runs.append((start * 10, (i - quiet + 1) * 10))
+                start, quiet = None, 0
+    if start is not None:
+        runs.append((start * 10, len(rms) * 10))
+    return runs
+
+
+def last_text(text, x, y, before=10 ** 9):
+    hits = [s for ms, tx, ty, s in text if tx == x and ty == y and ms <= before]
+    return hits[-1] if hits else ""
+
+
+def main():
+    build()
+    print("the backings play by themselves")
+    for setup, name in ((20, "HIGH CLOUDS"), (21, "OPEN WATER"), (22, "EVENING HORIZON"), (23, "NIGHT TRANSIT"), (24, "BLUE ATMOSPHERE")):
+        rms, text, out = play(setup, 8, verbose=True)
+        loud = max(rms)
+        first = next((i * 10 for i, v in enumerate(rms) if v > 200), None)
+        head = last_text(text, 4, 2)
+        check(head == f"{setup + 1} {name}" and first is not None and first < 2500 and "clipped 0" in out,
+              f"{setup + 1} {name}: sound from {first} ms, loudest 10 ms {loud:.0f}, not clipped")
+
+    print("a section lands on the bar line (setup 21, 120 BPM: PLAY at 500 ms, a bar 2000 ms)")
+    script = "600:b7,3000:e0:-1,7000:e0:1"                       # the PLAY page; INTRO asked in bar 2, MAIN in bar 4
+    for part, name in ((0, "bass"), (3, "drums")):
+        rms, _, _ = play(20, 14, part, script)
+        runs = sounding(rms, 40)
+        ok = len(runs) == 2 and runs[0][0] <= 520 and 4300 <= runs[0][1] <= 4900 and 8490 <= runs[1][0] <= 8510
+        check(ok, f"{name}: sounding {runs} (out from the line at 4500, back on the one at 8500)")
+    rms, text, _ = play(20, 14, 2, script, verbose=True)
+    runs = sounding(rms, 40)
+    check(len(runs) == 1 and runs[0][1] >= 13900, f"strings: one stretch through both changes {runs}")
+    check(last_text(text, 4, 136, 3500) == "MAIN > INTRO" and last_text(text, 4, 136, 5000) == "INTRO" and
+          last_text(text, 4, 136, 7500) == "INTRO > MAIN" and last_text(text, 4, 136, 9000) == "MAIN",
+          "the page shows what waits, then what plays")
+
+    print("the key")
+    with tempfile.TemporaryDirectory() as d:
+        rec = Path(d) / "rec"
+        _, text, _ = play(20, 9, -1, "600:b7,3000:e1:2", {"ORRERY_RECORD_OUT": str(rec)}, verbose=True)
+        check(last_text(text, 4, 158, 2900) == "KEY A MIN" and last_text(text, 4, 158, 3500) == "KEY A MIN > B MIN" and
+              last_text(text, 4, 158, 5000) == "KEY B MIN", "asked in bar 2, the key from bar 3: A MIN, A MIN > B MIN, B MIN")
+        b = rec.read_bytes()
+        chords = b[CHORD:CHORD + 16]                             # set_t.chord: eight of root, kind
+        check(len(b) == SET + SEQ and b[SETUP] == 20 and b[SCENE] == 2 and struct.unpack_from("<H", b, TEMPO)[0] == 120,
+              "the record: 240 bytes, setup 21, BACKING, 120 BPM (the offsets this check reads)")
+        check(list(chords[0:8:2]) == [11, 7, 4, 6], f"its four chords a tone up: roots {list(chords[0:8:2])} (B G E F#)")
+
+    print("STOP and the lead")
+    rms, _, _ = play(20, 12, 1, "600:b7,2000:k12,4000:b12,7000:b10")   # the lead alone: a key held, STOP at 4 s, ARP at 7 s
+    mean = lambda a, b: sum(rms[a // 10:b // 10]) / ((b - a) // 10)
+    before, after, gone = mean(2500, 3900), mean(4500, 6900), mean(11000, 12000)
+    check(max(rms[150:195]) < 5 and after > 0.7 * before and gone < 0.05 * after,
+          f"a held key sounds on through STOP ({before:.0f} before, {after:.0f} after) to ARP's all notes off ({gone:.0f} four seconds on, its echo gone)")
+
+    print("what is kept")
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        rec, bank, seqs = d / "rec", d / "bank", d / "seqs"
+        env_out = {"ORRERY_RECORD_OUT": str(rec), "ORRERY_BANK_OUT": str(bank), "ORRERY_SEQS_OUT": str(seqs)}
+        # ENERGY five clicks up, SPACE three down, then SAVE
+        _, text, _ = play(22, 6, -1, "600:b7,1000:e3:5,1200:e4:-3,2000:b9", env_out, verbose=True)
+        b, bk, sq = rec.read_bytes(), bank.read_bytes(), seqs.read_bytes()
+        macro = struct.unpack_from("<bbb", b, SET + 85)
+        check(macro == (25, -15, 0) and last_text(text, 63, 78) == "+25" and last_text(text, 122, 78) == "-15",
+              f"the macros in the record: ENERGY, SPACE, BALANCE {macro}")
+        check(len(bk) == 4 + 25 * SET and len(sq) == 4 + 25 * SEQ and struct.unpack_from("<bbb", sq, 4 + 22 * SEQ + 85) == (25, -15, 0),
+              f"SAVE: twenty-five setups ({len(bk)} bytes) and their sequences ({len(sq)}), setup 23's macros in them")
+        # (the record was saved on the PLAY page: it comes back on it)
+        _, text, _ = play(0, 3, -1, "", {"ORRERY_RECORD": str(rec), "ORRERY_BANK": str(bank), "ORRERY_SEQS": str(seqs)}, verbose=True)
+        check(last_text(text, 4, 2) == "23 EVENING HORIZON" and last_text(text, 63, 78) == "+25" and last_text(text, 122, 78) == "-15",
+              "after a restart: the same setup, the macros where they were")
+        # a bank as twenty setups wrote it, with an edit: PULSE at 97 BPM
+        old = bytearray(bk[:4 + 20 * SET])
+        struct.pack_into("<H", old, 4 + 1 * SET + TEMPO, 97)
+        (d / "old").write_bytes(old)
+        (d / "oldseq").write_bytes(sq[:4 + 20 * SEQ])
+        env = {"ORRERY_BANK": str(d / "old"), "ORRERY_SEQS": str(d / "oldseq")}
+        _, text, _ = play(1, 2, -1, "", env, verbose=True)
+        check(last_text(text, 150, 2).startswith("97 "), f"a bank of twenty setups is read: PULSE at its saved tempo ({last_text(text, 150, 2)})")
+        _, text, _ = play(24, 2, -1, "", env, verbose=True)
+        check(last_text(text, 4, 2) == "25 BLUE ATMOSPHERE" and last_text(text, 150, 2).startswith("65 "),
+              "and the backings after it are the factory's")
+        # a record of the 240 bytes before the macros had a place: the three bytes zero
+        plain = bytearray(b)
+        plain[SET + 85:SET + 88] = b"\0\0\0"
+        (d / "plain").write_bytes(plain)
+        _, text, _ = play(0, 2, -1, "", {"ORRERY_RECORD": str(d / "plain")}, verbose=True)
+        check(last_text(text, 63, 78) == "0" and last_text(text, 122, 78) == "0", "a record with those bytes zero: the macros at the setup's own")
+        # out of range, another layout, a scene the setup cannot be
+        wild = bytearray(b)
+        wild[SET + 85:SET + 88] = bytes((200, 90, 128))
+        (d / "wild").write_bytes(wild)
+        _, text, _ = play(0, 2, -1, "", {"ORRERY_RECORD": str(d / "wild")}, verbose=True)
+        check(last_text(text, 63, 78) == "0" and last_text(text, 122, 78) == "0" and last_text(text, 181, 78) == "0",
+              "macros out of range in a record: put back to 0")
+        bad = bytearray(b)
+        bad[0] ^= 0xFF
+        (d / "bad").write_bytes(bad)
+        _, text, _ = play(0, 2, -1, "", {"ORRERY_RECORD": str(d / "bad")}, verbose=True)
+        check(last_text(text, 4, 2) == "1 DRIFT", "a record with another magic is not used: the first setup")
+        wrong = bytearray(b)
+        wrong[SETUP] = 1                                         # PULSE, a BAND setup, with BACKING in its scene byte
+        (d / "wrong").write_bytes(wrong)
+        _, text, out = play(0, 3, -1, "", {"ORRERY_RECORD": str(d / "wrong")}, verbose=True)
+        check(last_text(text, 4, 2) == "2 PULSE" and "clipped 0" in out, "BACKING on a setup that has no bass line: the setup's own scene, and it plays")
+        short = d / "short"
+        short.write_bytes(bk[:4 + 3 * SET + 7])                  # a bank cut in the middle of a setup
+        _, text, _ = play(1, 2, -1, "", {"ORRERY_BANK": str(short)}, verbose=True)
+        check(last_text(text, 150, 2).startswith("120 "), "a bank cut short is not used: the factory's")
+    print("FAILED" if failed else "all passed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

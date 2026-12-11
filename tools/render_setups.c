@@ -34,7 +34,7 @@ static void h_text(int32_t x, int32_t y, int32_t w, uint32_t big, const char *s,
     (void)w; (void)big; (void)fg; (void)center;
     if (verbose > 1) fprintf(stderr, "%6u text %3d,%3d %s\n", h_ms(), (int)x, (int)y, s);
 }
-static void h_led(uint32_t id, uint32_t on) { (void)id; (void)on; }
+static void h_led(uint32_t id, uint32_t on) { if (verbose > 1) fprintf(stderr, "%6u led %u %u\n", h_ms(), (unsigned)id, (unsigned)on); }
 static uint32_t h_rand(void) { static uint32_t r = 1; r = r * 1664525u + 1013904223u; return r; }
 /* the settings record: none, unless ORRERY_RECORD names a file (given only at the length it was saved with, as the
  * dock does); a save goes to ORRERY_RECORD_OUT when that is set */

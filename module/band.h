@@ -22,7 +22,7 @@
 
 enum { MD_BAND_BASS, MD_BAND_LEAD, MD_BAND_CHORDS, MD_BAND_DRUMS, MD_BAND_FX };
 enum { MD_BAND_CHORD_NONE, MD_BAND_CHORD_MIN, MD_BAND_CHORD_MAJ, MD_BAND_CHORD_MIN7, MD_BAND_CHORD_MAJ7,
-       MD_BAND_CHORD_SUS2, MD_BAND_CHORD_SUS4, MD_BAND_CHORD_5TH, MD_BAND_CHORD_KINDS };
+       MD_BAND_CHORD_SUS2, MD_BAND_CHORD_SUS4, MD_BAND_CHORD_5TH, MD_BAND_CHORD_MIN9, MD_BAND_CHORD_ADD9, MD_BAND_CHORD_KINDS };
 #define MD_BAND_LINKS 8u
 
 #define MD_BAND_PHRASES 4u
@@ -54,7 +54,27 @@ enum { MD_BAND_FX_ONCE, MD_BAND_FX_UP, MD_BAND_FX_DOWN, MD_BAND_FX_ARC, MD_BAND_
 #define MD_BAND_FX_DEGREES 15u
 #define MD_BAND_FX_SPAN 128u
 typedef struct { uint8_t at, sound, degree, chance, how; } md_band_fx_event_t;
-enum { MD_BAND_SCENE_BAND, MD_BAND_SCENE_AMBIENT };
+/* BACKING: a backing to play over. Four chords (chord[0..3]) round, one or two bars each, the strings holding each
+ * and keeping the tones two chords share (MD_PATTERN_COMMON_TONES: one pattern, the loop's length); a bass line of
+ * sixteen sixteenths written in roles, not keys, so it follows whatever the chord is; the rhythm keys; the effect
+ * sequence as BAND plays it; the lead left to the player.
+ *   track 0 BASS    pattern k = the line on chord k (a link: its bars), launched link by link as BAND's
+ *   track 2 CHORDS  every pattern the whole loop, a step a bar (not launched: it turns by itself)
+ * A role: the chord's root (F1 .. E2), its third, fifth, seventh or the octave. What a chord has no such tone for is
+ * named here, not guessed: the third of a SUS2 is its second, of a SUS4 its fourth, of a bare fifth the fifth; the
+ * seventh of a minor chord, a suspended one or a fifth is the minor seventh, of a major triad or an ADD9 the sixth
+ * (a triad says nothing of its seventh, and the sixth is in the key of both). */
+enum { MD_BAND_SCENE_BAND, MD_BAND_SCENE_AMBIENT, MD_BAND_SCENE_BACKING, MD_BAND_SCENES };
+#define MD_BAND_BACKING_CHORDS 4u
+#define MD_BAND_BASS_STEPS 16u
+enum { MD_BAND_ROLE_REST, MD_BAND_ROLE_ROOT, MD_BAND_ROLE_THIRD, MD_BAND_ROLE_FIFTH, MD_BAND_ROLE_SEVENTH, MD_BAND_ROLE_OCTAVE,
+       MD_BAND_ROLES };
+#define MD_BAND_ROLE_MASK 7u
+#define MD_BAND_ROLE_TIE 0x40u                     /* held on from the step before (another key: slid to) */
+#define MD_BAND_ROLE_ACCENT 0x80u
+/* The layers a scene of any kind can play without (md_band_settings_t.off): a layer that is off keeps its place in
+ * the bar and its patterns their lengths, with nothing in them, so it comes back in time. */
+enum { MD_BAND_LAYER_STRINGS = 1u, MD_BAND_LAYER_BASS = 2u, MD_BAND_LAYER_DRUMS = 4u, MD_BAND_LAYER_AIR = 8u, MD_BAND_LAYER_ALL = 15u };
 typedef struct {
     uint8_t bass_seq;                  /* ARP_SEQS index */
     uint8_t chord_octave;              /* 0..4: chord roots from C2 + 12 x octave */
@@ -63,7 +83,7 @@ typedef struct {
     uint8_t rhythm_section;            /* lever: 0 A, 1 B */
     uint8_t extras;                    /* bit 0 tambourine, 1 guiro, 2 quijada (the extra rhythms on) */
     uint8_t scene;                     /* MD_BAND_SCENE_*: AMBIENT plays chord[0..7], two bars each
-                                        * (sixteen bars as two eight-bar links), a NONE a rest */
+                                        * (sixteen bars as two eight-bar links), a NONE a rest; BACKING chord[0..3] */
     uint8_t amb_arp;                   /* AMBIENT effects track: 1 a background run up the chord each second bar */
     uint8_t phrase;                    /* AMBIENT: the lead plays a phrase of its own on the chords (track 1): 0 none,
                                         * 1 HARP (long notes that rise, answer, climb, settle), 2 LONG TONES (one or two
@@ -73,7 +93,11 @@ typedef struct {
     uint8_t song_on;                   /* the player's sequences play the lead track (in place of the phrase) */
     uint8_t seq_div[MD_BAND_SEQS];     /* each sequence's step: 0 a sixteenth, 1 an eighth, 2 a quarter */
     uint8_t seq[MD_BAND_SEQS][MD_BAND_SEQ_STEPS];
-    md_band_fx_event_t fx[MD_BAND_FX_EVENTS];   /* the effect sequence (both scenes) */
+    md_band_fx_event_t fx[MD_BAND_FX_EVENTS];   /* the effect sequence (every scene) */
+    uint8_t off;                       /* MD_BAND_LAYER_* bits: the layers that are silent (0: all play) */
+    uint8_t bass_role[MD_BAND_BASS_STEPS];   /* BACKING: the bass line, a role a sixteenth with its TIE and ACCENT bits */
+    uint8_t bass_gate;                 /* BACKING: a bass note's length, percent of a sixteenth, 10..100 (else 50) */
+    uint8_t chord_bars;                /* BACKING: bars a chord, 1 or 2 (else 2) */
 } md_band_settings_t;
 
 typedef struct {
@@ -108,6 +132,11 @@ uint32_t md_band_seq_bars(uint32_t div);
 int md_band_song_at(const uint8_t song[MD_BAND_SONG_SLOTS], const uint8_t div[MD_BAND_SEQS], uint32_t bar, uint32_t *slot, uint32_t *into);
 /* Main loop, while running: the lead pattern to queue now as a next-bar launch, or -1 (as md_band_next_link). */
 int md_band_song_next(const uint8_t song[MD_BAND_SONG_SLOTS], const uint8_t div[MD_BAND_SEQS], uint32_t bar, uint8_t pattern, uint8_t queued);
+/* BACKING: the semitones over the chord's root that a role plays on a chord of that kind; -1 a rest (no such role,
+ * or no chord). */
+int md_band_role_interval(uint32_t kind, uint32_t role);
+/* BACKING: the key the bass plays for that role on that chord (root 0..11), or -1. */
+int md_band_bass_key(uint32_t root, uint32_t kind, uint32_t role);
 /* The key an effect event's degree plays: the pentatonic of the home chord (the first chord that is not NONE; major
  * on MAJ and MAJ7, else minor; C minor without one), from its root in the C4 octave. */
 uint32_t md_band_fx_key(const md_band_settings_t *, uint32_t degree);

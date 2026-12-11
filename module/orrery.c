@@ -88,12 +88,13 @@
 #define T_DRUMS MD_BAND_DRUMS
 #define T_FX MD_BAND_FX
 
-enum { PG_STRINGS, PG_LEAD, PG_BASS, PG_DRUMS, PG_CHORDS, PG_MIX, PG_ECHO, PG_PARTS, PG_FXSEQ, PG_STEPS, PG_SONG, N_PAGES };
-enum { CH_NONE, CH_MIN, CH_MAJ, CH_MIN7, CH_MAJ7, CH_SUS2, CH_SUS4, CH_5TH, N_KINDS };
-static const char *const PAGE_NAME[N_PAGES] = {"STRINGS", "LEAD", "BASS", "DRUMS", "CHORDS", "MIX", "ECHO", "PARTS", "FX SEQ", "STEPS", "SONG"};
+enum { PG_STRINGS, PG_LEAD, PG_BASS, PG_DRUMS, PG_CHORDS, PG_MIX, PG_ECHO, PG_PARTS, PG_FXSEQ, PG_STEPS, PG_SONG, PG_PLAY, N_PAGES };
+enum { CH_NONE, CH_MIN, CH_MAJ, CH_MIN7, CH_MAJ7, CH_SUS2, CH_SUS4, CH_5TH, CH_MIN9, CH_ADD9, N_KINDS };
+static const char *const PAGE_NAME[N_PAGES] = {"STRINGS", "LEAD", "BASS", "DRUMS", "CHORDS", "MIX", "ECHO", "PARTS", "FX SEQ", "STEPS", "SONG", "PLAY"};
 static const char *const PART_NAME[5] = {"BASS", "LEAD", "STRINGS", "DRUMS", "FX BOX"};   /* by track */
-static const char *const KIND_NAME[N_KINDS] = {"-", "MIN", "MAJ", "MIN7", "MAJ7", "SUS2", "SUS4", "5TH"};
-static const uint8_t KIND_IV[N_KINDS][4] = {{0, 0, 0, 0}, {0, 3, 7, 12}, {0, 4, 7, 12}, {0, 3, 7, 10}, {0, 4, 7, 11}, {0, 2, 7, 12}, {0, 5, 7, 12}, {0, 7, 12, 19}};
+static const char *const KIND_NAME[N_KINDS] = {"-", "MIN", "MAJ", "MIN7", "MAJ7", "SUS2", "SUS4", "5TH", "MIN9", "ADD9"};
+static const uint8_t KIND_IV[N_KINDS][4] = {{0, 0, 0, 0}, {0, 3, 7, 12}, {0, 4, 7, 12}, {0, 3, 7, 10}, {0, 4, 7, 11}, {0, 2, 7, 12}, {0, 5, 7, 12}, {0, 7, 12, 19},
+                                           {0, 3, 10, 14}, {0, 4, 7, 14}};
 static const char *const NOTE_NAME[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 #define N_RUNS 7u
 #define RUN_MAX 24u
@@ -118,6 +119,7 @@ static const int8_t WHITE[27] = { 0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6, 7, -1
 
 typedef struct { uint8_t root, kind; } chord_t;
 #include "module/setups.h"                      /* the factory setups and effect patterns: where a style set is written */
+static const char *const SECTION_NAME[N_SECTIONS] = {"INTRO", "MAIN", "LIFT", "OUTRO"};
 typedef struct {                                /* the settings: the module's record (7S01's layout, then the sequence) */
     uint32_t magic;
     uint8_t page, oct, latch, cursor;
@@ -157,7 +159,7 @@ _Static_assert(4u + N_SETUPS * sizeof(set_t) <= 8176u, "the setups' bank");
 
 static const hb_host_t *H;
 static set_t set;
-static uint32_t dirty, t_save, drawn = ~0u, drawn_page = ~0u, drawn_live = ~0u, room_forced;
+static uint32_t dirty, t_save, drawn = ~0u, drawn_page = ~0u, room_forced;
 
 /* ---- the session and what it plays: caller-owned instances, all in the module's RAM */
 static md_session_t S;
@@ -195,7 +197,9 @@ typedef struct {
     uint8_t song[MD_BAND_SONG_SLOTS];                /* 0 the end, 1..4 A..D */
     uint8_t div[MD_BAND_SEQS];                       /* a sequence's step: 0 1/16, 1 1/8, 2 1/4 */
     uint8_t on;                                      /* the song plays with the setup */
-    uint8_t spare[3];
+    int8_t macro[3];                                 /* the PLAY page's ENERGY, SPACE and BALANCE: how far from the setup's
+                                                      * own, -50 .. +50 (they were the spare bytes: 0 in every record and
+                                                      * bank written before, which is "as the setup is") */
 } seq_t;
 _Static_assert(sizeof(seq_t) == 88u && sizeof(set_t) + sizeof(seq_t) <= 240u, "the settings record with the sequences");
 #define SEQS_MAGIC 0x31535252u                   /* "RRS1" */
@@ -213,6 +217,7 @@ static void seq_sanitize(seq_t *q)
     for (k = 0; k < MD_BAND_SONG_SLOTS; k++) if (q->song[k] > MD_BAND_SEQS) q->song[k] = 0;
     for (k = 0; k < MD_BAND_SEQS; k++) if (q->div[k] > 2u) q->div[k] = 0;
     q->on = q->on != 0;
+    for (k = 0; k < 3u; k++) if (q->macro[k] < -50 || q->macro[k] > 50) q->macro[k] = 0;
 }
 static uint8_t restart;                         /* a setup changed while playing: start again once it is sent */
 static uint8_t fx_cur;                          /* FX SEQ: the event under the cursor (not saved) */
@@ -222,6 +227,21 @@ static int32_t motion_bass = -1, motion_str = -1;   /* the sweeps' values last s
 static uint32_t motion_t0;                      /* the main loop's ms when the band started */
 #define SETUP_NAME (SETUPS[set.setup % N_SETUPS].name)
 #define AMBIENT (set.scene == MD_BAND_SCENE_AMBIENT)
+#define BACKING (set.scene == MD_BAND_SCENE_BACKING)
+/* ---- the sections and what waits for the bar line (the PLAY page). A section is the setup played with some layers
+ * out and the energy moved (setups.h: section_t); the one asked for, and a change of key, land on the next bar line:
+ * the band's patterns are built again as they will be and given to the session for that line (arrange, send_bank).
+ * Neither is saved: a setup starts in MAIN, in the key its chords are in. */
+static uint8_t section = SEC_MAIN, section_next = 0xffu;   /* the one playing; the one asked for, 0xff none */
+static int8_t key_next;                         /* semitones the chords move at the next bar line */
+/* what was given to the session for the bar line and has not been reached yet: the screen goes on showing it as
+ * waiting (the section it comes from, the semitones the key moved) until the bar `land_bar` begins */
+static uint8_t section_from = 0xffu;
+static int8_t key_from;
+static uint32_t land_bar;
+#define SECTION_OF(i) (&(SETUPS[set.setup % N_SETUPS].sections ? SETUPS[set.setup % N_SETUPS].sections : SECTIONS)[(i) % N_SECTIONS])
+#define SEC SECTION_OF(section)
+enum { M_ENERGY, M_SPACE, M_BALANCE };
 
 static md_seq_bank_t first_bank;
 static md_band_chain_t chain;
@@ -230,7 +250,7 @@ static md_session_snapshot_t snap;              /* the last consistent snapshot 
 static uint32_t running, cur_link = 0xffu;
 
 /* What the session still has to be told: a group is resent until all of its commands fit the ring. */
-enum { G_FX = 1u << 12, G_SCENE = 1u << 10, G_BANK = 1u << 0, G_LEAD_SOUND = 1u << 1, G_LEAD = 1u << 2, G_BASS_SOUND = 1u << 3, G_BASS = 1u << 4,
+enum { G_BANK_BAR = 1u << 13, G_FX = 1u << 12, G_SCENE = 1u << 10, G_BANK = 1u << 0, G_LEAD_SOUND = 1u << 1, G_LEAD = 1u << 2, G_BASS_SOUND = 1u << 3, G_BASS = 1u << 4,
        G_STRINGS = 1u << 5, G_DRUMS = 1u << 6, G_MIX = 1u << 7, G_ECHO = 1u << 8, G_TEMPO = 1u << 9 };
 static uint32_t todo;
 
@@ -272,8 +292,12 @@ static void band_settings(md_band_settings_t *b)
     for (k = 0; k < MD_BAND_LINKS; k++) { b->chord[k].root = set.chord[k].root; b->chord[k].kind = set.chord[k].kind; }
     b->rhythm_keys = set.rh_keys;
     b->rhythm_section = set.rh_section;
-    b->extras = set.rh_xmask;
+    b->extras = (uint8_t)(set.rh_xmask | SEC->extras);
     b->scene = set.scene;
+    b->off = SEC->off;
+    for (k = 0; k < MD_BAND_BASS_STEPS; k++) b->bass_role[k] = SETUPS[set.setup % N_SETUPS].line[k];
+    b->bass_gate = SETUPS[set.setup % N_SETUPS].gate;
+    b->chord_bars = SETUPS[set.setup % N_SETUPS].chord_bars;
     b->amb_arp = set.amb_arp;
     b->phrase = set.phrase;
     b->phrase_shift = set.lead_soft == 2u && set.lead_sx == 28u ? -12 : 0;   /* the Synthex's Chimes speak three octaves up */
@@ -285,7 +309,7 @@ static void band_settings(md_band_settings_t *b)
         for (j = 0; j < MD_BAND_SEQ_STEPS; j++) b->seq[k][j] = sq.step[k][j];
     }
 }
-static int send_bank(void)
+static int send_bank(uint32_t at_bar)          /* at_bar: for the next bar line (the session waits for it) */
 {
     md_band_settings_t b;
     md_band_chain_t c;
@@ -293,7 +317,7 @@ static int send_bank(void)
     if (!staging) return 1;                     /* the last swap is not acknowledged yet */
     band_settings(&b);
     if (md_band_build(&b, staging, &c, &report)) return 1;
-    if (md_session_publish_bank(&S)) return 1;
+    if (at_bar ? md_session_publish_bank_at_bar(&S) : md_session_publish_bank(&S)) return 1;
     chain = c;
     return 0;
 }
@@ -396,6 +420,31 @@ static int send_lead(void)
            param(T_LEAD, MD_ARP_GLIDE, set.lead_glide == 255u ? q->glide : set.lead_glide) ||
            param(T_LEAD, MD_ARP_LEVEL, set.lead_soft == 1u ? 100 : LEAD_TRIM[LEAD_BASE]);
 }
+/* ---- the macros (the PLAY page): each moves several things from where the setup has them, and nothing is written
+ * into the setup itself: the levels, sends and cutoffs below are what is sent, the setup's own stay as they are.
+ *   ENERGY   the drums' level, half as far the bass's, and the bass's cutoff (a section adds its own)
+ *   SPACE    the reverb sends of the strings and the lead, half as far their echo sends, a quarter the echo's
+ *            feedback (never past 75 by this)
+ *   BALANCE  over 0 the backing down under the lead, under 0 the lead down into the backing
+ * MOTION is the setup's own motion (set.motion: the slow sweeps' depth). */
+static int32_t energy(void)
+{
+    int32_t e = (int32_t)sq.macro[M_ENERGY] + SEC->energy;
+    return e < -60 ? -60 : e > 60 ? 60 : e;
+}
+static uint8_t backing_level(uint32_t v)        /* a level of the backing under BALANCE */
+{
+    return clamp8(sq.macro[M_BALANCE] > 0 ? (int32_t)v * (100 - sq.macro[M_BALANCE]) / 100 : (int32_t)v, 0, 100);
+}
+static uint8_t level(uint32_t k)                /* set.lvl's order: strings, lead, bass, drums */
+{
+    int32_t v = set.lvl[k];
+    if (k == 1u) return clamp8(sq.macro[M_BALANCE] < 0 ? v * (100 + sq.macro[M_BALANCE]) / 100 : v, 0, 100);
+    if (k == 3u) v = v * (100 + energy()) / 100;
+    if (k == 2u) v = v * (200 + energy()) / 200;
+    return backing_level((uint32_t)(v < 0 ? 0 : v > 100 ? 100 : v));
+}
+static uint8_t spaced(uint32_t v, int32_t part) { return clamp8((int32_t)v + sq.macro[M_SPACE] / part, 0, 100); }
 static int send_bass(void)
 {
     motion_bass = -1;
@@ -406,7 +455,7 @@ static int send_bass(void)
     if (AMBIENT && (send_list(T_BASS, SOFT, sizeof SOFT / sizeof SOFT[0]) ||
                     param(T_BASS, MD_ARP_CUTOFF, clamp8(34 + set.bass_cut, 0, 100)))) return 1;
     if (AMBIENT) return 0;
-    return param(T_BASS, MD_ARP_CUTOFF, clamp8((int32_t)q->cutoff + set.bass_cut, 0, 100)) ||
+    return param(T_BASS, MD_ARP_CUTOFF, clamp8((int32_t)q->cutoff + set.bass_cut + energy() * 3 / 10, 0, 100)) ||
            param(T_BASS, MD_ARP_LEVEL, 100);
 }
 /* the effects box's base sound (the run): a glassy ping with a little drop into each note; droplets and chirps lock
@@ -459,23 +508,27 @@ static int send_mix(void)
     /* AMBIENT: the reverb send per part: strings at the MIX page's amount, the lead at the PARTS page's,
      * the bass and drums light, the effects box deep */
     static const uint8_t AMBIENT_REVERB[4] = {0, 0, 30, 40};   /* strings, lead (set), bass, drums */
+    static const uint8_t BACKING_REVERB[4] = {0, 0, 10, 25};   /* (a bass that moves: nearly dry) */
     for (k = 0; k < 4u; k++) {
-        uint32_t rev = k == 1 ? set.lead_rev : !AMBIENT || k == 0 ? set.reverb : AMBIENT_REVERB[k];
-        if (param(TRACK_OF[k], MD_TARGET_MIXER | MD_MIX_LEVEL, q15(set.lvl[k]))) return 1;
+        uint32_t rev = k == 1 ? spaced(set.lead_rev, 1) : k == 0 ? spaced(set.reverb, 1) : AMBIENT ? AMBIENT_REVERB[k] :
+                       BACKING ? BACKING_REVERB[k] : set.reverb;
+        if (param(TRACK_OF[k], MD_TARGET_MIXER | MD_MIX_LEVEL, q15(level(k)))) return 1;
         if (param(TRACK_OF[k], MD_TARGET_MIXER | MD_MIX_REVERB_SEND, q15(rev))) return 1;
     }
     return param(T_DRUMS, MD_MINIPOPS_LEVEL, set.lvl[3] ? 100 : 0) ||
-           param(T_FX, MD_TARGET_MIXER | MD_MIX_LEVEL, q15(set.lvl_fx)) ||
+           param(T_FX, MD_TARGET_MIXER | MD_MIX_LEVEL, q15(backing_level(set.lvl_fx))) ||
            param(T_FX, MD_TARGET_MIXER | MD_MIX_REVERB_SEND, q15(65));
 }
 static int send_echo(void)
 {
     uint32_t on = set.ec_div && set.ec_div < 7u;
-    return param(T_STRINGS, MD_TARGET_MIXER | MD_MIX_ECHO_SEND, on ? q15(set.ec_str) : 0) ||
-           param(T_LEAD, MD_TARGET_MIXER | MD_MIX_ECHO_SEND, on ? q15(set.ec_lead) : 0) ||
+    int32_t fb = set.ec_fb + sq.macro[M_SPACE] / 4;
+    if (fb > 75 && fb > (int32_t)set.ec_fb) fb = set.ec_fb > 75u ? (int32_t)set.ec_fb : 75;   /* SPACE never past 75 */
+    return param(T_STRINGS, MD_TARGET_MIXER | MD_MIX_ECHO_SEND, on && set.ec_str ? q15(spaced(set.ec_str, 2)) : 0) ||
+           param(T_LEAD, MD_TARGET_MIXER | MD_MIX_ECHO_SEND, on && set.ec_lead ? q15(spaced(set.ec_lead, 2)) : 0) ||
            param(T_FX, MD_TARGET_MIXER | MD_MIX_ECHO_SEND, on ? q15(78) : 0) ||     /* the effects box, deep */
            (on && param(T_STRINGS, MD_TARGET_ECHO | MD_ECHO_SYNC, set.ec_div)) ||
-           param(T_STRINGS, MD_TARGET_ECHO | MD_ECHO_FEEDBACK, set.ec_fb) ||
+           param(T_STRINGS, MD_TARGET_ECHO | MD_ECHO_FEEDBACK, clamp8(fb, 0, 100)) ||
            param(T_STRINGS, MD_TARGET_ECHO | MD_ECHO_TONE, set.ec_tone);
 }
 static int send_scene(void)
@@ -496,7 +549,8 @@ static void pump(void)                          /* main loop: send what changed,
     if ((todo & G_SCENE) && !send_scene()) todo &= ~G_SCENE;
     if (todo & G_SCENE) return;                  /* the binding first: later parameters are for its instrument */
     if ((todo & G_TEMPO) && !command(MD_CMD_TEMPO, 0, 0, (uint32_t)set.tempo * 256u)) todo &= ~G_TEMPO;
-    if ((todo & G_BANK) && !send_bank()) todo &= ~G_BANK;
+    if ((todo & G_BANK) && !send_bank(0)) todo &= ~(G_BANK | G_BANK_BAR);   /* (an edit by hand: at once, with what waited) */
+    if ((todo & G_BANK_BAR) && !(todo & G_BANK) && !send_bank(1)) todo &= ~G_BANK_BAR;
     if ((todo & G_LEAD_SOUND) && (set.lead_soft >= 2u || !send_sound(T_LEAD, LEAD_BASE)))
         todo = (todo & ~G_LEAD_SOUND) | G_LEAD;     /* (the Synthex and HARMONIC take their sound as a parameter) */
     if ((todo & G_BASS_SOUND) && !(todo & G_LEAD_SOUND) && !send_sound(T_BASS, set.bass_patch)) todo = (todo & ~G_BASS_SOUND) | G_BASS;
@@ -571,6 +625,8 @@ static void factory(uint32_t i)
     set.hall = (uint8_t)(f->hall % N_HALLS);
     set.bass_patch = f->bass; set.bass_cut = f->bass_cut;
     set.rh_keys = f->rhythm ? (uint16_t)(1u << ((f->rhythm - 1u) % 10u)) : 0u;
+    if (f->rhythm && f->rhythm2 && (f->rhythm2 > 10u) == (f->rhythm > 10u))   /* two keys held together */
+        set.rh_keys = (uint16_t)(set.rh_keys | 1u << ((f->rhythm2 - 1u) % 10u));
     set.rh_section = f->rhythm > 10u; set.rh_xmask = f->extras; set.rh_extra = f->extras_level; set.rh_balance = f->balance;
     for (k = 0; k < MD_BAND_FX_EVENTS; k++) set.fx[k] = FX_PATTERNS[f->fx % N_FX_PATTERNS].ev[k];
     set.lvl[0] = f->strings_level; set.lvl[1] = f->lead_level; set.lvl[2] = f->bass_level; set.lvl[3] = f->drums_level;
@@ -582,7 +638,9 @@ static void factory(uint32_t i)
 }
 static void sanitize(void)                       /* a record or a bank from flash: in range before it is used */
 {
-    if (set.scene > MD_BAND_SCENE_AMBIENT) set.scene = MD_BAND_SCENE_AMBIENT;
+    if (set.setup >= N_SETUPS) set.setup = 0;
+    if (set.scene >= MD_BAND_SCENES) set.scene = MD_BAND_SCENE_AMBIENT;
+    if (BACKING && SETUPS[set.setup].scene != MD_BAND_SCENE_BACKING) set.scene = SETUPS[set.setup].scene;   /* (its bass line is the table's) */
     if (set.amb_arp > 1u) set.amb_arp = 1;
     if (set.lead_soft > 3u) set.lead_soft = 1;
     if (PH_LEAD > 10u) set.phaser = (uint8_t)((set.phaser & 0xf0u) | 10u);
@@ -635,6 +693,7 @@ static void setup_to(uint32_t i)                 /* another setup: everything se
     sanitize();
     set.page = page; set.oct = oct; set.latch = 0;
     fx_own_kept = 0;
+    section = SEC_MAIN; section_next = section_from = 0xffu; key_next = key_from = 0;
     banner_t = H->ms(); banner_on = 1;
     todo |= G_SCENE | G_BANK | G_TEMPO | G_LEAD_SOUND | G_BASS_SOUND | G_STRINGS | G_DRUMS | G_FX | G_MIX | G_ECHO;
     touch();
@@ -671,7 +730,7 @@ static void save_all(void)                       /* SAVE: this setup's record, a
 /* the wind plays while AMBIENT runs: the box swells it in and out (about a second) and sweeps it itself */
 static void wind_sweep(void)
 {
-    int32_t want = wind_gust ? 100 : running ? set.lvl_wind : 0;   /* (BAND setups: 0 unless they have wind) */
+    int32_t want = wind_gust ? 100 : running && !(SEC->off & MD_BAND_LAYER_AIR) ? backing_level(set.lvl_wind) : 0;   /* (BAND setups: 0 unless they have wind) */
     if (want != wind_sent && !param(T_FX, MD_FX_WIND, want)) wind_sent = want;
 }
 /* Motion, as the records ride it by hand: while the band runs, the sequence's (or AMBIENT's bass's) cutoff opens
@@ -688,19 +747,21 @@ static int32_t wave(uint32_t t, uint32_t period)  /* a smooth wave, -1000..1000 
 static void motion(void)
 {
     const arp_patch_t *q = &ARP_PATCHES[set.bass_patch % ARP_N_PATCHES];
-    int32_t base = AMBIENT ? 34 + set.bass_cut : (int32_t)q->cutoff + set.bass_cut, bass = base, str = 745;
+    int32_t base = (AMBIENT ? 34 + set.bass_cut : (int32_t)q->cutoff + set.bass_cut) + energy() * 3 / 10, bass = base, str = 745;
     static uint32_t was;
     if (running && !was) motion_t0 = H->ms();
     was = running;
     if (running && set.motion) {
         uint32_t quarters_m = (uint32_t)((uint64_t)(H->ms() - motion_t0) * set.tempo / 60u);   /* quarters x 1000 */
-        int32_t depth = AMBIENT ? 18 : (int32_t)ARP_SEQS[set.bass_seq % ARP_N_SEQS].sweep * 9 / 10;
+        int32_t depth = AMBIENT ? 18 : BACKING ? 30 : (int32_t)ARP_SEQS[set.bass_seq % ARP_N_SEQS].sweep * 9 / 10;
         int32_t w = wave(quarters_m + 24000u, 32000u);   /* starting closed: a quarter of the way past the top */
         depth = depth * set.motion / 100;
         bass = base - depth / 3 + depth * (w + 1000) / 2000;
         str = 745 + 230 * (int32_t)set.motion / 100 * wave(quarters_m + 48000u, 64000u) / 1000;
     }
     bass = clamp8(bass, 0, 100);
+    if (motion_bass >= 0 && bass > motion_bass + 2) bass = motion_bass + 2;   /* a section's or the ENERGY knob's step: */
+    if (motion_bass >= 0 && bass < motion_bass - 2) bass = motion_bass - 2;   /* two a pass, a fifth of a second for it all */
     if (str > 990) str = 990;
     if (bass != motion_bass && !param(T_BASS, MD_ARP_CUTOFF, bass)) motion_bass = bass;
     if (str != motion_str && !param(T_STRINGS, MD_TARGET_INSERT_1 | MD_FILTER_CUTOFF, str)) motion_str = str;
@@ -736,6 +797,7 @@ static void schedule_links(void)                /* main loop: the next link as a
             continue;
         }
         if ((t == T_FX || t == T_LEAD) && !AMBIENT) continue;   /* BAND's box is one pattern, its lead empty */
+        if (t == T_STRINGS && BACKING) continue;                 /* BACKING's chords are one pattern that turns alone */
         int next = md_band_next_link(&chain, bar, snap.pattern[t], snap.queued[t], snap.requested[t]);
         if (next >= 0) (void)command(MD_CMD_LAUNCH, t, (uint8_t)next, 0);
     }
@@ -1010,6 +1072,45 @@ static uint32_t fx_bar(void)                    /* the bar of the sequence that 
 }
 
 /* ---- the screen */
+/* the key: the first chord's root and whether it is minor or major, d semitones on */
+static char *key_name(char *p, int32_t d)
+{
+    uint32_t k;
+    if (set.scene == MD_BAND_SCENE_BAND) return put_s(p, "-");   /* (BAND's bass line has a key of its own) */
+    for (k = 0; k < ARP_CHAIN; k++) if (set.chord[k].kind != CH_NONE && set.chord[k].kind < N_KINDS) break;
+    if (k == ARP_CHAIN) return put_s(p, "-");
+    p = put_s(p, NOTE_NAME[(uint32_t)((int32_t)set.chord[k].root + d % 12 + 24) % 12u]);
+    switch (set.chord[k].kind) {
+    case CH_MIN: case CH_MIN7: case CH_MIN9: return put_s(p, " MIN");
+    case CH_MAJ: case CH_MAJ7: case CH_ADD9: return put_s(p, " MAJ");
+    default: return p;
+    }
+}
+/* main loop: the section asked for and a change of key go into the patterns for the next bar line. While the band
+ * runs that is done in the bar's last beat, so what is asked up to then lands on the line and a later turn of the
+ * knob waits a bar; one bank at a time is on its way to the session. Stopped: at once. */
+static void arrange(void)
+{
+    uint32_t k;
+    if ((section_from != 0xffu || key_from) && (!running || (int32_t)(snap.position.quarter / 4u - land_bar) >= 0)) {
+        section_from = 0xffu; key_from = 0;      /* the line is reached: it plays */
+    }
+    if (section_next == 0xffu && !key_next) return;
+    if (running && (section_from != 0xffu || key_from)) return;   /* one change on its way at a time */
+    if (running && (snap.position.quarter % 4u != 3u || (todo & (G_BANK | G_BANK_BAR)) || (md_session_pending(&S) & 1u))) return;
+    if (running) land_bar = snap.position.quarter / 4u + 1u;
+    if (section_next != 0xffu) {
+        if (running) section_from = section;
+        section = (uint8_t)(section_next % N_SECTIONS); section_next = 0xffu;
+    }
+    if (key_next) {
+        for (k = 0; k < ARP_CHAIN; k++) set.chord[k].root = (uint8_t)((uint32_t)((int32_t)set.chord[k].root + key_next % 12 + 24) % 12u);
+        if (running) key_from = key_next;
+        key_next = 0;
+        touch();
+    }
+    todo |= (running ? G_BANK_BAR : G_BANK) | G_MIX | G_DRUMS;
+}
 static void draw_knobs(const char *const name[4], const char *const val[4], const uint8_t bar[4], const uint8_t lit[4])
 {
     uint32_t k;
@@ -1102,10 +1203,20 @@ static void draw_body(uint32_t full)
         draw_knobs(K_BASS, vals, bar, lit);
         p = put_s(line, "P"); p = put_u(p, set.bass_patch + 1u); p = put_s(p, " "); put_s(p, q->name);
         H->text(4, 136, 232, 0, line, C_WHITE, 0);
-        p = put_s(line, "S"); p = put_u(p, set.bass_seq + 1u); p = put_s(p, " "); p = put_s(p, s->name);
-        if (s->n_chain) { p = put_s(p, "  "); p = put_u(p, s->n_chain); put_s(p, " LINKS"); }
+        if (BACKING) {                           /* its line: the roles, a bar of sixteenths (accents and ties not shown) */
+            static const char ROLE[MD_BAND_ROLES + 2u] = "-R3578--";
+            p = line;
+            for (k = 0; k < MD_BAND_BASS_STEPS; k++) {
+                if (k && !(k % 4u)) *p++ = ' ';
+                *p++ = ROLE[SETUPS[set.setup % N_SETUPS].line[k] & MD_BAND_ROLE_MASK];
+            }
+            *p = 0;
+        } else {
+            p = put_s(line, "S"); p = put_u(p, set.bass_seq + 1u); p = put_s(p, " "); p = put_s(p, s->name);
+            if (s->n_chain) { p = put_s(p, "  "); p = put_u(p, s->n_chain); put_s(p, " LINKS"); }
+        }
         H->text(4, 158, 232, 0, line, C_BLUE, 0);
-        H->text(4, 200, 232, 0, AMBIENT ? "ALGO PATCH   KEYS PLAY IT" : "ALGO PATCH  SELECT SEQ  PLAY", C_GREY, 1);
+        H->text(4, 200, 232, 0, AMBIENT ? "ALGO PATCH   KEYS PLAY IT" : BACKING ? "ALGO PATCH  IT FOLLOWS CHORDS" : "ALGO PATCH  SELECT SEQ  PLAY", C_GREY, 1);
         break;
     }
     case PG_DRUMS: {
@@ -1155,7 +1266,7 @@ static void draw_body(uint32_t full)
             H->text(x, 150, 27, 0, d->kind == CH_NONE ? "" : KIND_NAME[d->kind % N_KINDS], col, 1);
         }
         H->text(4, 176, 232, 0, set.latch ? "LATCH: THE KEYS SET THE CHORD" : "FOLLOWING THE BASS PATTERN", set.latch ? C_ACC : C_GREY, 1);
-        H->text(4, 200, 232, 0, AMBIENT ? "SELECT CHORD (2 BARS EACH)" : "SELECT LINK   REC LATCH", C_GREY, 1);
+        H->text(4, 200, 232, 0, AMBIENT ? "SELECT CHORD (2 BARS EACH)" : BACKING ? "SELECT CHORD (FOUR PLAY)" : "SELECT LINK   REC LATCH", C_GREY, 1);
         break;
     }
     case PG_PARTS: {
@@ -1263,6 +1374,29 @@ static void draw_body(uint32_t full)
         H->text(4, 206, 232, 0, "THE FIRST - IS ITS END", C_GREY, 1);
         break;
     }
+    case PG_PLAY: {
+        static const char *const K_PLAY[4] = {"MOTION", "ENERGY", "SPACE", "BALANCE"}, *const LAYER[4] = {"STRINGS", "BASS", "DRUMS", "AIR"};
+        uint32_t loop = chain.total_bars ? chain.total_bars : 1u;
+        put_u(v[0], set.motion); bar[0] = set.motion; lit[0] = set.motion != 0;
+        for (k = 0; k < 3u; k++) { put_i(v[k + 1u], sq.macro[k]); bar[k + 1u] = (uint8_t)(50 + sq.macro[k]); lit[k + 1u] = sq.macro[k] != 0; }
+        draw_knobs(K_PLAY, vals, bar, lit);
+        /* what plays, and after " > " what waits for the bar line (asked for, or already on its way to it) */
+        uint32_t now = section_from != 0xffu ? section_from : section;
+        uint32_t next = section_next != 0xffu ? section_next : section_from != 0xffu ? section : 0xffu;
+        p = put_s(line, SECTION_NAME[now % N_SECTIONS]);
+        if (next != 0xffu && next != now) { p = put_s(p, " > "); put_s(p, SECTION_NAME[next % N_SECTIONS]); }
+        H->text(4, 136, 232, 0, line, next != 0xffu && next != now ? C_ACC : C_WHITE, 0);
+        p = put_s(line, "KEY "); p = key_name(p, -key_from);
+        if (key_next || key_from) { p = put_s(p, " > "); key_name(p, key_next); }
+        H->text(4, 158, 170, 0, line, key_next || key_from ? C_ACC : C_CREAM, 0);
+        if (running) { p = put_u(line, (snap.position.quarter / 4u) % loop + 1u); p = put_s(p, "."); put_u(p, snap.position.quarter % 4u + 1u); }
+        else put_s(line, "-.-");
+        H->text(176, 158, 60, 0, line, running ? C_WHITE : C_GREY, 2);
+        for (k = 0; k < 4u; k++) H->text(4 + (int32_t)k * 59, 182, 56, 0, LAYER[k], SECTION_OF(now)->off >> k & 1u ? C_DIM : C_WHITE, 1);
+        H->text(4, 198, 232, 0, "SELECT SECTION   ALGO KEY", C_GREY, 1);
+        H->text(4, 212, 232, 0, "SEL: THE KNOBS AS THE SETUP", C_GREY, 1);
+        break;
+    }
     case PG_MIX:
         for (k = 0; k < 4u; k++) { put_u(v[k], set.lvl[k]); bar[k] = set.lvl[k]; lit[k] = set.lvl[k] != 0; }
         draw_knobs(K_MIX, vals, bar, lit);
@@ -1270,7 +1404,7 @@ static void draw_body(uint32_t full)
         put_s(p, "%");
         H->text(4, 136, 232, 0, line, C_WHITE, 0);
         p = put_s(line, "SETUP "); p = put_u(p, set.setup + 1u); p = put_s(p, " "); p = put_s(p, SETUP_NAME);
-        put_s(p, AMBIENT ? "  AMB" : "  BAND");
+        put_s(p, AMBIENT ? "  AMB" : BACKING ? "  BACK" : "  BAND");
         H->text(4, 158, 232, 0, line, C_CREAM, 0);
         H->text(4, 180, 232, 0, "ALGO REVERB  SELECT MOTION", C_GREY, 1);
         if (snap.meters.clipped) H->text(4, 191, 232, 0, "CLIPPING: LOWER THE LEVELS", C_ACC, 1);
@@ -1345,6 +1479,7 @@ static void fx_gestures(void)                    /* main loop: the gesture on th
     now = (snap.position.quarter % (span / 2u)) * 2u + snap.position.unit / 4800u;
     if (now == last) return;
     last = now;
+    if (SEC->off & MD_BAND_LAYER_AIR) return;    /* the section plays without the box */
     for (k = 0; k < MD_BAND_FX_EVENTS; k++) {
         const md_band_fx_event_t *e = &set.fx[k];
         if (!e->sound || !e->how || !e->chance || e->at % span != now) continue;
@@ -1369,7 +1504,10 @@ static uint32_t state_hash(void)
     for (i = 0; i < sizeof set; i++) h = (h ^ b[i]) * 16777619u;
     return (h ^ (cur_link + 1u) << 24 ^ playing_chord() << 16 ^ running << 23 ^ (snap.meters.clipped != 0) << 22 ^ room_forced << 21)
            + solo_track * 7919u + (uint32_t)sweep_cut * 31u + (uint32_t)sweep_res * 131u
-           + (set.page == PG_FXSEQ ? fx_cur * 977u + fx_bar() * 613u : 0u) + seq_hash();
+           + (set.page == PG_FXSEQ ? fx_cur * 977u + fx_bar() * 613u : 0u) + seq_hash()
+           + section * 389u + section_next * 53u + (uint32_t)(key_next + 12) * 59u + section_from * 4099u + (uint32_t)(key_from + 12) * 8209u
+           + (uint8_t)sq.macro[0] * 3u + (uint8_t)sq.macro[1] * 769u + (uint8_t)sq.macro[2] * 196613u
+           + (set.page == PG_PLAY && running ? (snap.position.quarter + 1u) * 7u : 0u);
 }
 static void draw_banner(void)                   /* the setup just chosen, over the page */
 {
@@ -1380,8 +1518,56 @@ static void draw_banner(void)                   /* the setup just chosen, over t
     H->text(16, 72, 208, 0, t, C_GREY, 1);
     H->text(16, 96, 208, 0, SETUP_NAME, C_ACC, 0);
     H->text(16, 130, 208, 0, SETUPS[set.setup % N_SETUPS].about, C_CREAM, 1);
-    H->text(16, 150, 208, 0, AMBIENT ? "AMBIENT: PLAY TO START" : "BAND: PLAY TO START", C_WHITE, 1);
+    H->text(16, 150, 208, 0, AMBIENT ? "AMBIENT: PLAY TO START" : BACKING ? "BACKING: PLAY, THEN SOLO" : "BAND: PLAY TO START", C_WHITE, 1);
     H->text(16, 180, 208, 0, "PRESETS: ANOTHER SETUP", C_GREY, 1);
+}
+/* The lamps, so the panel says what it does (the dock's way: lit is what is on, a glow what could be pressed):
+ *   EDIT GLO ENV LFO SEQ FX   the page's own button lit, the others a glow
+ *   PLAY                      lit while the band runs (off for the first half of each beat while a section or a key
+ *                             waits for the bar line), a glow when it is stopped
+ *   REC                       lit: the latch; SEL lit: a part is heard alone; else a glow where the page gives it a use
+ *   OCT- OCT+                 a glow while there is an octave to go to; on DRUMS the lever: A or B lit
+ *   SAVE ARP                  a glow
+ *   the keys                  a glow where they play, lit while held; on DRUMS the rhythm's keys lit, the other
+ *                             rhythm keys and the three extras a glow
+ * Sent when one changes, and all of them again once a second and when the host asks for the whole screen (a host
+ * that had the lamps while the module was away gives no other sign). HOME is the host's. */
+static uint8_t page_part(void);
+static void leds(uint32_t full)
+{
+    enum { N_LAMPS = 14u + 27u };
+    static uint8_t sent[N_LAMPS];
+    static uint32_t all_at;
+    uint8_t want[N_LAMPS];
+    uint32_t k, waits = section_next != 0xffu || key_next || section_from != 0xffu || key_from;
+    uint32_t fx_page = set.page == PG_MIX || set.page == PG_ECHO || set.page == PG_PARTS || set.page == PG_FXSEQ;
+    if (H->ms() - all_at > 1000u) { full = 1; all_at = H->ms(); }
+    for (k = 0; k < N_LAMPS; k++) want[k] = 0;
+    want[HB_BTN_EDIT] = set.page == PG_STRINGS ? 1 : 2;
+    want[HB_BTN_GLO] = set.page == PG_LEAD || set.page == PG_PLAY ? 1 : 2;
+    want[HB_BTN_ENV] = set.page == PG_BASS ? 1 : 2;
+    want[HB_BTN_LFO] = set.page == PG_DRUMS ? 1 : 2;
+    want[HB_BTN_SEQ] = set.page == PG_CHORDS || set.page == PG_STEPS || set.page == PG_SONG ? 1 : 2;
+    want[HB_BTN_FX] = fx_page ? 1 : 2;
+    want[HB_BTN_PLAY] = !running ? 2 : waits && snap.position.unit < MD_UNITS_PER_QUARTER / 2u ? 0 : 1;
+    want[HB_BTN_REC] = set.latch ? 1 : 2;
+    want[HB_BTN_SEL] = solo_track != 0xffu ? 1 : page_part() != 0xffu || set.page == PG_PARTS || set.page == PG_PLAY ? 2 : 0;
+    want[HB_BTN_SAVE] = want[HB_BTN_ARP] = 2;
+    if (set.page == PG_DRUMS) { want[HB_BTN_OCT_DOWN] = set.rh_section ? 2 : 1; want[HB_BTN_OCT_UP] = set.rh_section ? 1 : 2; }
+    else { want[HB_BTN_OCT_DOWN] = set.oct > 0 ? 2 : 0; want[HB_BTN_OCT_UP] = set.oct < 6u ? 2 : 0; }
+    for (k = 0; k < 27u; k++) {
+        uint8_t v;
+        if (set.page != PG_DRUMS) v = key_token[k] ? 1 : 2;
+        else if (k >= 17u) v = 0;
+        else if (WHITE[k] >= 0) v = set.rh_keys >> WHITE[k] & 1u ? 1 : 2;
+        else v = k == 1u ? (set.rh_xmask & 1u ? 1 : 2) : k == 3u ? (set.rh_xmask & 2u ? 1 : 2) : k == 5u ? (set.rh_xmask & 4u ? 1 : 2) : 0;
+        want[HB_LED_KEY(k)] = v;
+    }
+    for (k = 0; k < N_LAMPS; k++) {
+        if (k == HB_BTN_HOME || (!full && sent[k] == want[k])) continue;
+        H->led(k, want[k]);
+        sent[k] = want[k];
+    }
 }
 static void draw(uint32_t full)
 {
@@ -1392,6 +1578,7 @@ static void draw(uint32_t full)
 #endif
     (void)md_session_pending(&S);               /* takes up acknowledged edits */
     schedule_links();
+    arrange();
     pump();
     if (restart && !todo && !running) { band(1); restart = 0; }
     if (!todo) motion();
@@ -1404,21 +1591,7 @@ static void draw(uint32_t full)
     if (full || set.page != drawn_page) { H->fill(0, 0, 240, 240, C_BLACK); drawn_page = set.page; drawn = ~0u; banner_shown = 0xffu; }
     if (h != drawn) { draw_head(); if (!banner_on) draw_body(full); drawn = h; }
     if (banner_on && banner_shown != set.setup) { draw_banner(); banner_shown = set.setup; }
-    if (set.page == PG_DRUMS) {
-        uint32_t k;
-        for (k = 0; k < 17u; k++)
-            H->led(HB_LED_KEY(k), WHITE[k] >= 0 ? (set.rh_keys >> WHITE[k] & 1u) :
-                   k == 1u ? (set.rh_xmask & 1u) : k == 3u ? (set.rh_xmask >> 1 & 1u) : k == 5u ? (set.rh_xmask >> 2 & 1u) : 0u);
-        drawn_live = 1;
-    } else if (drawn_live) {
-        uint32_t k;
-        for (k = 0; k < 17u; k++) H->led(HB_LED_KEY(k), 0);
-        drawn_live = 0;
-    }
-    H->led(HB_BTN_PLAY, running);
-    H->led(HB_BTN_REC, set.latch);
-    H->led(HB_BTN_SEL, solo_track != 0xffu);
-    H->led(HB_BTN_FX, set.page == PG_MIX || set.page == PG_ECHO || set.page == PG_PARTS || set.page == PG_FXSEQ);
+    leds(full);
     if (dirty && H->ms() - t_save > 2000u) {
         record_save();
         dirty = 0;
@@ -1669,6 +1842,16 @@ static void knob(uint32_t k, int32_t d)         /* KNOB1..4 on the page */
         set.lvl[k] = clamp8(set.lvl[k] + 5 * d, 0, 100);
         todo |= G_MIX;
         break;
+    case PG_PLAY:                                /* the macros: MOTION is the setup's own, the others move from it */
+        if (k == 0) {
+            uint8_t was_on = set.motion != 0;
+            set.motion = clamp8(set.motion + 5 * d, 0, 100);
+            if (was_on != (set.motion != 0)) todo |= G_SCENE;
+        } else {
+            sq.macro[k - 1u] = (int8_t)((int32_t)clamp8(sq.macro[k - 1u] + 50 + 5 * d, 0, 100) - 50);
+            todo |= G_MIX | G_ECHO;
+        }
+        break;
     case PG_PARTS:
         if (k == 0) { set.lvl_wind = clamp8(set.lvl_wind + 5 * d, 0, 100); break; }   /* wind_sweep sends it */
         else if (k == 1) { set.wind_col = clamp8(set.wind_col + 5 * d, 0, 100); todo |= G_FX; break; }
@@ -1740,6 +1923,9 @@ static void algo(int32_t d)                     /* ALGORITHM on the page */
     }
     case PG_CHORDS: set.cursor = (uint8_t)((((int32_t)set.cursor + d) % ARP_CHAIN) + ARP_CHAIN) % ARP_CHAIN; break;
     case PG_MIX: set.reverb = clamp8(set.reverb + 5 * d, 0, 100); todo |= G_MIX; break;
+    case PG_PLAY:                                /* the key, a semitone a click, from the next bar line */
+        if (set.scene != MD_BAND_SCENE_BAND) key_next = (int8_t)((int32_t)clamp8(key_next + 11 + d, 0, 22) - 11);
+        return;                                  /* (nothing of the setup changed yet) */
     case PG_PARTS: set.lead_rev = clamp8(set.lead_rev + 5 * d, 0, 100); todo |= G_MIX; break;
     case PG_FXSEQ: fx_pattern_to(d); break;
     case PG_STEPS: sq_cur = clamp8((int32_t)sq_cur + d, 0, MD_BAND_SEQS - 1); break;   /* the sequence, A..D */
@@ -1757,7 +1943,7 @@ static void ui(uint32_t ev, int32_t arg)
     case HB_EV_BTN_DOWN:
         switch (id) {
         case HB_BTN_EDIT: page_to(PG_STRINGS); break;
-        case HB_BTN_GLO: page_to(PG_LEAD); break;
+        case HB_BTN_GLO: page_to(set.page == PG_LEAD ? PG_PLAY : PG_LEAD); break;   /* round: LEAD, PLAY */
         case HB_BTN_ENV: page_to(PG_BASS); break;
         case HB_BTN_LFO: page_to(PG_DRUMS); break;
         case HB_BTN_SEQ: page_to(set.page == PG_CHORDS ? PG_STEPS : set.page == PG_STEPS ? PG_SONG : PG_CHORDS); break;   /* round */
@@ -1768,6 +1954,12 @@ static void ui(uint32_t ev, int32_t arg)
                 if (running) band(0);
                 set.amb_arp = (uint8_t)(bg & 1u); set.phrase = (uint8_t)((bg >> 1) % (MD_BAND_PHRASES + 1u));
                 todo |= G_BANK;
+                touch();
+            } else if (set.page == PG_PLAY) {    /* the macros back to the setup's own */
+                uint8_t was_on = set.motion != 0;
+                sq.macro[M_ENERGY] = sq.macro[M_SPACE] = sq.macro[M_BALANCE] = 0;
+                set.motion = SETUPS[set.setup % N_SETUPS].motion;
+                todo |= G_MIX | G_ECHO | (was_on != (set.motion != 0) ? G_SCENE : 0u);
                 touch();
             } else solo_toggle();
             break;
@@ -1812,10 +2004,14 @@ static void ui(uint32_t ev, int32_t arg)
             return;
         case HB_ENC_SELECT:
             if (set.page == PG_CHORDS) algo(arg);
+            else if (set.page == PG_PLAY && arg) {   /* the section for the next bar line; back on the one playing: none */
+                uint8_t to = clamp8((int32_t)(section_next != 0xffu ? section_next : section) + arg, 0, N_SECTIONS - 1);
+                section_next = to == section ? 0xffu : to;
+            }
             else if (set.page == PG_STEPS) { sq_step = (uint8_t)((((int32_t)sq_step + arg) % 16 + 16) % 16); touch(); }
             else if (set.page == PG_SONG) { sq_slot = clamp8((int32_t)sq_slot + arg, 0, MD_BAND_SONG_SLOTS - 1); touch(); }
             else if (set.page == PG_LEAD) { set.run = clamp8((int32_t)set.run + arg, 0, N_RUNS - 1); touch(); }
-            else if (set.page == PG_BASS && !AMBIENT && arg) {   /* the 1601 sequence (no sequences in AMBIENT) */
+            else if (set.page == PG_BASS && !AMBIENT && !BACKING && arg) {   /* the 1601 sequence (BAND's only) */
                 set.bass_seq = clamp8((int32_t)set.bass_seq + arg, 0, ARP_N_SEQS - 1); set.bass_sweep = 255;
                 set.tempo = ARP_SEQS[set.bass_seq].tempo; todo |= G_BANK | G_TEMPO; touch();
             }

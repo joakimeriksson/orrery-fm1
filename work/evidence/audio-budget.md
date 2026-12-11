@@ -230,3 +230,13 @@ to it (orrery.c key_down). A saved combination is kept as it is. Not measured on
 272660). The engine's other changes (the layer's LFO, the oscillators' AC coupling) did not move a block: all
 nineteen setups in fm1-emu, a minute each with six lead keys held, no overrun, worst block 47.3 .. 56.0 % (OCTAVES
 56.0, PULSE 55.6, MAGNET 55.4, DRIFT 50.0, the others 47.3). Not measured on the device.
+
+
+## 2026-12-10, ORRERY 2 (the backings, sections, the PLAY page)
+
+module.dock crc c795571d: code 192792 B, data 48, bss 208512 of 278528 (it was 206516), RAM code 16324 of 16384
+(unchanged: nothing new runs from RAM), the file 214796 B. fm1-emu, two cores, a minute each (10304 blocks), six
+lead keys held from the sixth second; the backings on their PLAY page with a section asked for every five seconds,
+the key moved every fifteen, the macros turned between: no overrun in any run. Worst block: 21 HIGH CLOUDS 50.2 % (Slow Rock + Rock 2),
+22 OPEN WATER 61.5, 23 EVENING HORIZON 49.6, 24 NIGHT TRANSIT 60.6, 25 BLUE ATMOSPHERE 49.6. Unchanged scenes on
+the new code (LEAD page): DRIFT 50.0, PULSE 55.6, OCTAVES 56.0, MAGNET 55.1. Not measured on the device.

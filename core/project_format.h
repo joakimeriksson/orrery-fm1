@@ -39,10 +39,17 @@ enum {
 };
 enum {
     MD_CHORD_MAJOR, MD_CHORD_MINOR, MD_CHORD_MAJOR7, MD_CHORD_MINOR7,
-    MD_CHORD_SUS2, MD_CHORD_SUS4, MD_CHORD_FIFTH, MD_CHORD_COUNT
+    MD_CHORD_SUS2, MD_CHORD_SUS4, MD_CHORD_FIFTH,
+    MD_CHORD_MINOR9, MD_CHORD_ADD9, /* four voices: root, third, seventh, ninth; root, third, fifth, ninth */
+    MD_CHORD_COUNT
 };
-/* a chord step's voicing: tone i (1..3 of the quality's four) an octave up; the root never moves */
-#define MD_CHORD_RAISE(i) ((uint16_t)(1u << (10u + (i))))
+/* a chord step's payload: the root's pitch (bits 0..7), the quality (8..11), then its voicing: tone i (1..3 of the
+ * quality's four) an octave up; the root never moves */
+#define MD_CHORD_QUALITY(payload) (((payload) >> 8) & 15u)
+#define MD_CHORD_RAISE(i) ((uint16_t)(1u << (11u + (i))))
+/* a chord pattern's flag: a tone the chord before it holds on this track, ending where this step starts, is kept
+ * sounding (no off, no new attack) and only the tones that change are released and struck */
+#define MD_PATTERN_COMMON_TONES 1u
 #define MD_PATTERN_HOLD 0xfeu
 #define MD_PATTERN_REST 0xffu
 #define MD_AUTOMATION_UNOWNED 0xffu
@@ -51,7 +58,7 @@ enum {
 /* Logical model fields only: explicit byte encoders follow in M5-01. Never memcpy
  * these runtime structs into project storage, even when sizeof happens to match. */
 typedef struct {
-    uint16_t payload; /* mono: pitch 0..127; chord: pitch | quality<<8 | MD_CHORD_RAISE bits; drum: 14-hit mask */
+    uint16_t payload; /* mono: pitch 0..127; chord: pitch | quality<<8 | MD_CHORD_RAISE bits (12..14); drum: 14-hit mask */
     uint8_t velocity; /* 1..127 for sounding steps */
     uint8_t gate; /* 0 rest, otherwise 1..200 percent of unswung duration */
     uint8_t flags, probability; /* probability 0..100 */
@@ -59,7 +66,7 @@ typedef struct {
 typedef struct {
     uint8_t length, division, swing; /* 1..64, MD_DIV_*, 50..75 */
     int8_t transpose; /* -48..48, pitched modes only */
-    uint8_t mode, flags; /* flags zero in v1 */
+    uint8_t mode, flags; /* flags: MD_PATTERN_COMMON_TONES on a chord pattern, else zero */
     uint16_t reserved;
 } md_pattern_meta_t;
 typedef struct {

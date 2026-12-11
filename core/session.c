@@ -285,14 +285,17 @@ md_seq_bank_t *md_session_edit_bank(md_session_t *s)
     }
     return staging;
 }
-int md_session_publish_bank(md_session_t *s)
+static int publish_bank(md_session_t *s, uint8_t at_bar);
+int md_session_publish_bank(md_session_t *s) { return publish_bank(s, 0); }
+int md_session_publish_bank_at_bar(md_session_t *s) { return publish_bank(s, 1); }
+static int publish_bank(md_session_t *s, uint8_t at_bar)
 {
     if (!s) return MD_ERR_ARGUMENT;
     if (!s->staging_open || (md_session_pending(s) & 1u)) return MD_ERR_STATE;
     uint8_t index = (uint8_t)(1u - s->main_live);
     int status = md_seq_bank_validate(&s->bank[index]);
     if (status) return status;
-    md_command_t c = {.kind = MD_CMD_BANK, .arg = index, .value = s->bank_generation + 1u};
+    md_command_t c = {.kind = MD_CMD_BANK, .track = at_bar, .arg = index, .value = s->bank_generation + 1u};
     MD_FENCE(); /* the whole bank before the command that publishes it */
     status = md_ring_push(&s->ring, &c, 0);
     if (status) return status;
@@ -381,6 +384,23 @@ static int swap_bank(md_session_t *s, const md_command_t *c)
     s->bank_ack = c->value;
     return MD_OK;
 }
+/* a bank that waits for the bar line: swapped in the block the line falls in (or that starts on it), or when
+ * nothing runs any more */
+static void bank_at_bar(md_session_t *s, uint32_t frames)
+{
+    md_position_t line = s->clock.position;
+    uint32_t at = 0;
+    int now = !s->clock.running || !s->seq.running;
+    if (!now && !(line.quarter % 4u) && !line.unit && !s->clock.remainder) now = 1;   /* the block starts on it */
+    if (!now) {
+        line.quarter += 4u - line.quarter % 4u;
+        line.unit = 0;
+        now = md_transport_offset(&s->clock, line, frames, &at) == MD_OK && at < frames;
+    }
+    if (!now) return;
+    (void)swap_bank(s, &s->bank_wait);
+    s->bank_waiting = 0;
+}
 static int bind(md_session_t *s, const md_command_t *c)
 {
     if (c->track >= MD_TRACKS || c->value > 2u) return MD_ERR_RANGE;
@@ -466,6 +486,9 @@ static int apply_command(md_session_t *s, const md_command_t *c)
     case MD_CMD_BYPASS:
         return bypass(s, c);
     case MD_CMD_BANK:
+        if (c->arg > 1u || c->track > 1u) return MD_ERR_RANGE;
+        if (s->bank_waiting) { (void)swap_bank(s, &s->bank_wait); s->bank_waiting = 0; }   /* (one in flight: not reached) */
+        if (c->track && s->clock.running && s->seq.running) { s->bank_wait = *c; s->bank_waiting = 1; return MD_OK; }
         return swap_bank(s, c);
     case MD_CMD_SOUND:
         return apply_sound(s, c);
@@ -701,6 +724,7 @@ int md_session_render(md_session_t *s, int32_t *out, uint32_t frames)
         s->control_seen[1] = control[1];
     }
 
+    if (s->bank_waiting) bank_at_bar(s, frames);
     PROF(MD_PROF_DRAIN);
     for (uint32_t t = 0; t < MD_TRACKS; t++) md_clear32(s->track_buffer[t], 2u * frames);
     PROF(MD_PROF_CLEAR);
