@@ -188,6 +188,11 @@ no overruns, its worst block under 70 % of the time it has).
 `demo.py` plays a minute of it in fm1-emu and records it (`build/demo/demo.wav`): the band of the PULSE setup, the
 chords with it, the lead over it.
 
+`tools/tutorial_video.py` makes a two-minute film in fm1-emu (`build/tutorial/orrery-tutorial.mp4`): the whole panel
+with its sound and a line of text under it. A factory backing played, then a backing written from the empty scene:
+chords from held keys, a bass line, two rhythm keys, PLAY, the lead, the LIFT, SAVE. It needs fm1-emu's `fm1-live`
+and ffmpeg; the film itself is not in the repository.
+
 ## Licence
 
 GPL-3.0-only (`LICENSE`); who made what, and the MIT notice for the DSP blocks in the pads' engine, are in
