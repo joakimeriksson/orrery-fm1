@@ -16,6 +16,7 @@ no Docker, no emulator, no numpy):
      record and by SAVE in the sequences' bank, back after a restart; a record or bank from before it could be
      written gets the factory's line; steps that are none are rests. Written while it plays: the bass leaves and
      comes back on its step, the drums go on, nothing hangs
+  8  the rhythm machine's five parts switched out and back on the DRUMS page, kept in the record
   7  an SMK-37 (the host says so): the module tells it its first key's note; < and > and the top row's pads ask for
      sections, two pads move the key; KNOB BANK is the PLAY page and back; FADER BANK puts the PLAY page's knobs on
      the faders; the pitch wheel bends the lead; the outer keys write the bass line's steps (on an FM-1 they play)
@@ -343,6 +344,27 @@ def studio():
           f"two keys played while it runs land on the steps the bar was at (6 and 11): {got[4:11]}")
 
 
+def drum_parts():
+    print("the rhythm machine's parts (DRUMS: the black keys C# D# F# G# A#; setup 3, Slow Rock and Rock 2)")
+    page = "400:b5"
+    whole, text, _ = play(2, 8, 3, page + ",1500:b12", verbose=True)
+    parts = lambda t: [last_text(t, 5 + 46 * k, 116) for k in range(5)]
+    check(parts(text) == ["BASS", "SNARE", "HATS", "LOW", "HIGH"], f"the page names the five parts {parts(text)}")
+    with tempfile.TemporaryDirectory() as d:
+        rec = Path(d) / "rec"
+        # the snares, the hats and the high percussion out: the bass drum is what is left of these two rhythms
+        less, _, _ = play(2, 8, 3, page + ",600:k10,650:k10^,700:k13,750:k13^,800:k17,850:k17^,1500:b12", {"ORRERY_RECORD_OUT": str(rec)})
+        e = lambda r: sum(v * v for v in r[200:])
+        xmask = rec.read_bytes()[29]                                 # set_t.rh_xmask
+        check(0.05 * e(whole) < e(less) < 0.7 * e(whole) and xmask >> 3 == 2 | 4 | 16 and xmask & 7 == 0,
+              f"three parts out: the drums' energy {e(less) / e(whole):.2f} of the whole rhythm's, kept in the record ({xmask:#x}), no extra switched on")
+        back, _, _ = play(0, 8, 3, "", {"ORRERY_RECORD": str(rec)})
+        again, _, _ = play(2, 8, 3, page + ",600:k10,650:k10^,700:k13,750:k13^,800:k17,850:k17^,900:k10,950:k10^,1000:k13,1050:k13^,1100:k17,1150:k17^,1500:b12")
+        check(abs(e(again) - e(whole)) < 0.02 * e(whole), "the same keys again: the whole rhythm back")
+    none, _, _ = play(2, 8, 3, page + ",600:k8,650:k8^,700:k10,750:k10^,800:k13,850:k13^,860:k15,870:k15^,900:k17,950:k17^,1500:b12")
+    check(max(none[200:]) < 10, f"all five out: no drums (loudest 10 ms {max(none[200:]):.0f})")
+
+
 def main():
     build()
     print("the backings play by themselves")
@@ -452,6 +474,7 @@ def main():
     bass_line()
     smk37()
     studio()
+    drum_parts()
     print("FAILED" if failed else "all passed")
     return 1 if failed else 0
 

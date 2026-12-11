@@ -827,3 +827,9 @@ to make a Oxigene or something "song" more or less ... a backing that is very si
 - Two films from tools/tutorial_video.py (--film backing | ambient, --view flat | 3d). The ambient one carries the
   owner's dedication to the record's fifty years. No record's tune is in either: the owner asked for the laser
   harp's own sequence, and I wrote phrases of my own in its place and said so.
+- The owner on four takes of rhythm pairs: "we need the beguine bottom drums I think - but it is too much of other
+  things?" The Beguine is 47 hits a bar, 31 of them the hi-hat, the short bongo and the claves. Added: the machine's
+  voices in five parts (BASS, SNARE, HATS, LOW, HIGH), each out and back from the DRUMS page's next five black keys;
+  kept in rh_xmask's free bits (3..7), so no layout change. Not the machine's own: said so in the manual. The owner
+  asked whether the machine had it; I found no source either way, the engine's model of it has only level, balance
+  and the three extras. crc 89f9cede. backing_native.py 78 checks.

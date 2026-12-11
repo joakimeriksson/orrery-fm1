@@ -49,7 +49,7 @@ SHOTS = {
     "lead": setup(0) + press(GLO, 3600),
     "lead-organ": setup(10) + press(GLO, 3600),
     "bass": setup(1) + press(ENV, 3600),
-    "drums": setup(1) + press(LFO, 3600) + ",3900:25,4000:23,4100:23^,4200:25^",   # Rock 1 held, Bossanova added
+    "drums": setup(1) + press(LFO, 3600) + ",3900:25,4000:23,4100:23^,4200:25^,4400:27,4500:27^",   # Rock 1 held, Bossanova added; the hats out
     "chords": setup(0) + press(SEQ, 3600) + press(PLAY, 3800),
     # the PLAY page of a backing (GLO from the LEAD page it starts on): running, INTENSITY up two clicks, the LIFT asked for and waiting for the bar line
     "play": setup(5) + press(GLO, 3600) + press(PLAY, 3800) + ",4000:e2:2,5200:e0:1",

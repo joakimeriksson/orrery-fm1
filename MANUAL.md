@@ -277,10 +277,16 @@ drums stay as the rhythm machine plays them.
 | the white keys | the first ten from the left each choose a rhythm; the lit key again means no rhythm. **Hold one and press another: both play together** |
 | OCT−, OCT+ | the lever: A or B. Each white key has a rhythm for each |
 | F#, G#, A# (the first three black keys) | tambourine, guiro and quijada on and off |
+| C#, D#, F#, G#, A# (the next five black keys) | the machine's parts out and back: BASS (the bass drum), SNARE, HATS (hi-hat and cymbals), LOW (conga, long bongo), HIGH (short bongo, claves, cowbell). The screen names them: white plays, grey is out |
 | KNOB1 | TEMPO |
 | KNOB2 | LEVEL |
 | KNOB3 | BALANCE: from the dark drums to the bright ones |
 | KNOB4 | EXTRAS: the level of the tambourine, guiro and quijada |
+
+**Parts out.** A busy rhythm is mostly its top: the Beguine has forty-seven hits a bar, and thirty-one of them are
+the hi-hat, the short bongo and the claves. Take HATS and HIGH out and its bottom plays alone: the bass drum, the
+conga and the long bongo. The machine this is after had no such switches (its own way to the bottom is BALANCE,
+turned down); these are the module's. They are kept with the scene.
 
 **Two rhythms at once.** Hold a rhythm's key and press another: the two play together, their hits on the same drum
 voices, as when two keys of the machine this is after are held down (the trick those records used). More keys add

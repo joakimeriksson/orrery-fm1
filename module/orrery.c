@@ -139,7 +139,8 @@ typedef struct {                                /* the settings: the module's re
                                                  * and the effects box's (the high four). The byte was padding, 0 in every
                                                  * record and bank 0.1.0 wrote (base_defaults clears them whole) */
     uint16_t tempo, rh_keys;
-    uint8_t rh_section, rh_xmask, rh_extra, rh_balance;
+    uint8_t rh_section, rh_xmask, rh_extra, rh_balance;   /* rh_xmask: bits 0..2 the extras on, bits 3..7 the machine's
+                                                 * parts off (MD_BAND_DRUMS_* << 3; 0 in every record before: all play) */
     uint8_t lvl[4];                             /* strings, lead, bass, drums: percent */
     uint8_t reverb, ec_div, ec_fb, ec_tone, ec_str, ec_lead;
     chord_t chord[ARP_CHAIN];
@@ -392,7 +393,8 @@ static void band_settings(md_band_settings_t *b)
     for (k = 0; k < MD_BAND_LINKS; k++) { b->chord[k].root = set.chord[k].root; b->chord[k].kind = set.chord[k].kind; }
     b->rhythm_keys = set.rh_keys;
     b->rhythm_section = set.rh_section;
-    b->extras = (uint8_t)(set.rh_xmask | SEC.extras);
+    b->extras = (uint8_t)((set.rh_xmask & 7u) | SEC.extras);
+    b->drums_off = (uint8_t)(set.rh_xmask >> 3);
     b->scene = set.scene;
     b->off = SEC.off;
     for (k = 0; k < MD_BAND_BASS_STEPS; k++) b->bass_role[k] = BACKING ? PAT(SEC.bass_b)[k] : 0u;
@@ -1605,8 +1607,12 @@ static void draw_body(uint32_t full)
             if (set.rh_xmask & 2u) put_s(p, "GUIRO 1/4 S");   /* one scrape length, not the machine's three */
             H->text(4, 178, 232, 0, line, C_GREY, 1);
         }
+        {   /* the machine's five parts: white plays, grey is left out (the black keys C# D# F# G# A#) */
+            static const char *const PART[5] = {"BASS", "SNARE", "HATS", "LOW", "HIGH"};
+            for (k = 0; k < 5u; k++) H->text(5 + 46 * (int)k, 116, 46, 0, PART[k], set.rh_xmask >> (3u + k) & 1u ? C_GREY : C_WHITE, 1);
+        }
         H->text(4, 192, 232, 0, "HOLD A KEY, ADD ANOTHER", C_GREY, 1);
-        H->text(4, 206, 232, 0, "KEYS RHYTHMS  OCT LEVER  PLAY", C_GREY, 1);
+        H->text(4, 206, 232, 0, "KEYS: RHYTHMS, PARTS  OCT A/B", C_GREY, 1);
         break;
     }
     case PG_CHORDS: {
@@ -1997,8 +2003,9 @@ static void leds(uint32_t full)
     for (k = 0; k < 27u; k++) {
         uint8_t v;
         if (set.page != PG_DRUMS) v = key_token[k] ? 1 : 2;
-        else if (k >= 17u) v = 0;
+        else if (k > 17u) v = 0;
         else if (WHITE[k] >= 0) v = set.rh_keys >> WHITE[k] & 1u ? 1 : 2;
+        else if (k >= 8u) v = set.rh_xmask >> (3u + (k == 8u ? 0u : k == 10u ? 1u : k == 13u ? 2u : k == 15u ? 3u : 4u)) & 1u ? 2 : 1;   /* a part: lit while it plays */
         else v = k == 1u ? (set.rh_xmask & 1u ? 1 : 2) : k == 3u ? (set.rh_xmask & 2u ? 1 : 2) : k == 5u ? (set.rh_xmask & 4u ? 1 : 2) : 0;
         want[HB_LED_KEY(k)] = v;
     }
@@ -2169,6 +2176,10 @@ static void key_down(uint32_t k, int32_t vel)
         else if (k == 1u) set.rh_xmask ^= 1u;
         else if (k == 3u) set.rh_xmask ^= 2u;
         else if (k == 5u) set.rh_xmask ^= 4u;
+        /* the next five black keys: a part of the machine out and back (the bass drum, the snares, the hats, the low
+         * percussion, the high): a busy rhythm's bottom by itself */
+        else if (k == 8u || k == 10u || k == 13u || k == 15u || k == 17u)
+            set.rh_xmask ^= (uint8_t)(8u << (k == 8u ? 0u : k == 10u ? 1u : k == 13u ? 2u : k == 15u ? 3u : 4u));
         else return;
         todo |= G_BANK; touch();
         return;
