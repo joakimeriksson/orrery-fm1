@@ -76,46 +76,58 @@ tune(31000, [(A + 12, 500), (C + 12, 500), (D + 12, 1000), (C + 12, 500), (A + 1
 say(36.5, 39.3, "PLAY again stops it")
 press(36800, PLAY)
 
-# ---- 2: a backing of one's own, from BLANK (100 BPM: a bar 2.4 s, a chord two bars)
+# ---- 2: a backing of one's own, from BLANK, in the manner of the mid-seventies' records: C minor, the rhythm
+# machine's two keys held together, the 2600's lead. (126 BPM once the tempo is set: a bar 1.905 s, a chord two bars.)
+# Every note here is this script's own: no record's tune is written in.
+Eb, Ab, Bb = 10, 3, 5
 say(39.5, 44.8, "Scene 16, BLANK, is empty. A backing of your own takes four moves")
 ev.append((40000, f"e{PRESETS}:10"))
 say(45.0, 49.8, "1. Chords: SEQ, then REC. Hold the keys of a chord")
 press(45200, SEQ); press(46300, REC)
-chord(47600, (A, C, E))
-say(50.0, 58.8, "SELECT moves to the next box. Four chords: A minor, F, C, G")
-turn(49300, SELECT, 1); chord(50200, (F, A, C))
-turn(51900, SELECT, 1); chord(52800, (C, E, G + 12))
+chord(47600, (C, Eb, G + 12))
+say(50.0, 58.8, "SELECT moves to the next box. Four chords: C minor, G minor, F minor, G")
+turn(49300, SELECT, 1); chord(50200, (G, Bb, D))
+turn(51900, SELECT, 1); chord(52800, (F, Ab, C))
 turn(54500, SELECT, 1); chord(55400, (G, B, D))
 turn(57000, SELECT, -3, 200); press(58000, REC)
 say(59.0, 67.3, "2. Bass: SEQ again. Each key writes a step and moves on; ARP writes a rest")
 press(59300, SEQ)
-line = [A, None, A, E, A + 12, None, E, C, A, None, A, E, A + 12, E, C, E]
+line = [C, None, C + 12, C, G + 12, None, C + 12, None, C, None, C + 12, C, G + 12, Eb, G + 12, C + 12]
 for n, k in enumerate(line):
     if k is None: press(60800 + 380 * n, ARP, 120)
     else: key(60800 + 380 * n, k, 200)
-say(67.5, 73.3, "3. Drums: LFO, then a white key picks a rhythm. Hold one and add a second")
-press(67800, LFO)
-ev.extend(((69300, f"{14 + E}"), (70500, f"{14 + D}"), (70800, f"{14 + D}^"), (71300, f"{14 + E}^")))
-say(73.5, 79.8, "4. PLAY. Your chords, bass and drums go round. All of it can be changed while it plays")
-press(74000, PLAY)
-say(80.0, 91.8, "GLO: the lead is yours")
-press(80200, GLO)
-tune(81600, [(E, 600), (A + 12, 600), (C + 12, 1200), (A + 12, 600), (G + 12, 600), (E, 1200),
-             (D, 600), (E, 600), (G + 12, 1200), (E, 600), (D, 600), (C, 1200)])
+say(67.5, 71.4, "3. Drums: LFO, and OCT+ for the lever's B side. Hold Slow Rock and add Rock 2: both play")
+press(67800, LFO); press(68600, 1)
+ev.extend(((69300, f"{14 + D}"), (70300, f"{14 + E}"), (70600, f"{14 + E}^"), (71100, f"{14 + D}^")))
+say(71.6, 73.8, "KNOB1 is the tempo: 126")
+turn(71700, KNOB1, 13, 130)
+say(74.0, 79.8, "4. PLAY. Your chords, bass and drums go round. All of it can be changed while it plays")
+BAR = 1905
+press(74000, PLAY)                                # the chords from here: Cm, Gm, Fm, G, 3.81 s each
+say(80.0, 91.8, "GLO: the lead. ALGORITHM picks its sound, here the 2600's")
+press(80200, GLO); turn(80700, ALGORITHM, 5, 150)
+Q = BAR // 4
+at = lambda chords: 74000 + chords * 2 * BAR
+tune(at(2) + Q, [(F + 12, Q), (Ab + 12, Q), (C + 12, 2 * Q), (Ab + 12, Q), (F + 12, Q)])                 # F minor
+tune(at(3), [(G + 12, Q), (B + 12, Q), (D + 12, 4 * Q)])                                                # G
+tune(at(4), [(C + 12, Q), (Eb + 12, Q), (G + 24, 2 * Q), (Eb + 12, Q), (C + 12, 3 * Q)])                  # C minor
 say(92.0, 99.8, "GLO again: the PLAY page. SELECT to the LIFT, INTENSITY up")
 press(92200, GLO)
 turn(93400, SELECT, 1); turn(95200, KNOB1, 5)
-tune(96800, [(A + 12, 600), (C + 12, 600), (D + 12, 600), (E + 12, 1200), (D + 12, 600), (C + 12, 600), (A + 12, 1200)])
+tune(at(5), [(G + 12, Q), (Bb + 12, Q), (D + 12, 2 * Q), (Bb + 12, Q), (G + 12, 3 * Q)])                  # G minor
+tune(at(6), [(F + 12, Q), (Ab + 12, Q), (C + 12, 2 * Q), (F + 24, Q), (C + 12, 3 * Q)])                   # F minor
 say(100.0, 106.3, "SAVE keeps it. The header says NOT SAVED YET until you do")
+tune(at(7), [(G + 12, Q), (B + 12, Q), (D + 12, 2 * Q), (G + 24, 4 * Q)])                                # G
 press(102500, SAVE)
 say(106.5, 113.3, "SEQ a third time is SECTIONS: what each section plays, and their order")
 press(106800, SEQ); press(107500, SEQ); press(108200, SEQ)
-say(113.5, 121.5, "Any backing can be changed the same way. The manual: A backing of your own")
+say(113.5, 122.0, "Any backing can be changed the same way. The manual: A backing of your own")
 press(113800, GLO); press(114400, GLO)
 turn(115200, SELECT, 1)                           # the OUTRO
-tune(116000, [(E + 12, 1200), (C + 12, 1200), (A, 2400)])
-press(120500, PLAY)
-TOTAL = a.until or 123000
+tune(at(11), [(D + 12, 2 * Q), (B + 12, 2 * Q), (G + 12, 4 * Q)])                                       # G
+tune(at(12), [(C + 12, 4 * Q)])                                                                         # and home
+press(at(12) + 4 * Q + 100, PLAY)
+TOTAL = a.until or 124000
 
 ev = sorted(e for e in ev if e[0] < TOTAL)
 keys = ",".join(f"{ms}:{what}" for ms, what in ev)
