@@ -794,3 +794,18 @@ to make a Oxigene or something "song" more or less ... a backing that is very si
   scale, seq, faderbank, knobbank, <, >, kN@vel for the 37 keys, aN:V the analog inputs, e1 .. e7 for K2 .. K8): >,
   FADER BANK with fader 1 (a16), KNOB BANK and the outer keys on the bass page do what they did on the stand-in
   host. PRs #5 (orrery-smk) and #6 (orrery-studio-2) opened.
+
+## 2026-12-11, sixteen scenes (the owner: "can we cut down to 15 setups that a pre-setup make them extremely Jarre like - 10 of them - and then 5 of them more vangelis like")
+
+- Build 47203bc2 deployed at the owner's word ("upload"; the ORRERY on the unit deleted first). The dock's "render
+  worst" read 89 % seconds after the start with nothing played: it is a maximum since the start, so it does not say
+  what playing costs unless playing passes it.
+- The owner, at the unit: "how do I create anythin?" The module does not say where to begin; BLANK's own screen
+  should. Offered, not built.
+- The table is sixteen (branch `orrery-fifteen` on `orrery-studio-2`): ten in the French manner (DRIFT, PULSE, HELIX,
+  MAGNET, LASER and the five backings), five in the Greek (NEON, DAWN, TEMPLE, ICE and a new backing, WIDE SKY), and
+  BLANK kept as the sixteenth: my choice, the owner said fifteen. Eleven taken out. No kept scene's sound was
+  changed: the one retune tried (sweeps on PULSE) cost five points and went back.
+- The numbers moved, so the record and both banks have new magics (RR02, RRB2, RRS2): what a unit saved is not read.
+- 17 native suites, backing_native.py (74 checks), listen.py on WIDE SKY, orrery_emu.py (56.1 %), every scene a
+  minute in fm1-emu without an overrun. module.dock crc 76b73f5e. Not on a device; nobody has listened.

@@ -46,7 +46,7 @@ before claiming work. Progress and handoffs live in `WORK.json` and `work/agents
 | | |
 | --- | --- |
 | **EDIT** | STRINGS: KNOB1..4 attack, release, chorus, phaser; ALGORITHM the registration (the phaser's colour is on, and not on the panel yet) |
-| **PRESETS** | on every page: the setup, round the twenty-six (below); a banner names it for two seconds (the header says PRESETS: SETUP) |
+| **PRESETS** | on every page: the setup, round the sixteen (below); a banner names it for two seconds (the header says PRESETS: SETUP) |
 | **GLO** | LEAD: ALGORITHM the patch; KNOB1..4 cutoff, resonance, glide, level; SELECT the run: OFF, PENTA / SCALE / CHORD, each FAST (70 ms a note) or 1/16 of the tempo; glide off and, on the soft lead, a short attack while a run plays. With a run on, a key (or a MIDI note) plays a rise from itself through the chord's scale, two octaves up, and holds the top while held |
 | **ENV** | BASS: ALGORITHM the patch, SELECT the sequence (its pattern and tempo with it); KNOB1..4 cutoff, sweep (not in this version: shown as --), tempo, level |
 | **LFO** | DRUMS: the white keys from the lowest F are the rhythm keys (one by itself; hold one and press another and they play together, their hits on the one machine's voices), F#3 G#3 A#3 the tambourine, guiro and quijada, OCT−/OCT+ the lever; ALGORITHM one rhythm; KNOB1..4 tempo, level, balance, the extras' level |
@@ -60,45 +60,39 @@ before claiming work. Progress and handoffs live in `WORK.json` and `work/agents
 
 **On an SMK-37** (or any controller: these are MIDI). The pads, channel 10 notes 36..51: 1..5 mute the bass, the
 lead, the strings, the drums and the effects box; 6 unmutes them all; 7 the next setup; 8 starts and stops the band;
-9..13 hits of the effects box (DROP, PING, BUBBLE, CHIRP, METAL); 14 a wind gust while held; 15 and 16 two glass
-bells. CC 70..73 are the levels of the strings, the bass, the drums and the effects box, CC 7 the lead's, CC 1 (the
+9..12 the section (INTRO, MAIN, LIFT, OUTRO) from the next bar line; 13 and 14 the key a semitone down and up; 15 a
+wind gust while held; 16 a glass bell. CC 70..73 are the levels of the strings, the bass, the drums and the effects box, CC 7 the lead's, CC 1 (the
 mod wheel) closes a low-pass over everything, CC 64 holds the lead.
 
 ## The setups
 
-Twenty-five scenes to play a lead over, each a different place in the manner of the French and Greek electronic
-records of 1976-82 (none copied, and no name a title): PRESETS steps through them, SAVE keeps them all as edited.
-Each ambient scene has a harmony and a hall of its own, and its chords are voiced the way hands play them: the
-notes two chords share stay where they are.
+Sixteen scenes to play a lead over (none copied, and no name a title): PRESETS steps through them, SAVE keeps
+them all as edited. **1 to 10** are in the manner of the French electronic records of 1976-82: the string ensemble
+through its phaser, the rhythm machine with two keys held, the 2600's bass lines and its lead in a dotted echo, the
+box's drops, sweeps and waves. **11 to 15** are in the manner of the Greek ones of the same years: no rhythm
+machine, slow harmony in a long hall, a voice that swells or rings. **16** is empty, to write a backing in. Until
+2026-12-11 there were twenty-six; the eleven taken out (OCTAVES, TIDES, RAIN, CAVERN, BREATH, STORM, ORBIT, COMET,
+PRISM, VESPER, AIRGLOW) are in the history, and their sounds, rhythms and effect patterns are all still on the
+pages. A scene saved by an earlier build is not read (a scene's number meant another scene).
 
 | | | |
 | --- | --- | --- |
 | 1 **DRIFT** | ambient, C minor, 75 | the string ensemble through its slow phaser over a far Bossa Nova, droplets (through the box's phaser), a run up each chord |
 | 2 **PULSE** | band, E minor, 120 | the Eminent through its slow phaser, the root-and-octave bass, Rock 1, the 2600 lead |
 | 3 **HELIX** | band, E minor, 128 | a plucked arpeggio turning under a huge ensemble, no drums, high wind |
-| 4 **OCTAVES** | band, D minor, 130 | violins up high over the octave-answer line, Rock 3, a plate |
-| 5 **MAGNET** | band, C minor, 138 | the fast pulse under low cellos, a quiet Rumba, the sample-and-hold lead |
-| 6 **LASER** | ambient, E minor, 70 | the laser harp plays a slow phrase of its own on a dusk orchestra, rising to the relative major, a vast hall |
-| 7 **TIDES** | ambient, A Dorian, 66 | a glass choir rocking between A minor and D major, low wind in long swells, waves, gulls |
-| 8 **NEON** | ambient, D harmonic minor, 60 | a city at night: an abyss pad, a brass that swells into each long note of its own slow line, thin rain, a siren far off, thunder; the longest hall |
-| 9 **DAWN** | ambient, F major, 76 | a hymn on warm strings, vibes ringing a few notes of their own, birds |
-| 10 **RAIN** | ambient, G minor, 72 | a breath choir under steady droplets |
-| 11 **CAVERN** | ambient, B Phrygian, 54 | a deep drone with the chord a semitone over it pressing down, metal and low bubbles far off, nine seconds of stone |
-| 12 **BREATH** | band, A minor, 104 | the bass line with rests in it, full Eminent through the phaser, a far Bossa Nova |
-| 13 **STORM** | ambient, F minor, 62 | a slow swell over a bass that walks down to the dominant, thunder rolling far off, rain, a dark hall |
-| 14 **ORBIT** | ambient, F# minor, 68 | a machine room: the string machine high up on chords that never land, bleeps, sweeps; the lead calls three notes and waits |
-| 15 **COMET** | band, A minor, 134 | the up-and-down arpeggio walking down a fourth, a pad on bare fifths, Rock 4, shots and sweeps |
-| 16 **ICE** | ambient, A (no third), 56 | a glass choir on bare fifths and suspended seconds, chimes, glass far up, a gust, the ice cracking low, a thin high wind |
-| 17 **TEMPLE** | ambient, D minor's five notes, 64 | fifths and suspensions, a pan flute calling three notes and waiting, a gong, a slow bell line, a cathedral |
-| 18 **PRISM** | ambient, G Lydian, 92 | the string ensemble through a quicker phaser, the harmonic voice's pluck playing a phrase of its own into a dotted echo, bubbles; the pluck and the bubbles through their phasers |
-| 19 **VESPER** | ambient, E flat major, 58 | the full string ensemble under a combo organ holding long notes through the lead's phaser, sweeps and whistles through the box's, a plate |
-| 20 **AIRGLOW** | ambient, C minor, 126 | a backing to play a tune over: the string ensemble through its phaser, the bass holding each root, Slow Rock and Rock 2 held together (a bar of twelve), wind, noise sweeps through the box's phaser; the 2600's lead in a quarter-note echo plays nothing by itself |
-| 21 **HIGH CLOUDS** | backing, A minor, 120 | the string ensemble through its phaser over Am9 Fmaj7 Dm9 Em7, two bars each; a bass that bounces root, fifth and seventh in sixteenths; Slow Rock and Rock 2 held together (a bar of twelve under the bass's sixteenths); the 2600's lead in a dotted echo |
-| 22 **OPEN WATER** | backing, D minor, 85 | the full ensemble deep in its phaser and a big hall over Dm9 Bbmaj7 Gm7 Cadd9; a bass of few notes; Rumba and Bossa Nova together, far back; waves and gulls; the soft lead |
-| 23 **EVENING HORIZON** | backing, A minor, 85 | low cellos over Am9 Cmaj7 Fmaj7 Em7; a plucked pulse that never stops; the Bossa Nova barely there; pan flutes |
-| 24 **NIGHT TRANSIT** | backing, E minor, 125 | a chord a bar (Em7 Cmaj7 Gadd9 Dsus4); bright violins; a bass that hammers its root and jumps the octave; Rock 3; shots and sweeps; the twin-saw lead |
-| 25 **BLUE ATMOSPHERE** | backing, C minor, 65 | no pulse: a dusk orchestra in a vast hall over Cm9 Abmaj7 Fm9 Gm7, wind, far sweeps; no bass until the LIFT section holds each root |
-| 26 **BLANK** | backing, no key yet, 100 | nothing: no chords, no bass line, no rhythm. A backing to write on the device: chords from held keys, a bass pattern by the keys or played in, sections and their order (the manual: a backing of your own) |
+| 4 **MAGNET** | band, C minor, 138 | the fast pulse under low cellos, a quiet Rumba, the sample-and-hold lead |
+| 5 **LASER** | ambient, E minor, 70 | the laser harp plays a slow phrase of its own on a dusk orchestra, rising to the relative major, a vast hall |
+| 6 **HIGH CLOUDS** | backing, A minor, 120 | the string ensemble through its phaser over Am9 Fmaj7 Dm9 Em7, two bars each; a bass that bounces root, fifth and seventh in sixteenths; Slow Rock and Rock 2 held together; the 2600's lead in a dotted echo |
+| 7 **OPEN WATER** | backing, D minor, 85 | the full ensemble deep in its phaser and a big hall over Dm9 Bbmaj7 Gm7 Cadd9; a bass of few notes; Rumba and Bossa Nova together, far back; waves and gulls; the soft lead |
+| 8 **EVENING HORIZON** | backing, A minor, 85 | low cellos over Am9 Cmaj7 Fmaj7 Em7; a plucked pulse that never stops; the Bossa Nova barely there; pan flutes |
+| 9 **NIGHT TRANSIT** | backing, E minor, 125 | a chord a bar (Em7 Cmaj7 Gadd9 Dsus4); bright violins; a bass that hammers its root and jumps the octave; Rock 3; shots and sweeps; the twin-saw lead |
+| 10 **BLUE ATMOSPHERE** | backing, C minor, 65 | no pulse: a dusk orchestra in a vast hall over Cm9 Abmaj7 Fm9 Gm7, wind, far sweeps; no bass until the LIFT section holds each root |
+| 11 **NEON** | ambient, D harmonic minor, 60 | a city at night: an abyss pad, a brass that swells into each long note of its own slow line, thin rain, a siren far off, thunder; the longest hall |
+| 12 **DAWN** | ambient, F major, 76 | a hymn on warm strings, vibes ringing a few notes of their own, birds |
+| 13 **TEMPLE** | ambient, D minor's five notes, 64 | fifths and suspensions, a pan flute calling three notes and waiting, a gong, a slow bell line, a cathedral |
+| 14 **ICE** | ambient, A (no third), 56 | a glass choir on bare fifths and suspended seconds, chimes, glass far up, a gust, the ice cracking low, a thin high wind |
+| 15 **WIDE SKY** | backing, D major, 68 | a steady pulse on each root in sixteenths under Dadd9 Gmaj7 Bm7 Asus4, a dusk orchestra, a slow bell line, no rhythm machine, a cathedral; the keys play a brass that swells into each note |
+| 16 **BLANK** | backing, no key yet, 100 | nothing: no chords, no bass line, no rhythm. A backing to write on the device: chords from held keys, a bass pattern by the keys or played in, sections and their order |
 
 In NEON, DAWN, ICE and TEMPLE the lead is one of the Synthex's own sounds (a brass that swells, vibes, chimes, pan
 flutes), in PRISM the harmonic voice's pluck, in VESPER its organ, and it plays a phrase by itself; the keys play the same sound over it, and SEL on PARTS turns the phrase off.

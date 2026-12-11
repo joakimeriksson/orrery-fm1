@@ -90,19 +90,19 @@ OCT+ is lit for lever A or B. While a section or a key change waits for the bar 
 | the order my sequences play in | SEQ three times (SONG) | SELECT a slot, KNOB1 its sequence |
 | the bass line of a backing | SEQ twice (BASS A), in a BACKING scene | press the keys, one note a step |
 | which parts play in INTRO, MAIN, LIFT, OUTRO | SEQ three times (SECTIONS), in a BACKING scene | SELECT the section, the white keys its parts |
-| a backing of my own from nothing | PRESETS to 26 BLANK | chords, then bass, rhythm, sections |
+| a backing of my own from nothing | PRESETS to 16 BLANK | chords, then bass, rhythm, sections |
 
 ## Scenes
 
 A scene is a whole setting: the key and chords, every sound, the rhythm, the levels, the echo and the hall. There are
-twenty-six. **PRESETS** goes round them on any page.
+sixteen. **PRESETS** goes round them on any page.
 
 Scenes are of three kinds, and the kind is fixed for each:
 
 - **AMBIENT** scenes play eight chords, two bars each, over a held bass. Nothing drives them, so they suit slow
   playing. The wind and the background parts belong to these.
 - **BAND** scenes play a bass line from the ARP 2600's sequencer with a chord on each of its links, and a rhythm.
-- **BACKING** scenes (21 on) are made to solo over. Four chords go round, one or two bars each. The strings hold
+- **BACKING** scenes (6 to 10, 15 and the empty 16) are made to solo over. Four chords go round, one or two bars each. The strings hold
   each chord and keep the notes two chords share. The bass plays a line of its own that follows the chords: change
   a chord and the bass changes with it. You can write that line yourself, and say which parts each section plays
   (see [the bass](#the-bass-of-a-backing-seq-twice) and [sections](#sections-of-a-backing-seq-three-times)).
@@ -112,30 +112,26 @@ Scenes are of three kinds, and the kind is fixed for each:
 | --- | --- | --- | --- |
 | 1 | DRIFT | ambient | phased strings over a far Bossa Nova, droplets |
 | 2 | PULSE | band | strings, the root-and-octave bass, Rock 1, a 2600 lead |
-| 3 | HELIX | band | a huge ensemble pad, no drums |
-| 4 | OCTAVES | band | bright violins, Rock 3 |
-| 5 | MAGNET | band | a C minor pulse, Rumba |
-| 6 | LASER | ambient | the laser harp playing a phrase, a vast hall |
-| 7 | TIDES | ambient | a glass choir, the sea, gulls |
-| 8 | NEON | ambient | a brass that swells, night rain, thunder |
-| 9 | DAWN | ambient | a major key, vibes, birds |
-| 10 | RAIN | ambient | a breath choir, droplets |
-| 11 | CAVERN | ambient | a deep drone, far metal |
-| 12 | BREATH | band | a bass line with rests, full strings, phaser |
-| 13 | STORM | ambient | thunder, rain, a slow swell |
-| 14 | ORBIT | ambient | bleeps, sweeps, far calls |
-| 15 | COMET | band | an arpeggio, shots, Rock 4 |
-| 16 | ICE | ambient | open fifths, chimes, wind |
-| 17 | TEMPLE | ambient | five notes, a pan flute, a gong |
-| 18 | PRISM | ambient | the harmonic pluck, bubbles, phasers |
-| 19 | VESPER | ambient | a combo organ through its phaser |
-| 20 | AIRGLOW | ambient | a backing to play a tune over: phased strings, Slow Rock and Rock 2 together, wind and noise sweeps |
-| 21 | HIGH CLOUDS | backing | A minor, 120: phased strings, a bouncing bass, Slow Rock and Rock 2 together |
-| 22 | OPEN WATER | backing | D minor, 85: deep phased strings, a sparse bass, Rumba and Bossa Nova far back, waves and gulls |
-| 23 | EVENING HORIZON | backing | A minor, 85: low cellos, a plucked pulse that never stops, a rhythm barely there |
-| 24 | NIGHT TRANSIT | backing | E minor, 125: a chord a bar, a driving bass, Rock 3, bright violins |
-| 25 | BLUE ATMOSPHERE | backing | C minor, 65: no pulse at all. A pad in a vast hall, wind; the bass comes only in the LIFT |
-| 26 | BLANK | backing | nothing yet: no chords, no bass, no rhythm. Yours to write (see [a backing of your own](#a-backing-of-your-own)) |
+| 3 | HELIX | band | a plucked arpeggio under a huge ensemble pad, no drums |
+| 4 | MAGNET | band | a C minor pulse, Rumba, the sample-and-hold lead |
+| 5 | LASER | ambient | the laser harp playing a phrase, a vast hall |
+| 6 | HIGH CLOUDS | backing | A minor, 120: phased strings, a bouncing bass, Slow Rock and Rock 2 together |
+| 7 | OPEN WATER | backing | D minor, 85: deep phased strings, a sparse bass, Rumba and Bossa Nova far back, waves and gulls |
+| 8 | EVENING HORIZON | backing | A minor, 85: low cellos, a plucked pulse that never stops, a rhythm barely there |
+| 9 | NIGHT TRANSIT | backing | E minor, 125: a chord a bar, a driving bass, Rock 3, bright violins |
+| 10 | BLUE ATMOSPHERE | backing | C minor, 65: no pulse at all. A pad in a vast hall, wind; the bass comes only in the LIFT |
+| 11 | NEON | ambient | a brass that swells, night rain, thunder |
+| 12 | DAWN | ambient | a major key, vibes, birds |
+| 13 | TEMPLE | ambient | five notes, a pan flute, a gong |
+| 14 | ICE | ambient | open fifths, chimes, wind |
+| 15 | WIDE SKY | backing | D major, 68: a steady root pulse under slow major chords, a slow bell line, a cathedral. The keys play a brass that swells |
+| 16 | BLANK | backing | nothing yet: no chords, no bass, no rhythm. Yours to write (see [a backing of your own](#a-backing-of-your-own)) |
+
+**1 to 10** are in the manner of the French electronic records of the late seventies: the string ensemble through
+its phaser, the rhythm machine (often with two keys held), the 2600's bass lines and its lead in a dotted echo, and
+drops, sweeps and waves from the effects box. **11 to 15** are in the manner of the Greek ones of the same years:
+no rhythm machine, slow harmony in a long hall, and a voice that swells or rings (brass, vibes, a flute, chimes).
+**16** is empty. None is a copy of a record.
 
 What you change in a scene stays with it while the unit is on. See [saving](#saving) for keeping it.
 
@@ -212,7 +208,7 @@ A phaser for the lead is on [FX held](#fx-held-the-sweep-and-the-phasers), its e
 ![The PLAY page](docs/manual/play.png)
 
 The page to perform from. The keys play the lead here, as on most pages. It works in every scene; the backings
-(21 on) are made for it.
+are made for it.
 
 | Control | |
 | --- | --- |
@@ -292,7 +288,7 @@ the same way. A key pressed by itself goes back to one rhythm. Both keys take th
 by key are in [the lists](#the-rhythms).
 
 A rhythm in three (Slow Rock, March 6/8, the waltzes) sets the bar for everything held with it: twelve steps, as the
-machine's counter does. A four-four rhythm held with one loses its last four steps. Scene 20 starts with Slow Rock
+machine's counter does. A four-four rhythm held with one loses its last four steps. Scene 6 starts with Slow Rock
 and Rock 2 held together this way (lever B, keys 6 and 7); lever A on the same two keys is Bossanova and Rock 1.
 
 ## Chords (SEQ)
@@ -433,7 +429,7 @@ sections change by themselves on the bar line; the orange box is the entry playi
 
 ## A backing of your own
 
-Scene 26, BLANK, has nothing in it. From there, without stopping to think about pages:
+Scene 16, BLANK, has nothing in it. From there, without stopping to think about pages:
 
 1. **SEQ**, then **REC**: hold the keys of your first chord. **SELECT** one click, the next chord; four in all.
    **REC** again when they are in. (ALGORITHM: one bar or two for each chord.)
@@ -445,7 +441,7 @@ Scene 26, BLANK, has nothing in it. From there, without stopping to think about 
 6. **GLO**: the lead is yours. **GLO** again: the four knobs to build it up and bring it down.
 7. **SAVE**.
 
-Any of the other backings (21 to 25) can be changed the same way: a factory scene is where you start from.
+Any of the other backings (6 to 10, and 15) can be changed the same way: a factory scene is where you start from.
 
 ## Song (SEQ three times)
 
@@ -559,7 +555,7 @@ The PARTS page shows the two phaser values on its last line. The strings have th
 - **The scene you are in is kept by itself**, with its sequences and song, or its bass patterns, sections and order
   if it is a backing. Two seconds after any change the module stores where you are, so the unit comes back as you
   left it.
-- **Changes to the other scenes last until power-off** unless you press **SAVE**, which stores all twenty-six, each
+- **Changes to the other scenes last until power-off** unless you press **SAVE**, which stores all sixteen, each
   with its sequences. While something is not stored that way, the screen's second line says **NOT SAVED YET**.
 - There is no way on the panel to get a factory scene back once you have saved over it.
 
@@ -718,7 +714,7 @@ CASCADES, CITY, FROST, GONGS, SWEEPS.
   and a song of the lead's are for AMBIENT and BAND scenes, because a backing keeps its arrangement in their place.
 - **A length for each chord, or more than four chords, in a backing.** All four are one bar or all two. No
   inversions: the strings choose the voicing that moves least.
-- **Names for your own scenes**, or more scenes than the twenty-six. Yours are the factory's, changed.
+- **Names for your own scenes**, or more scenes than the sixteen. Yours are the factory's, changed.
 - **Its own curves for the slow sweeps.** MOVEMENT is how far the two built-in sweeps go.
 - **Follow a MIDI clock, or send notes.** fm1-dock gives a module neither.
 - **Editing the harmonic voice's or the Synthex's sounds.** You choose one; only its level changes.

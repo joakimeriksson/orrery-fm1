@@ -5,12 +5,12 @@ no Docker, no emulator, no numpy):
 
     python3 tests/integration/backing_native.py
 
-  1  every backing (setups 21..25) plays by itself: sound within two seconds of PLAY, no clipping
+  1  every backing (setups 6..10 and 15) plays by itself: sound within two seconds of PLAY, no clipping
   2  a section lands on the bar line: bass and drums stop with INTRO and come back with MAIN on the line's 10 ms
   3  the key, asked for while it plays, is the screen's and the record's from the next bar on
   4  STOP leaves a held lead key sounding; ARP (all notes off) ends it
-  5  what is kept: the macros in the settings record and back; a bank of twenty setups (0.1.x's and AIRGLOW's) read
-     with its edits, the five backings the factory's after it; a record of another layout refused; a record that
+  5  what is kept: the macros in the settings record and back; a bank of fewer setups read
+     with its edits, the setups after it the factory's; a bank of the twenty-six setups' time (another magic) not used; a record of another layout refused; a record that
      says BACKING on a setup that is none put right
   6  the bass line (SEQ twice on a backing): written with the keys and ARP, named on the chord that plays, kept in the
      record and by SAVE in the sequences' bank, back after a restart; a record or bank from before it could be
@@ -112,9 +112,9 @@ def bass_line():
     SEQ_KEY, ARP_KEY, SAVE = "b11", "b10", "b9"
     ON, GATE = SET + 84, SET + 64                                # seq_t.on, seq_t.song[0]
     factory = "A1 E2 G2 E2 A1 E2 A2 E2 A1 E2 G2 E2 C2 E2 G2 E2".split()
-    print("the bass line (setup 21, stopped: its notes named on A MIN9)")
+    print("the bass line (setup 6, stopped: its notes named on A MIN9)")
     to_page = f"400:{SEQ_KEY},450:{SEQ_KEY}"                     # (a setup's banner covers the page for its first two seconds)
-    _, text, _ = play(20, 3, -1, to_page, verbose=True)
+    _, text, _ = play(5, 3, -1, to_page, verbose=True)
     check(last_text(text, 4, 24) == "BASS A" and boxes(text) == factory and last_text(text, 4, 174) == "STEP 1: ROOT OF A MIN9",
           f"SEQ twice: the factory's line {' '.join(boxes(text))}")
     with tempfile.TemporaryDirectory() as d:
@@ -125,7 +125,7 @@ def bass_line():
         # then back to step 2: MARK three clicks (tied and accented); the gate up two clicks; SAVE
         write = (to_page + ",600:k4,650:k4^,700:k6,750:k6^,800:k11,850:k11^," + f"900:{ARP_KEY},1000:k16,1050:k16^,"
                  "1200:e0:-4,1300:e3:3,1500:e4:2," + f"1800:{SAVE}")
-        _, text, _ = play(20, 5, -1, write, out, verbose=True)
+        _, text, _ = play(5, 5, -1, write, out, verbose=True)
         mine = "A1 B1 E2 - A2 E2 A2 E2 A1 E2 G2 E2 C2 E2 G2 E2".split()
         check(boxes(text) == mine and last_text(text, 4, 174) == "STEP 2: +2 OVER A MIN9" and last_text(text, 122, 78) == "65" and last_text(text, 63, 78) == "BOTH",
               f"written: {' '.join(boxes(text))}; step 2 is two semitones over the root; the gate 65")
@@ -133,17 +133,17 @@ def bass_line():
         line = list(b[SET:SET + 16])
         check(line[:5] == [1, 0x80 | 0x40 | 10, 3, 0, 5] and b[ON] == 2 and b[GATE] == 65 and not any(b[SET + 16:SET + 64]),
               f"the record: root, +2 tied and accented, fifth, a rest, the octave {[hex(v) for v in line[:5]]}, marked an arrangement, gate {b[GATE]}")
-        at = 4 + 20 * SEQ
-        check(sq[at:at + 16] == b[SET:SET + 16] and sq[at + 84] == 2 and sq[4 + 21 * SEQ + 84] == 2 and
-              list(sq[4 + 21 * SEQ:4 + 21 * SEQ + 4]) == [1, 0, 0, 3] and sq[4 + 84] == 0,
+        at = 4 + 5 * SEQ
+        check(sq[at:at + 16] == b[SET:SET + 16] and sq[at + 84] == 2 and sq[4 + 6 * SEQ + 84] == 2 and
+              list(sq[4 + 6 * SEQ:4 + 6 * SEQ + 4]) == [1, 0, 0, 3] and sq[4 + 84] == 0,
               "SAVE: the line in the sequences' bank, the other backings' the factory's, a BAND setup's sequences as they were")
         _, text, _ = play(0, 2, -1, "", {"ORRERY_RECORD": str(rec)}, verbose=True)
         check(last_text(text, 4, 24) == "BASS A" and boxes(text) == mine and last_text(text, 122, 78) == "65",
               "after a restart: the record's line, on its page")
-        _, text, _ = play(20, 3, -1, to_page, {"ORRERY_BANK": str(bank), "ORRERY_SEQS": str(seqs)}, verbose=True)
+        _, text, _ = play(5, 3, -1, to_page, {"ORRERY_BANK": str(bank), "ORRERY_SEQS": str(seqs)}, verbose=True)
         check(boxes(text) == mine, "with the banks alone (another unit's record gone): the line SAVE kept")
-        _, text, _ = play(21, 3, -1, to_page, {"ORRERY_BANK": str(bank), "ORRERY_SEQS": str(seqs)}, verbose=True)
-        check(boxes(text)[:4] == ["D2", "-", "-", "A2"], f"and setup 22's is its own {boxes(text)[:4]}")
+        _, text, _ = play(6, 3, -1, to_page, {"ORRERY_BANK": str(bank), "ORRERY_SEQS": str(seqs)}, verbose=True)
+        check(boxes(text)[:4] == ["D2", "-", "-", "A2"], f"and setup 7's is its own {boxes(text)[:4]}")
         # a record from before the line could be written: sequences all zero (or a song switched on)
         for name, on in (("zero", 0), ("song on", 1)):
             old = bytearray(b)
@@ -159,35 +159,35 @@ def bass_line():
         check(boxes(text)[:5] == ["A1", "B1", "-", "-", "-"] and last_text(text, 122, 78) == "55",
               f"steps that are none in a record are rests, a gate out of range the factory's {boxes(text)[:5]}")
         # the keyboard an octave down gives the same notes: the first key of the root is the root
-        _, text, _ = play(20, 3, -1, to_page + ",500:b0,600:k4,650:k4^,700:k16,750:k16^,800:k0,850:k0^", verbose=True)
+        _, text, _ = play(5, 3, -1, to_page + ",500:b0,600:k4,650:k4^,700:k16,750:k16^,800:k0,850:k0^", verbose=True)
         check(boxes(text)[:3] == ["A1", "A2", "F2"], f"OCT- changes nothing: the first A, the A over it, the F under it as the sixth {boxes(text)[:3]}")
         # NOTE by the knob: a semitone a click, a tone of the chord by its name, under the root a rest
-        _, text, _ = play(20, 3, -1, to_page + ",600:e2:3,2000:e0:0", verbose=True)
+        _, text, _ = play(5, 3, -1, to_page + ",600:e2:3,2000:e0:0", verbose=True)
         a = last_text(text, 4, 174)
-        _, text, _ = play(20, 3, -1, to_page + ",600:e2:-1,2000:e0:0", verbose=True)
+        _, text, _ = play(5, 3, -1, to_page + ",600:e2:-1,2000:e0:0", verbose=True)
         check(a == "STEP 1: 3RD OF A MIN9" and last_text(text, 4, 174) == "STEP 1: REST", f"KNOB1 three up from the root: {a}; one down: a rest")
 
     # stopped, a key is heard as the line will play it: on the bass, not the lead
     held = to_page + ",2200:k4,2700:k4^"
-    bass, _, _ = play(20, 4, 0, held)
-    lead, _, _ = play(20, 4, 1, held)
+    bass, _, _ = play(5, 4, 0, held)
+    lead, _, _ = play(5, 4, 1, held)
     check(max(bass[225:265]) > 500 and max(bass[:215]) < 10 and max(lead) < 10,
           f"stopped, a key sounds its note on the bass ({max(bass[225:265]):.0f}), the lead stays silent ({max(lead):.0f})")
 
     print("written while it plays (120 BPM: PLAY at 500 ms, a bar 2000 ms, the first chord two bars)")
     rests = ",".join(f"{3000 + 20 * k}:{ARP_KEY}" for k in range(16))
     script = f"600:{SEQ_KEY},650:{SEQ_KEY}," + rests + ",5000:e0:4,5100:k11,5150:k11^"   # all rests in bar 2; the E on step 5 in bar 3
-    rms, text, _ = play(20, 12, 0, script, verbose=True)
+    rms, text, _ = play(5, 12, 0, script, verbose=True)
     runs = sounding(rms, 40, gap=30)
     # step 5 is the bar's second quarter: 500 ms on from a bar line (bars at 500, 2500, 4500, 6500 ...)
     ok = len(runs) >= 2 and runs[0][0] <= 520 and 3000 <= runs[0][1] <= 3700 and runs[1][0] in range(6990, 7011)
     check(ok, f"the bass: {runs[:3]} (out when its steps went, back on step 5 of the next bar at 7000)")
     check(boxes(text, 2900)[0] == "A1" and boxes(text, 4900)[0] == "-" and boxes(text, 6000)[4] == "E2",
           f"the page: the chord that plays names the notes (the E written in F MAJ7's bars: {boxes(text, 6000)[4]})")
-    rms, _, _ = play(20, 12, 3, script)
+    rms, _, _ = play(5, 12, 3, script)
     runs = sounding(rms, 40, gap=60)
     check(len(runs) == 1 and runs[0][0] <= 520 and runs[0][1] >= 11900, f"the drums: one stretch through the writing {runs}")
-    rms, _, _ = play(20, 9, 0, f"600:{SEQ_KEY},650:{SEQ_KEY}," + rests)
+    rms, _, _ = play(5, 9, 0, f"600:{SEQ_KEY},650:{SEQ_KEY}," + rests)
     # (the 2600 leaves 4 or 5 of 32767 standing once it has played, after STOP too: a held note is 2900)
     check(max(rms[450:]) < 10, f"with every step a rest the bass is silent from 4.5 s on (loudest 10 ms {max(rms[450:]):.1f} of a note's 2900): nothing hangs")
 
@@ -202,39 +202,39 @@ def smk37():
     lamps = {int(l.split()[2]) for l in r.stderr.splitlines() if len(l.split()) == 4 and l.split()[1] == "led"}
     check(" key_base " not in r.stderr and lamps and max(lamps) < 128,
           "an FM-1's host is asked nothing of it, and no lamp of the SMK's buttons is sent")
-    # > on the LEAD page in bar 2 (setup 21: bars at 500, 2500, 4500): LIFT from the line; the INTRO pad in bar 3
+    # > on the LEAD page in bar 2 (setup 6: bars at 500, 2500, 4500): LIFT from the line; the INTRO pad in bar 3
     script = "600:b6,3000:b17,5000:m992C64,5050:m892C00"
-    rms, text, _ = play(20, 9, 0, script, SMK, verbose=True)
+    rms, text, _ = play(5, 9, 0, script, SMK, verbose=True)
     runs = sounding(rms, 40)
     check(last_text(text, 124, 24, 3500) == "> LIFT" and last_text(text, 124, 24, 4800) == "LIFT" and
           last_text(text, 124, 24, 6000) == "> INTRO" and last_text(text, 124, 24, 7000) == "INTRO",
           "> asks for LIFT, the pad for INTRO: the header says what waits, then what plays")
     check(len(runs) == 1 and 6300 <= runs[0][1] <= 6900, f"the bass leaves on INTRO's line at 6500: {runs}")
     # the key pads, KNOB BANK and FADER BANK
-    _, text, _ = play(20, 6, -1, "600:b14,1000:m993064,1100:m993064,1200:m993164,3600:b15,3700:mB0467F,3800:mB04700,3900:mB04840", SMK, verbose=True)
+    _, text, _ = play(5, 6, -1, "600:b14,1000:m993064,1100:m993064,1200:m993164,3600:b15,3700:mB0467F,3800:mB04700,3900:mB04840", SMK, verbose=True)
     r2 = last_text(text, 4, 158, 2400)
     check(last_text(text, 4, 24) == "PLAY" and r2 == "KEY A MIN > G# MIN" and last_text(text, 4, 158, 3500) == "KEY G# MIN",
           f"KNOB BANK opens PLAY; two pads down and one up: {r2}, then {last_text(text, 4, 158, 3500)}")
     check(last_text(text, 4, 78) == "+50" and last_text(text, 63, 78) == "0" and last_text(text, 122, 78) == "0",
           f"FADER BANK: the faders are INTENSITY, MOVEMENT, BRIGHTNESS ({last_text(text, 4, 78)}, {last_text(text, 63, 78)}, {last_text(text, 122, 78)})")
-    _, text, _ = play(20, 4, -1, "600:b14,800:b14,3000:mB04700,3500:b4", SMK, verbose=True)
+    _, text, _ = play(5, 4, -1, "600:b14,800:b14,3000:mB04700,3500:b4", SMK, verbose=True)
     check(last_text(text, 4, 24, 3400) == "LEAD" and last_text(text, 181, 78) == "0",
           "KNOB BANK again goes back; with FADER BANK off the second fader is the bass's level")
     # the pitch wheel: the lead alone, a key held; the same run without the wheel is the same up to it
     held = "600:b7,1500:k12"
-    plain, _, _ = play(20, 5, 1, held, SMK)
-    bent, _, _ = play(20, 5, 1, held + ",3000:mE07F7F", SMK)
+    plain, _, _ = play(5, 5, 1, held, SMK)
+    bent, _, _ = play(5, 5, 1, held + ",3000:mE07F7F", SMK)
     same = max(abs(a - b) for a, b in zip(plain[:295], bent[:295]))
     moved = max(abs(a - b) for a, b in zip(plain[305:400], bent[305:400]))
     check(same == 0 and moved > 100, f"the pitch wheel changes the held lead note from the moment it moves (before {same:.0f}, after {moved:.0f})")
     # the outer keys on the bass line's page: the C under the first key (the third of A MIN9), the G# over the last
     to_page = "400:b11,450:b11"
-    _, text, _ = play(20, 3, -1, to_page + ",600:m903C64,650:m803C00,700:m905C64,750:m805C00", SMK, verbose=True)
+    _, text, _ = play(5, 3, -1, to_page + ",600:m903C64,650:m803C00,700:m905C64,750:m805C00", SMK, verbose=True)
     check(boxes(text)[:3] == ["C2", "G#3", "G2"], f"an SMK-37's outer keys write steps: {boxes(text)[:3]}")
-    bass, _, _ = play(20, 6, 0, to_page + ",2200:m903C64,2700:m803C00", SMK)
+    bass, _, _ = play(5, 6, 0, to_page + ",2200:m903C64,2700:m803C00", SMK)
     check(max(bass[225:265]) > 500 and max(bass[500:]) < 10, f"and are heard on the bass while held ({max(bass[225:265]):.0f}; {max(bass[500:]):.0f} two seconds after)")
-    _, text, _ = play(20, 3, -1, to_page + ",600:m903C64,650:m803C00", verbose=True)
-    lead, _, _ = play(20, 3, 1, to_page + ",2200:m903C64,2700:m803C00")
+    _, text, _ = play(5, 3, -1, to_page + ",600:m903C64,650:m803C00", verbose=True)
+    lead, _, _ = play(5, 3, 1, to_page + ",2200:m903C64,2700:m803C00")
     check(boxes(text)[0] == "A1" and max(lead[225:265]) > 100, "on an FM-1 the same MIDI note writes nothing and plays the lead")
 
 
@@ -243,25 +243,25 @@ def studio():
     factory = "A1 E2 G2 E2 A1 E2 A2 E2 A1 E2 G2 E2 C2 E2 G2 E2".split()
     to_steps = f"400:{SEQ_KEY},450:{SEQ_KEY}"
     to_sections = to_steps + f",480:{SEQ_KEY}"
-    print("two bass patterns, their length, copy and undo (setup 21, stopped)")
-    _, text, _ = play(20, 3, -1, to_steps + ",600:e1:1,2200:e0:0", verbose=True)
+    print("two bass patterns, their length, copy and undo (setup 6, stopped)")
+    _, text, _ = play(5, 3, -1, to_steps + ",600:e1:1,2200:e0:0", verbose=True)
     check(last_text(text, 4, 24) == "BASS B" and boxes(text) == ["-"] * 16, "ALGORITHM: pattern B, empty")
-    _, text, _ = play(20, 3, -1, to_steps + f",600:e1:1,700:{OCT_UP},800:e5:-1,900:e0:9,2200:e0:0", verbose=True)
+    _, text, _ = play(5, 3, -1, to_steps + f",600:e1:1,700:{OCT_UP},800:e5:-1,900:e0:9,2200:e0:0", verbose=True)
     check(boxes(text) == factory and last_text(text, 181, 78) == "8" and last_text(text, 4, 174).startswith("STEP 2:"),
           f"OCT+ copies A into it; STEPS 8: the cursor goes round the eight ({last_text(text, 4, 174)})")
-    _, text, _ = play(20, 5, -1, to_steps + f",600:k6,650:k6^,700:k6,750:k6^,3000:{OCT_DN},4200:e0:0", verbose=True)
+    _, text, _ = play(5, 5, -1, to_steps + f",600:k6,650:k6^,700:k6,750:k6^,3000:{OCT_DN},4200:e0:0", verbose=True)
     was = boxes(text, 2900)[:2]
     check(was == ["B1", "B1"] and boxes(text)[:2] == ["A1", "E2"], f"OCT-: the two notes just written ({was}) are taken back {boxes(text)[:2]}")
-    _, text, _ = play(20, 6, -1, to_steps + f",600:k6,650:k6^,3000:{OCT_DN},4000:{OCT_DN},5200:e0:0", verbose=True)
+    _, text, _ = play(5, 6, -1, to_steps + f",600:k6,650:k6^,3000:{OCT_DN},4000:{OCT_DN},5200:e0:0", verbose=True)
     check(boxes(text)[0] == "B1", "OCT- again: forward")
 
-    print("sections of one's own (setup 21 playing: bars at 500, 2500, 4500 ...)")
+    print("sections of one's own (setup 6 playing: bars at 500, 2500, 4500 ...)")
     # SECTIONS, the cursor on MAIN, its BASS key (the second white key): MAIN without the bass, at once
     script = f"600:{SEQ_KEY},650:{SEQ_KEY},700:{SEQ_KEY},3000:e0:1,3100:k2,3150:k2^"
-    rms, text, _ = play(20, 8, 0, script, verbose=True)
+    rms, text, _ = play(5, 8, 0, script, verbose=True)
     runs = sounding(rms, 40)
     check(last_text(text, 4, 24) == "SECTIONS" and len(runs) == 1 and 3100 <= runs[0][1] <= 3700, f"MAIN's bass taken out while it plays: the bass {runs}")
-    rms, _, _ = play(20, 8, 3, script)
+    rms, _, _ = play(5, 8, 3, script)
     check(len(sounding(rms, 40, gap=60)) == 1 and sounding(rms, 40, gap=60)[0][1] >= 7900, "the drums go on")
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
@@ -270,7 +270,7 @@ def studio():
         # switched on from LIFT (its first entry), then INTRO and LIFT again
         make = (f"400:{SEQ_KEY},420:e1:-1,450:{SEQ_KEY},500:e1:1,600:k4,650:k4^,"
                 f"700:{SEQ_KEY},800:e0:2,900:k7,950:k7^,1000:e2:2,1100:e1:1,1200:e3:1,1300:e4:1,1400:e3:1,1500:e4:3")
-        _, text, _ = play(20, 5, -1, make, {"ORRERY_RECORD_OUT": str(rec)}, verbose=True)
+        _, text, _ = play(5, 5, -1, make, {"ORRERY_RECORD_OUT": str(rec)}, verbose=True)
         order = [last_text(text, 6 + 29 * k, 185) for k in range(8)]
         b = rec.read_bytes()
         arr = b[SET:SET + 88]
@@ -280,64 +280,64 @@ def studio():
         (d / "r2").write_bytes(b)
     # the order plays: INTRO (no bass) for four bars, then MAIN ... : INTRO once, MAIN once, round; a chord a bar
     make = (f"400:{SEQ_KEY},420:e1:-1,450:{SEQ_KEY},470:{SEQ_KEY},500:e1:1,600:e3:1,700:e4:2,2000:{PLAY}")
-    rms, text, _ = play(20, 32, 0, make, verbose=True)
+    rms, text, _ = play(5, 32, 0, make, verbose=True)
     runs = sounding(rms, 40, gap=60)
     order = [last_text(text, 6 + 29 * k, 185) for k in range(3)]
     ok = len(runs) == 2 and abs(runs[0][0] - 10000) <= 10 and 17900 <= runs[0][1] <= 18900 and abs(runs[1][0] - 26000) <= 10
     check(order == ["I1", "M1", "-"] and ok, f"the order {order}: INTRO's four bars without the bass, MAIN's four with it, round: the bass {runs}")
     # a section asked for by hand holds the order until the next PLAY
-    rms, text, _ = play(20, 22, 0, make + f",3000:{SEQ_KEY},3050:b7,3100:b7,4000:e0:-1", verbose=True)
+    rms, text, _ = play(5, 22, 0, make + f",3000:{SEQ_KEY},3050:b7,3100:b7,4000:e0:-1", verbose=True)
     runs = sounding(rms, 40, gap=60)
     check(len(runs) == 0 or runs[0][0] > 21000 or not runs, f"INTRO asked by hand on the PLAY page: the order waits, no bass {runs}")
 
     print("a chord from the keys held (the CHORDS page, REC)")
     chord = lambda text, k: (last_text(text, 4 + 29 * k, 134), last_text(text, 4 + 29 * k, 150))
-    _, text, _ = play(20, 3, -1, f"400:{SEQ_KEY},500:{REC},600:k7,650:k11,700:k14,800:k7^,810:k11^,820:k14^,2200:e0:0", verbose=True)
+    _, text, _ = play(5, 3, -1, f"400:{SEQ_KEY},500:{REC},600:k7,650:k11,700:k14,800:k7^,810:k11^,820:k14^,2200:e0:0", verbose=True)
     check(chord(text, 0) == ("C", "MAJ"), f"C E G held: {chord(text, 0)}")
-    _, text, _ = play(20, 3, -1, f"400:{SEQ_KEY},500:{REC},600:k11,650:k14,700:k19,800:k11^,810:k14^,820:k19^,900:e0:1,"
+    _, text, _ = play(5, 3, -1, f"400:{SEQ_KEY},500:{REC},600:k11,650:k14,700:k19,800:k11^,810:k14^,820:k19^,900:e0:1,"
                                 "1000:k4,1010:k7,1020:k11,1030:k14,1100:k4^,1110:k7^,1120:k11^,1130:k14^,2200:e0:0", verbose=True)
     check(chord(text, 0) == ("C", "MAJ") and chord(text, 1) == ("A", "MIN7"), f"E G C is C MAJ still; A C E G: {chord(text, 1)}")
-    _, text, _ = play(20, 3, -1, f"400:{SEQ_KEY},500:{REC},600:k2,650:k9,700:k19,800:k2^,810:k9^,820:k19^,900:e0:1,1000:k2,1100:k2^,2200:e0:0", verbose=True)
+    _, text, _ = play(5, 3, -1, f"400:{SEQ_KEY},500:{REC},600:k2,650:k9,700:k19,800:k2^,810:k9^,820:k19^,900:e0:1,1000:k2,1100:k2^,2200:e0:0", verbose=True)
     check(chord(text, 0) == ("G", "SUS4") and chord(text, 1) == ("G", "MAJ7"), f"G D C: {chord(text, 0)}; one key is the root, the kind stays: {chord(text, 1)}")
-    _, text, _ = play(20, 3, -1, f"400:{SEQ_KEY},500:e1:-1,2200:e0:0", verbose=True)
+    _, text, _ = play(5, 3, -1, f"400:{SEQ_KEY},500:e1:-1,2200:e0:0", verbose=True)
     check(last_text(text, 4, 200) == "SELECT CHORD  ALGO BARS: 1", "ALGORITHM on CHORDS: a bar a chord")
 
     print("not saved yet")
     with tempfile.TemporaryDirectory() as d:
         bank, seqs = Path(d) / "bank", Path(d) / "seqs"
-        _, text, _ = play(20, 6, -1, f"400:b4,2500:e2:1,4000:{SAVE},5000:e0:0", {"ORRERY_BANK_OUT": str(bank), "ORRERY_SEQS_OUT": str(seqs)}, verbose=True)
+        _, text, _ = play(5, 6, -1, f"400:b4,2500:e2:1,4000:{SAVE},5000:e0:0", {"ORRERY_BANK_OUT": str(bank), "ORRERY_SEQS_OUT": str(seqs)}, verbose=True)
         check(last_text(text, 124, 24, 2400) == "PRESETS: SETUP" and last_text(text, 124, 24, 3900) == "NOT SAVED YET" and last_text(text, 124, 24) == "PRESETS: SETUP",
               "the header says NOT SAVED YET from a change until SAVE")
-        _, text, _ = play(20, 4, -1, "400:b4,2500:e2:1,3000:e6:1,3900:e0:0", verbose=True)
-        check(last_text(text, 4, 2) == "22 OPEN WATER" and last_text(text, 124, 24) == "NOT SAVED YET", "and on another setup while the first's change is not kept")
+        _, text, _ = play(5, 4, -1, "400:b4,2500:e2:1,3000:e6:1,3900:e0:0", verbose=True)
+        check(last_text(text, 4, 2) == "7 OPEN WATER" and last_text(text, 124, 24) == "NOT SAVED YET", "and on another setup while the first's change is not kept")
 
     print("the macros, the swing, the blank setup")
     mean = lambda r: sum(r[300:780]) / 480
-    quiet, _, _ = play(20, 8, 3, "600:b7,1000:e2:-10")
-    loud, _, _ = play(20, 8, 3, "600:b7,1000:e2:10")
+    quiet, _, _ = play(5, 8, 3, "600:b7,1000:e2:-10")
+    loud, _, _ = play(5, 8, 3, "600:b7,1000:e2:10")
     # (this bass's filter is opened by its envelope at each note: the cutoff is heard in its level more than its edge)
-    dark, _, _ = play(20, 8, 0, "600:b7,1000:e4:-10")
-    open_, _, _ = play(20, 8, 0, "600:b7,1000:e4:10")
-    knob_lo, _, _ = play(20, 8, 0, "600:b4,1000:e2:-8")
-    knob_hi, _, _ = play(20, 8, 0, "600:b4,1000:e2:8")
+    dark, _, _ = play(5, 8, 0, "600:b7,1000:e4:-10")
+    open_, _, _ = play(5, 8, 0, "600:b7,1000:e4:10")
+    knob_lo, _, _ = play(5, 8, 0, "600:b4,1000:e2:-8")
+    knob_hi, _, _ = play(5, 8, 0, "600:b4,1000:e2:8")
     same_way = (mean(open_) - mean(dark)) * (mean(knob_hi) - mean(knob_lo)) > 0
     check(mean(loud) > 2 * mean(quiet) and abs(mean(open_) - mean(dark)) > 0.03 * mean(dark) and same_way,
           f"INTENSITY moves the drums ({mean(quiet):.0f} to {mean(loud):.0f}); BRIGHTNESS moves the bass as its CUTOFF knob does "
           f"({mean(dark):.0f} to {mean(open_):.0f}; the knob {mean(knob_lo):.0f} to {mean(knob_hi):.0f})")
     # swing 66: the bass's second sixteenth of each pair comes later (a pair 250 ms: the second at 165, not 125)
-    straight, _, _ = play(20, 6, 0, "600:b4")
-    swung, text, _ = play(20, 6, 0, "400:b4,450:e3:16,1000:b12", verbose=True)
+    straight, _, _ = play(5, 6, 0, "600:b4")
+    swung, text, _ = play(5, 6, 0, "400:b4,450:e3:16,1000:b12", verbose=True)
     check(last_text(text, 63, 78) == "66" and max(abs(a - b) for a, b in zip(straight[60:300], swung[110:350])) > 200,
           f"SWING on the BASS page of a backing: {last_text(text, 63, 78)}, and the line is not where it was")
-    rms, text, out = play(25, 4, -1, "", verbose=True)
-    check(last_text(text, 4, 2) == "26 BLANK" and max(rms) < 10 and "clipped 0" in out, f"setup 26 BLANK plays nothing yet (loudest {max(rms):.0f})")
+    rms, text, out = play(15, 4, -1, "", verbose=True)
+    check(last_text(text, 4, 2) == "16 BLANK" and max(rms) < 10 and "clipped 0" in out, f"setup 16 BLANK plays nothing yet (loudest {max(rms):.0f})")
     # written from nothing: a chord by the keys (REC, A C E), a bass root, PLAY
-    rms, text, _ = play(25, 8, -1, "400:b11,500:b13,600:k4,620:k7,640:k11,700:k4^,710:k7^,720:k11^,800:b13,900:b11,1000:k4,1050:k4^,2500:b12", verbose=True)
+    rms, text, _ = play(15, 8, -1, "400:b11,500:b13,600:k4,620:k7,640:k11,700:k4^,710:k7^,720:k11^,800:b13,900:b11,1000:k4,1050:k4^,2500:b12", verbose=True)
     check(max(rms[300:]) > 300 and boxes(text)[0] == "A1", f"BLANK with a chord held in and a bass note: it plays (loudest {max(rms[300:]):.0f})")
 
     print("played in (REC on the bass's page; bars at 2500, 4500: a sixteenth 125 ms)")
     script = f"600:{SEQ_KEY},650:{SEQ_KEY},700:{REC},3120:k6,3170:k6^,3760:k6,3800:k6^"
-    _, text, _ = play(20, 6, -1, script, verbose=True)
+    _, text, _ = play(5, 6, -1, script, verbose=True)
     got = boxes(text, 4400)
     check(got[5] == "B1" and got[10] == "B1" and got[4] == "A1" and last_text(text, 4, 190) == "REC: PLAY IT IN",
           f"two keys played while it runs land on the steps the bar was at (6 and 11): {got[4:11]}")
@@ -346,7 +346,7 @@ def studio():
 def main():
     build()
     print("the backings play by themselves")
-    for setup, name in ((20, "HIGH CLOUDS"), (21, "OPEN WATER"), (22, "EVENING HORIZON"), (23, "NIGHT TRANSIT"), (24, "BLUE ATMOSPHERE")):
+    for setup, name in ((5, "HIGH CLOUDS"), (6, "OPEN WATER"), (7, "EVENING HORIZON"), (8, "NIGHT TRANSIT"), (9, "BLUE ATMOSPHERE"), (14, "WIDE SKY")):
         rms, text, out = play(setup, 8, verbose=True)
         loud = max(rms)
         first = next((i * 10 for i, v in enumerate(rms) if v > 200), None)
@@ -354,14 +354,14 @@ def main():
         check(head == f"{setup + 1} {name}" and first is not None and first < 2500 and "clipped 0" in out,
               f"{setup + 1} {name}: sound from {first} ms, loudest 10 ms {loud:.0f}, not clipped")
 
-    print("a section lands on the bar line (setup 21, 120 BPM: PLAY at 500 ms, a bar 2000 ms)")
+    print("a section lands on the bar line (setup 6, 120 BPM: PLAY at 500 ms, a bar 2000 ms)")
     script = "600:b7,3000:e0:-1,7000:e0:1"                       # the PLAY page; INTRO asked in bar 2, MAIN in bar 4
     for part, name in ((0, "bass"), (3, "drums")):
-        rms, _, _ = play(20, 14, part, script)
+        rms, _, _ = play(5, 14, part, script)
         runs = sounding(rms, 40)
         ok = len(runs) == 2 and runs[0][0] <= 520 and 4300 <= runs[0][1] <= 4900 and 8490 <= runs[1][0] <= 8510
         check(ok, f"{name}: sounding {runs} (out from the line at 4500, back on the one at 8500)")
-    rms, text, _ = play(20, 14, 2, script, verbose=True)
+    rms, text, _ = play(5, 14, 2, script, verbose=True)
     runs = sounding(rms, 40)
     check(len(runs) == 1 and runs[0][1] >= 13900, f"strings: one stretch through both changes {runs}")
     check(last_text(text, 4, 136, 3500) == "MAIN > INTRO" and last_text(text, 4, 136, 5000) == "INTRO" and
@@ -371,17 +371,17 @@ def main():
     print("the key")
     with tempfile.TemporaryDirectory() as d:
         rec = Path(d) / "rec"
-        _, text, _ = play(20, 9, -1, "600:b7,3000:e1:2", {"ORRERY_RECORD_OUT": str(rec)}, verbose=True)
+        _, text, _ = play(5, 9, -1, "600:b7,3000:e1:2", {"ORRERY_RECORD_OUT": str(rec)}, verbose=True)
         check(last_text(text, 4, 158, 2900) == "KEY A MIN" and last_text(text, 4, 158, 3500) == "KEY A MIN > B MIN" and
               last_text(text, 4, 158, 5000) == "KEY B MIN", "asked in bar 2, the key from bar 3: A MIN, A MIN > B MIN, B MIN")
         b = rec.read_bytes()
         chords = b[CHORD:CHORD + 16]                             # set_t.chord: eight of root, kind
-        check(len(b) == SET + SEQ and b[SETUP] == 20 and b[SCENE] == 2 and struct.unpack_from("<H", b, TEMPO)[0] == 120,
-              "the record: 240 bytes, setup 21, BACKING, 120 BPM (the offsets this check reads)")
+        check(len(b) == SET + SEQ and b[SETUP] == 5 and b[SCENE] == 2 and struct.unpack_from("<H", b, TEMPO)[0] == 120,
+              "the record: 240 bytes, setup 6, BACKING, 120 BPM (the offsets this check reads)")
         check(list(chords[0:8:2]) == [11, 7, 4, 6], f"its four chords a tone up: roots {list(chords[0:8:2])} (B G E F#)")
 
     print("STOP and the lead")
-    rms, _, _ = play(20, 12, 1, "600:b7,2000:k12,4000:b12,7000:b10")   # the lead alone: a key held, STOP at 4 s, ARP at 7 s
+    rms, _, _ = play(5, 12, 1, "600:b7,2000:k12,4000:b12,7000:b10")   # the lead alone: a key held, STOP at 4 s, ARP at 7 s
     mean = lambda a, b: sum(rms[a // 10:b // 10]) / ((b - a) // 10)
     before, after, gone = mean(2500, 3900), mean(4500, 6900), mean(11000, 12000)
     check(max(rms[150:195]) < 5 and after > 0.7 * before and gone < 0.05 * after,
@@ -393,28 +393,35 @@ def main():
         rec, bank, seqs = d / "rec", d / "bank", d / "seqs"
         env_out = {"ORRERY_RECORD_OUT": str(rec), "ORRERY_BANK_OUT": str(bank), "ORRERY_SEQS_OUT": str(seqs)}
         # INTENSITY five clicks up, SPACE three down, then SAVE
-        _, text, _ = play(22, 6, -1, "600:b7,1000:e2:5,1200:e5:-3,2000:b9", env_out, verbose=True)
+        _, text, _ = play(7, 6, -1, "600:b7,1000:e2:5,1200:e5:-3,2000:b9", env_out, verbose=True)
         b, bk, sq = rec.read_bytes(), bank.read_bytes(), seqs.read_bytes()
         macro = struct.unpack_from("<bbb", b, SET + 85)
         check(macro == (25, -15, 0) and last_text(text, 4, 78) == "+25" and last_text(text, 181, 78) == "-15",
               f"the macros in the record: INTENSITY, SPACE, BRIGHTNESS {macro}")
-        check(len(bk) == 4 + 26 * SET and len(sq) == 4 + 26 * SEQ and struct.unpack_from("<bbb", sq, 4 + 22 * SEQ + 85) == (25, -15, 0),
-              f"SAVE: twenty-six setups ({len(bk)} bytes) and their sequences ({len(sq)}), setup 23's macros in them")
+        check(len(bk) == 4 + 16 * SET and len(sq) == 4 + 16 * SEQ and struct.unpack_from("<bbb", sq, 4 + 7 * SEQ + 85) == (25, -15, 0),
+              f"SAVE: sixteen setups ({len(bk)} bytes) and their sequences ({len(sq)}), setup 8's macros in them")
         # (the record was saved on the PLAY page: it comes back on it)
         _, text, _ = play(0, 3, -1, "", {"ORRERY_RECORD": str(rec), "ORRERY_BANK": str(bank), "ORRERY_SEQS": str(seqs)}, verbose=True)
-        check(last_text(text, 4, 2) == "23 EVENING HORIZON" and last_text(text, 4, 78) == "+25" and last_text(text, 181, 78) == "-15",
+        check(last_text(text, 4, 2) == "8 EVENING HORIZON" and last_text(text, 4, 78) == "+25" and last_text(text, 181, 78) == "-15",
               "after a restart: the same setup, the macros where they were")
-        # a bank as twenty setups wrote it, with an edit: PULSE at 97 BPM
-        old = bytearray(bk[:4 + 20 * SET])
+        # a bank of fewer setups (ten), with an edit: PULSE at 97 BPM
+        old = bytearray(bk[:4 + 10 * SET])
         struct.pack_into("<H", old, 4 + 1 * SET + TEMPO, 97)
         (d / "old").write_bytes(old)
-        (d / "oldseq").write_bytes(sq[:4 + 20 * SEQ])
+        (d / "oldseq").write_bytes(sq[:4 + 10 * SEQ])
         env = {"ORRERY_BANK": str(d / "old"), "ORRERY_SEQS": str(d / "oldseq")}
         _, text, _ = play(1, 2, -1, "", env, verbose=True)
-        check(last_text(text, 150, 2).startswith("97 "), f"a bank of twenty setups is read: PULSE at its saved tempo ({last_text(text, 150, 2)})")
-        _, text, _ = play(24, 2, -1, "", env, verbose=True)
-        check(last_text(text, 4, 2) == "25 BLUE ATMOSPHERE" and last_text(text, 150, 2).startswith("65 "),
-              "and the backings after it are the factory's")
+        check(last_text(text, 150, 2).startswith("97 "), f"a bank of ten setups is read: PULSE at its saved tempo ({last_text(text, 150, 2)})")
+        _, text, _ = play(14, 2, -1, "", env, verbose=True)
+        check(last_text(text, 4, 2) == "15 WIDE SKY" and last_text(text, 150, 2).startswith("68 "),
+              "and the setups after it are the factory's")
+        # a bank from when there were twenty-six setups has another magic ("RRB1"): a setup's number meant another setup
+        was = bytearray(old)
+        was[0:4] = b"RRB1"
+        (d / "was").write_bytes(was)
+        _, text, _ = play(1, 2, -1, "", {"ORRERY_BANK": str(d / "was")}, verbose=True)
+        check(bytes(bk[0:4]) == b"RRB2" and last_text(text, 150, 2).startswith("120 "),
+              f"a bank of the twenty-six setups' time is not used: PULSE at the factory's tempo ({last_text(text, 150, 2)})")
         # a record of the 240 bytes before the macros had a place: the three bytes zero
         plain = bytearray(b)
         plain[SET + 85:SET + 88] = b"\0\0\0"

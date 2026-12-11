@@ -33,7 +33,7 @@
  *   keys          play the page's part: the strings on STRINGS / CHORDS, the bass on BASS, else the lead
  *   SEL           solo the page's part (again: everyone); the header says SOLO
  *   FX held       KNOB1 sweeps the master low-pass cutoff, KNOB2 its resonance (FX alone still changes page)
- *   PRESETS       on every page: the setup (fifteen, round; module/setups.h is where they are written), its name
+ *   PRESETS       on every page: the setup (sixteen, round; module/setups.h is where they are written), its name
  *                 over the page for two seconds; each setup
  *                 is a scene: AMBIENT (the default: slow strings, soft bass, soft drums, the effects box, a lead with
  *                 a background run, droplets and rising chirps, long echo, big hall: six parts) or BAND;
@@ -80,8 +80,8 @@
 #include "engines/arp_presets.h"
 #include "engines/mp_engine.h"
 
-#define SET_MAGIC 0x31305252u                   /* "RR01": ORRERY's record (the hall and the phrase's style in it) */
-#define SETUPS_MAGIC 0x31425252u                /* "RRB1": the setups' bank (bank 1): all of them, with their sequences
+#define SET_MAGIC 0x32305252u                   /* "RR02": ORRERY's record (the hall and the phrase's style in it) */
+#define SETUPS_MAGIC 0x32425252u                /* "RRB2": the setups' bank (bank 1): all of them, with their sequences
                                                  * (its size is checked too: a bank of another count is the factory's) */
 #define C_ACC HB_RGB(255, 150, 60)              /* orange, as the decade's panels */
 #define C_CREAM HB_RGB(235, 205, 130)
@@ -211,7 +211,7 @@ typedef struct {
                                                       * bank written before, which is "as the setup is") */
 } seq_t;
 _Static_assert(sizeof(seq_t) == 88u && sizeof(set_t) + sizeof(seq_t) <= 240u, "the settings record with the sequences");
-#define SEQS_MAGIC 0x31535252u                   /* "RRS1" */
+#define SEQS_MAGIC 0x32535252u                   /* "RRS2": as the setups' bank (the setups were renumbered) */
 static seq_t sq;
 static struct { uint32_t magic; seq_t s[N_SETUPS]; } sq_store;
 _Static_assert(sizeof sq_store <= 8176u, "the sequences' bank");
@@ -2659,7 +2659,8 @@ static int init(const hb_host_t *h)
         static set_t loaded[N_SETUPS];
         uint32_t magic = 0;
         int got = H->bank_load_n(1, &store, sizeof store);
-        /* a bank of fewer setups (0.1.0 saved seventeen) is the first of these: the rest stay the factory's */
+        /* a bank of fewer setups (one saved before a setup was added at the end) is the first of these: the rest stay
+         * the factory's */
         if (got >= (int)(4u + sizeof(set_t)) && got <= (int)sizeof store && ((uint32_t)got - 4u) % sizeof(set_t) == 0u &&
             store.magic == SETUPS_MAGIC) magic = 1;
         if (!magic) {                            /* none, or another layout: the factory's again */
