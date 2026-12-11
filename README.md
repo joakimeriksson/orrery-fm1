@@ -191,7 +191,8 @@ chords with it, the lead over it.
 `tools/tutorial_video.py` makes a two-minute film in fm1-emu (`build/tutorial/orrery-tutorial.mp4`): the whole panel
 with its sound and a line of text under it. A factory backing played, then a backing written from the empty scene:
 chords from held keys, a bass line, two rhythm keys, PLAY, the lead, the LIFT, SAVE. It needs fm1-emu's `fm1-live`
-and ffmpeg; the film itself is not in the repository.
+and ffmpeg; the film itself is not in the repository. With `--view 3d` (`uv run --with numpy --with playwright
+tools/tutorial_video.py --view 3d`, and Google Chrome) the same run is drawn on fm1-emu's 3D model of the FM-1.
 
 ## Licence
 

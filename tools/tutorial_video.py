@@ -5,8 +5,12 @@ it. A factory backing first, then a backing written from the empty scene.
 
     python3 tools/tutorial_video.py [--harbor ../fm1-harbor-proc] [--out build/tutorial/orrery-tutorial.mp4] [--until MS]
 
+    uv run --with numpy --with playwright tools/tutorial_video.py --view 3d      (the FM-1 as fm1-emu's 3D model)
+
 Needs fm1-emu's fm1-live (FM1_LIVE, or ~/work/fm1-emu/target/release/fm1-live), ffmpeg with libass, and the image
-built with the module in it (README, Build). Nothing is sent to a device."""
+built with the module in it (README, Build). --view 3d also needs Google Chrome and the network (the model's page
+loads three.js): the run is read off the flat panel (its screen, its lamps) and drawn again on the model, frame by
+frame. Nothing is sent to a device."""
 import argparse, os, re, struct, subprocess, sys, tempfile
 from pathlib import Path
 
@@ -15,6 +19,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--harbor", type=Path, default=ROOT.parent / "fm1-harbor-proc")
 ap.add_argument("--out", type=Path, default=ROOT / "build" / "tutorial" / "orrery-tutorial.mp4")
 ap.add_argument("--until", type=int, help="stop the film here (ms): a short take to look at")
+ap.add_argument("--view", choices=("flat", "3d"), default="flat", help="the emulator's flat panel, or its 3D model of the FM-1")
+ap.add_argument("--emu", type=Path, default=Path.home() / "work" / "fm1-emu", help="an fm1-emu checkout (--view 3d: its web/panel3d.js and fm1.glb)")
 a = ap.parse_args()
 harbor = a.harbor.resolve()
 sys.path.insert(0, str(harbor / "tools"))
@@ -31,12 +37,14 @@ live = Path(os.environ.get("FM1_LIVE", Path.home() / "work/fm1-emu/target/releas
 # the panel's controls as the emulator's script numbers them (CLAUDE.md), the keys from the left: F is 0
 FX, ENV, LFO, EDIT, GLO, HOME, SAVE, ARP, SEQ, PLAY, REC = 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
 SELECT, ALGORITHM, KNOB1, KNOB2, KNOB3, KNOB4, PRESETS = range(7)
-F, G, A, B, C, D, E = 0, 2, 4, 6, 7, 9, 11       # the first octave's white keys; + 12 the next
+F, G, A, B, C, D, E = 0, 2, 4, 6, 7, 9, 11       # the first octave's white keys; + 12 the next (the top key is G + 24)
 ev, text = [], []
 
 
 def press(ms, b, hold=160): ev.extend(((ms, f"{b}"), (ms + hold, f"{b}^")))
-def key(ms, k, hold=400): ev.extend(((ms, f"{14 + k}"), (ms + hold, f"{14 + k}^")))
+def key(ms, k, hold=400):
+    assert 0 <= k <= 26, f"key {k}: the keyboard is 27 keys, F to G"
+    ev.extend(((ms, f"{14 + k}"), (ms + hold, f"{14 + k}^")))
 def turn(ms, e, clicks, every=280):
     for n in range(abs(clicks)): ev.append((ms + n * every, f"e{e}:{1 if clicks > 0 else -1}"))
 def chord(ms, keys, hold=900):
@@ -64,7 +72,7 @@ press(23600, GLO)
 turn(25000, KNOB1, 5)
 say(29.5, 36.3, "SELECT asks for a section: INTRO, MAIN, LIFT, OUTRO. It changes on the bar line")
 turn(29800, SELECT, 1)
-tune(31000, [(A + 12, 500), (C + 24, 500), (D + 24, 1000), (C + 24, 500), (A + 12, 500), (G + 12, 1000)])
+tune(31000, [(A + 12, 500), (C + 12, 500), (D + 12, 1000), (C + 12, 500), (A + 12, 500), (G + 12, 1000)])
 say(36.5, 39.3, "PLAY again stops it")
 press(36800, PLAY)
 
@@ -92,12 +100,12 @@ say(73.5, 79.8, "4. PLAY. Your chords, bass and drums go round. All of it can be
 press(74000, PLAY)
 say(80.0, 91.8, "GLO: the lead is yours")
 press(80200, GLO)
-t = tune(81600, [(E + 12, 600), (A + 12, 600), (C + 24, 1200), (A + 12, 600), (G + 12, 600), (E + 12, 1200),
-                 (D + 12, 600), (E + 12, 600), (G + 12, 1200), (E + 12, 600), (D + 12, 600), (C + 12, 1200)])
+tune(81600, [(E, 600), (A + 12, 600), (C + 12, 1200), (A + 12, 600), (G + 12, 600), (E, 1200),
+             (D, 600), (E, 600), (G + 12, 1200), (E, 600), (D, 600), (C, 1200)])
 say(92.0, 99.8, "GLO again: the PLAY page. SELECT to the LIFT, INTENSITY up")
 press(92200, GLO)
 turn(93400, SELECT, 1); turn(95200, KNOB1, 5)
-tune(96800, [(A + 12, 600), (C + 24, 600), (D + 24, 600), (E + 24, 1200), (D + 24, 600), (C + 24, 600), (A + 12, 1200)])
+tune(96800, [(A + 12, 600), (C + 12, 600), (D + 12, 600), (E + 12, 1200), (D + 12, 600), (C + 12, 600), (A + 12, 1200)])
 say(100.0, 106.3, "SAVE keeps it. The header says NOT SAVED YET until you do")
 press(102500, SAVE)
 say(106.5, 113.3, "SEQ a third time is SECTIONS: what each section plays, and their order")
@@ -117,23 +125,152 @@ def stamp(s): return f"{int(s // 3600)}:{int(s // 60 % 60):02d}:{s % 60:05.2f}"
 
 
 a.out.parent.mkdir(parents=True, exist_ok=True)
-with tempfile.TemporaryDirectory() as wd:
-    wd = Path(wd); (wd / "work").mkdir()
+SIZE = (1280, 960) if a.view == "flat" else (1920, 1380)       # the picture with the text's band under it
+
+
+def subtitles(wd):
     ass = wd / "text.ass"
-    ass.write_text("[Script Info]\nScriptType: v4.00+\nPlayResX: 1280\nPlayResY: 960\n\n[V4+ Styles]\n"
+    big = SIZE[0] / 1280
+    ass.write_text(f"[Script Info]\nScriptType: v4.00+\nPlayResX: {SIZE[0]}\nPlayResY: {SIZE[1]}\n\n[V4+ Styles]\n"
                    "Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV\n"
-                   "Style: line,Helvetica Neue,34,&H0082CDEB,&H00000000,&H00000000,0,1,0,0,2,40,40,36\n\n[Events]\n"
+                   f"Style: line,Helvetica Neue,{34 * big:.0f},&H0082CDEB,&H00000000,&H00000000,0,1,0,0,2,40,40,{36 * big:.0f}\n\n[Events]\n"
                    "Format: Layer, Start, End, Style, Text\n"
                    + "".join(f"Dialogue: 0,{stamp(s)},{stamp(e)},line,{line}\n" for s, e, line in text if s * 1000 < TOTAL))
-    silent = wd / "silent.mp4"
+    return ass
+
+
+def flat(wd, silent):
+    """the emulator's own panel, straight into the encoder"""
+    ass = subtitles(wd)
     emu = subprocess.Popen([str(live), "--bin", str(image), "--shot", str(TOTAL), "--record", "-"], cwd=wd, stdout=subprocess.PIPE,
                            stderr=subprocess.PIPE, env=dict(os.environ, FM1_BENCH_KEYS=keys))
     enc = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "image2pipe", "-c:v", "ppm", "-framerate", "62.5", "-i", "-",
-                          "-vf", f"fps=30,pad=1280:960:0:0:black,subtitles={ass.name}", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20",
+                          "-vf", f"fps=30,pad={SIZE[0]}:{SIZE[1]}:0:0:black,subtitles={ass.name}", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20",
                           str(silent)], cwd=wd, stdin=emu.stdout)
     err = emu.stderr.read().decode(errors="replace")
     if emu.wait() or enc.returncode:
         raise SystemExit("the film was not made:\n" + err[-800:])
+    return err
+
+
+PAGE = """<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#000}#panel3d{display:block;width:1280px;height:820px}</style>
+<div id="flat"></div><script type="module">
+import { panel3d } from "./panel3d.js";
+const v = await panel3d(document.getElementById("flat"));
+const comp = document.createElement("canvas"), screens = new Map();
+let last = "", shown = -1;
+window.frame = async (f) => {                       // -> a JPEG of the model as f has it, or null: as the frame before
+  const now = JSON.stringify([f.down, f.leds, f.enc]);
+  if (now === last && f.lcd === shown) return null;
+  if (f.lcd !== shown) {
+    if (!screens.has(f.lcd)) screens.set(f.lcd, new Uint16Array(await (await fetch(`lcd_${f.lcd}.bin`)).arrayBuffer()));
+    v.lcd(screens.get(f.lcd));
+    shown = f.lcd;
+  }
+  last = now;
+  v.draw({ down: f.down, leds: f.leds, encClicks: f.enc, pot: 700 });
+  comp.width = v.canvas.width; comp.height = v.canvas.height;
+  const c = comp.getContext("2d"), g = c.createLinearGradient(0, 0, 0, comp.height);
+  g.addColorStop(0, "#2a2c30"); g.addColorStop(1, "#0b0b0d");
+  c.fillStyle = g; c.fillRect(0, 0, comp.width, comp.height);
+  c.drawImage(v.canvas, 0, 0);
+  return comp.toDataURL("image/jpeg", 0.93);
+};
+window.ready = true;
+</script>"""
+# the flat panel's layout (fm1-emu, crates/fm1-live/src/panel.rs) and its default theme's colours: where a lamp is read
+LCD_X, LCD_Y, AMBER, GREEN = 370, 42, (0xf2, 0xa3, 0x3a), (0x62, 0xd3, 0x6e)
+BTN = {0: (62, 398, 112, 44), 1: (186, 398, 112, 44)}
+for r, row in enumerate(((2, 3, 4, 5, 6, 7), (8, 9, 10, 11, 12, 13))):
+    for i, b in enumerate(row): BTN[b] = (906 + i * 58, 232 + r * 76, 50, 64)
+KEY = {}
+for i, n in enumerate((0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26)): KEY[14 + n] = (61 + i * 73, 680, 62, 106)
+for n, after in ((1, 0), (3, 1), (5, 2), (8, 4), (10, 5), (13, 7), (15, 8), (17, 9), (20, 11), (22, 12), (25, 14)):
+    KEY[14 + n] = (61 + (after + 1) * 73 - 5 - 31, 574, 62, 94)
+ENC_OF = {0: 0, 6: 1, 1: 2, 2: 3, 3: 4, 4: 5, 5: 6}            # the script's encoder -> the model's knob
+
+
+def model(wd, silent):
+    """the run read off the flat panel, then drawn on fm1-emu's 3D model in Chrome, a frame at a time"""
+    import base64, functools, http.server, shutil, threading
+    import numpy as np
+    from playwright.sync_api import sync_playwright
+    web = wd / "web"; web.mkdir()
+    for f in ("panel3d.js", "fm1.glb"): shutil.copy(a.emu / "web" / f, web / f)
+    (web / "film.html").write_text(PAGE)
+
+    def lit(c, base, tint, full):                               # how far a pixel has gone from its colour to the lamp's
+        d = np.array(tint, float) - base
+        return float(np.clip(np.dot(np.array(c, float) - base, d) / np.dot(d, d) / full, 0, 1))
+    def mix(x, y, t): return np.array(x, float) * (1 - t) + np.array(y, float) * t
+    rgb = lambda v: ((v >> 16) & 255, (v >> 8) & 255, v & 255)
+    btn_base, key_base = mix(rgb(0x4B4E54), rgb(0x3B3D42), 6 / 64), mix(rgb(0x6a5557), rgb(0x4f3f42), 0.5)
+
+    # ---- the run: every second frame of the flat panel (32 ms), its screen and its lamps
+    emu = subprocess.Popen([str(live), "--bin", str(image), "--shot", str(TOTAL), "--record", "-"], cwd=wd, stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, env=dict(os.environ, FM1_BENCH_KEYS=keys))
+    frames, screens, n = [], {}, 0
+    while True:
+        head = emu.stdout.readline()
+        if not head: break
+        w, h = map(int, emu.stdout.readline().split()); emu.stdout.readline()
+        buf = emu.stdout.read(w * h * 3)
+        if len(buf) < w * h * 3: break
+        n += 1
+        if n % 2: continue
+        im = np.frombuffer(buf, np.uint8).reshape(h, w, 3)
+        px = im[LCD_Y:LCD_Y + 480:2, LCD_X:LCD_X + 480:2].astype(np.uint16)
+        lcd = ((px[:, :, 0] >> 3) << 11 | (px[:, :, 1] >> 2) << 5 | px[:, :, 2] >> 3).astype("<u2").tobytes()
+        k = screens.setdefault(lcd, len(screens))
+        if k == len(screens) - 1 and not (web / f"lcd_{k}.bin").exists(): (web / f"lcd_{k}.bin").write_bytes(lcd)
+        leds = [0.0] * 41
+        for b, (x, y, bw, bh) in BTN.items(): leds[b] = round(lit(im[y + 6, x + bw // 2], btn_base, GREEN if b == 12 else AMBER, 0.84), 2)
+        for kk, (x, y, kw, kh) in KEY.items(): leds[kk] = round(lit(im[y + kh // 2, x + kw // 2 - 14], key_base, AMBER, 0.9) / 0.6, 2)
+        # (the model glows more for the same level than the flat panel's tint does: the dim "you can press this" stays dim)
+        frames.append({"ms": n * 16, "lcd": k, "leds": [round(min(1.0, v) ** 1.6, 2) for v in leds]})
+    err = emu.stderr.read().decode(errors="replace")
+    if emu.wait(): raise SystemExit("fm1-live failed:\n" + err[-800:])
+    # what is held and how far each knob is turned comes from the script itself
+    down, enc, at = [0] * 41, [0] * 7, 0
+    for f in frames:
+        while at < len(ev) and ev[at][0] <= f["ms"]:
+            what = ev[at][1]; at += 1
+            if what.startswith("e"): e, c = what[1:].split(":"); enc[ENC_OF[int(e)]] += int(c)
+            else: down[int(what.rstrip("^"))] = 0 if what.endswith("^") else 1
+        f["down"], f["enc"] = list(down), list(enc)
+    print(f"{len(frames)} frames, {len(screens)} screens; drawing the model", flush=True)
+
+    # ---- the model, in Chrome
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *args): pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(web)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    ass = subtitles(wd)
+    enc_p = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", "31.25", "-i", "-",
+                              "-vf", f"fps=30,scale={SIZE[0]}:-2,pad={SIZE[0]}:{SIZE[1]}:0:0:black,subtitles={ass.name}", "-c:v", "libx264",
+                              "-pix_fmt", "yuv420p", "-crf", "20", str(silent)], cwd=wd, stdin=subprocess.PIPE)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True, args=["--use-angle=metal", "--enable-webgl", "--ignore-gpu-blocklist"])
+        page = browser.new_page(viewport={"width": 1280, "height": 820}, device_scale_factor=1.5)
+        page.on("pageerror", lambda e: print("page:", e))
+        page.goto(f"http://127.0.0.1:{srv.server_address[1]}/film.html")
+        page.wait_for_function("window.ready === true", timeout=60000)
+        jpg = None
+        for i, f in enumerate(frames):
+            got = page.evaluate("f => window.frame(f)", {k: f[k] for k in ("lcd", "leds", "down", "enc")})
+            if got: jpg = base64.b64decode(got.split(",", 1)[1])
+            enc_p.stdin.write(jpg)
+        browser.close()
+    enc_p.stdin.close()
+    if enc_p.wait(): raise SystemExit("ffmpeg could not make the picture")
+    srv.shutdown()
+    return err
+
+
+with tempfile.TemporaryDirectory() as wd:
+    wd = Path(wd); (wd / "work").mkdir()
+    silent = wd / "silent.mp4"
+    err = (flat if a.view == "flat" else model)(wd, silent)
     # (the audio is 24 MHz / 544 = 44117.6 Hz: tagged so, resampled for the AAC; bench_video.sh of fm1-emu). The
     # module's level leaves headroom for the device's output: the film is raised so its loudest sample is at -2 dB
     raw = ["-f", "s16le", "-ar", "44118", "-ac", "2", "-i", str(wd / "work" / "audio.raw")]
