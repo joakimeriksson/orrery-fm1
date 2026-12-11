@@ -496,14 +496,20 @@ static void lead_name(char *out)                 /* the sound's name, upper case
     for (i = 0; n[i] && i < 15u; i++) out[i] = (char)(n[i] >= 'a' && n[i] <= 'z' ? n[i] - 32 : n[i]);
     out[i] = 0;
 }
+/* The lead's vibrato: quick and shallow, 5.4 times a second and 12 cents each way (the engine's smallest depth).
+ * SOFT LEAD's was 24 cents each way every two and a half seconds, and ARP LEAD's own (the one 2600 patch with a
+ * vibrato in its book) 36 cents once a second: measured on a held key, and heard as a lead out of tune ("gnällig",
+ * the owner, 2026-12-11). A 2600 patch that has a vibrato gets this one; one that has none stays without. */
+#define VIB_RATE 70
+#define VIB_DEPTH 1
 static int send_lead(void)
 {
     /* AMBIENT: the soft lead you play over the bed: two triangle oscillators a few cents apart, a gentle swell
-     * and long release, a slow vibrato, a little glide (set below), a mellow filter */
+     * and long release, a vibrato (above), a little glide (set below), a mellow filter */
     static const int32_t SOFT[][2] = {
         {MD_ARP_OSC1_WAVE, 2}, {MD_ARP_OSC1_LEVEL, 90}, {MD_ARP_OSC2_WAVE, 2}, {MD_ARP_OSC2_LEVEL, 60},
         {MD_ARP_OSC2_DETUNE, 56}, {MD_ARP_NOISE_LEVEL, 0}, {MD_ARP_SUB_LEVEL, 0}, {MD_ARP_RING_LEVEL, 0},
-        {MD_ARP_LFO_WAVE, 0}, {MD_ARP_LFO_RATE, 30}, {MD_ARP_LFO_PITCH, 2}, {MD_ARP_LFO_FILTER, 0},
+        {MD_ARP_LFO_WAVE, 0}, {MD_ARP_LFO_RATE, VIB_RATE}, {MD_ARP_LFO_PITCH, VIB_DEPTH}, {MD_ARP_LFO_FILTER, 0},
         {MD_ARP_SAMPLE_HOLD_FILTER, 0}, {MD_ARP_AMP_ATTACK, 55}, {MD_ARP_AMP_DECAY, 60}, {MD_ARP_AMP_SUSTAIN, 85},
         {MD_ARP_AMP_RELEASE, 75}, {MD_ARP_FILTER_ENV, 10}, {MD_ARP_DRIVE, 0}, {MD_ARP_KEYBOARD_TRACK, 60}};
     /* the 2600's sustained patches are 4 to 9 dB over SOFT LEAD at the same fader (ARP LEAD the loudest: it clipped
@@ -516,6 +522,8 @@ static int send_lead(void)
     if (set.lead_soft == 3u)                     /* the HARMONIC voice: the same */
         return param(T_LEAD, MD_HARMONIC_SOUND, set.lead_sx) || param(T_LEAD, MD_HARMONIC_LEVEL, HM_LEVEL[set.lead_sx % MD_HARMONIC_SOUNDS]);
     if (set.lead_soft == 1u && send_list(T_LEAD, SOFT, sizeof SOFT / sizeof SOFT[0])) return 1;
+    if (set.lead_soft == 0u && q->lfo_pitch && (param(T_LEAD, MD_ARP_LFO_RATE, VIB_RATE) || param(T_LEAD, MD_ARP_LFO_PITCH, VIB_DEPTH)))
+        return 1;
     return param(T_LEAD, MD_ARP_CUTOFF, clamp8((int32_t)q->cutoff + set.lead_cut, 0, 100)) ||
            param(T_LEAD, MD_ARP_RESONANCE, set.lead_res == 255u ? q->reso : set.lead_res) ||
            param(T_LEAD, MD_ARP_GLIDE, set.lead_glide == 255u ? q->glide : set.lead_glide) ||

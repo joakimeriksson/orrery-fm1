@@ -814,3 +814,8 @@ to make a Oxigene or something "song" more or less ... a backing that is very si
   minor, 126, Slow Rock and Rock 2 held together, sweeps). Put back as scene 3. What I could look up: the track is
   about 126 BPM in C minor (an automatic estimate); one account says its rhythm is "rock" and "slow rock" together,
   another Beguine and Slow Rock. Both pairs are on the lever's B side here; which is right is for ears.
+- The owner on the film's sound: "gnällig ... the lead seems off tune or maybe a slow LFO". Measured on a held key
+  (a pitch track of the lead alone): ARP LEAD swung 33 cents each way once a second, SOFT LEAD 22 every two and a
+  half seconds. Both are now 12 cents each way, 5.4 times a second (module/orrery.c: VIB_RATE, VIB_DEPTH; the
+  2600's patch table in engines/ is not touched: the module sends the two values after the patch). ARP LEAD still
+  reads 5 cents sharp on average: its second saw is 8 cents over the first, in the engine's patch. crc 92d69418.
