@@ -1,5 +1,7 @@
 # ORRERY
 
+Its page, with three short films and the manual: <https://joakimeriksson.github.io/orrery-fm1/>.
+
 **[The manual](MANUAL.md)**: every page with its picture, and where to change each sound and effect.
 
 An orrery is a clockwork model of the planets, each turning at its own rate: here, the seventies' synths of a
@@ -58,11 +60,14 @@ before claiming work. Progress and handoffs live in `WORK.json` and `work/agents
 | **ARP** | all notes off (on FX SEQ: how the event is played). **SAVE**: the settings now (else two seconds after a change). **HOME** held 1.5 s: fm1-dock's list |
 | **keys** | the lead; OCT−/OCT+ its octave. MIDI notes play the lead too, PC picks its patch, CC 74 its cutoff |
 
-**On an SMK-37** (or any controller: these are MIDI). The pads, channel 10 notes 36..51: 1..5 mute the bass, the
-lead, the strings, the drums and the effects box; 6 unmutes them all; 7 the next setup; 8 starts and stops the band;
-9..12 the section (INTRO, MAIN, LIFT, OUTRO) from the next bar line; 13 and 14 the key a semitone down and up; 15 a
-wind gust while held; 16 a glass bell. CC 70..73 are the levels of the strings, the bass, the drums and the effects box, CC 7 the lead's, CC 1 (the
-mod wheel) closes a low-pass over everything, CC 64 holds the lead.
+**On an SMK-37** (or any controller: the pads, faders and wheels are MIDI). All 37 keys play in one range. The pads,
+channel 10 notes 36..51: 1..5 mute the bass, the lead, the strings, the drums and the effects box; 6 unmutes them
+all; 7 the next setup; 8 starts and stops the band; 9..12 the section (INTRO, MAIN, LIFT, OUTRO) from the next bar
+line; 13 and 14 the key a semitone down and up; 15 a wind gust while held; 16 a glass bell. The faders (CC 70..73) are
+the levels of the strings, the bass, the drums and the effects box, or with FADER BANK lit the PLAY page's four knobs
+(INTENSITY, MOVEMENT, BRIGHTNESS, SPACE). `<` and `>` step the section, KNOB BANK is the PLAY page and back. The pitch
+wheel bends the lead two semitones either way (not the harmonic voice's sounds), CC 1 (the mod wheel) closes a
+low-pass over everything, CC 7 is the lead's level, CC 64 holds the lead. `MANUAL.md` has the whole table.
 
 ## The setups
 
@@ -198,6 +203,9 @@ and ffmpeg; the film itself is not in the repository. With `--view 3d` (`uv run 
 tools/tutorial_video.py --view 3d`, and Google Chrome) the same run is drawn on fm1-emu's 3D model of the FM-1.
 `--film ambient` is a second film, an ambient scene shaped and played over; `--film short --view 3d` a 45-second
 upright one (`build/tutorial/orrery-short.mp4`): scene 3 from its strings alone to its filter closing.
+
+`tools/site.py` builds the page (`site/`, the manual and the films) into `build/site`, which is what the `gh-pages`
+branch holds.
 
 ## Licence
 

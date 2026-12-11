@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORRERY: a band in one module for the FM-1</title>
+<meta name="description" content="ORRERY 2.0 for fm1-dock on the FM-1 and the SMK-37: a string ensemble, a lead, a bass, a rhythm machine, an effects box, an echo and a hall, playing together. Sixteen scenes, and backings you write on the device.">
+<meta property="og:title" content="ORRERY 2.0: a band in one module for the FM-1">
+<meta property="og:description" content="The sound of 1976, fifty years on. Sixteen scenes to play a lead over, and backings you write on the device.">
+<meta property="og:image" content="media/orrery-short.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Michroma&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f1528'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23c79a52' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23ff963c'/%3E%3Ccircle cx='25' cy='10' r='2.5' fill='%23f0e2b6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+
+<header class="head">
+  <div>
+    <h1>ORRERY</h1>
+    <p class="version">2.0, the sound of 1976, fifty years on</p>
+    <p class="what">A band in one module for the FM-1 and the SMK-37. Press PLAY and the strings, the bass, the rhythm machine and the effects go round by themselves. The keys are yours.</p>
+    <div class="ways">
+      <a class="get" href="https://github.com/joakimeriksson/orrery-fm1/releases/download/v2.0.0/orrery-2.0.0.dock">Download ORRERY 2.0<small>224 KiB, for fm1-dock</small></a>
+      <a href="manual.html">Read the manual</a>
+      <a href="#install">How to install it</a>
+    </div>
+  </div>
+  <!-- the orrery: every part on its own ring round the one clock they share; the lead's is the player's -->
+  <svg class="orrery" viewBox="0 0 600 600" role="img" aria-label="The parts of ORRERY drawn as an orrery: bass, rhythm machine, strings, effects box and hall go round one clock; the lead is the player's.">
+    <circle class="ring" cx="300" cy="300" r="70"/><circle class="ring" cx="300" cy="300" r="118"/>
+    <circle class="ring" cx="300" cy="300" r="166"/><circle class="ring" cx="300" cy="300" r="214"/>
+    <circle class="ring" cx="300" cy="300" r="262"/>
+    <circle class="sun" cx="300" cy="300" r="15"/>
+    <g class="orbit" style="--year: 46s"><g transform="rotate(-38 300 300)">
+      <line class="arm" x1="300" y1="300" x2="370" y2="300"/>
+      <g transform="translate(370 300)"><g class="upright" style="--year: 46s"><g transform="rotate(38)"><circle class="body" r="7"/><text x="13" y="5">bass</text></g></g></g>
+    </g></g>
+    <g class="orbit" style="--year: 71s"><g transform="rotate(152 300 300)">
+      <line class="arm" x1="300" y1="300" x2="418" y2="300"/>
+      <g transform="translate(418 300)"><g class="upright" style="--year: 71s"><g transform="rotate(-152)"><circle class="body" r="8"/><text x="-13" y="5" text-anchor="end">rhythm machine</text></g></g></g>
+    </g></g>
+    <g class="orbit" style="--year: 113s"><g transform="rotate(64 300 300)">
+      <line class="arm" x1="300" y1="300" x2="466" y2="300"/>
+      <g transform="translate(466 300)"><g class="upright" style="--year: 113s"><g transform="rotate(-64)"><circle class="body" r="12"/><text x="18" y="5">strings</text></g></g></g>
+    </g></g>
+    <g class="orbit" style="--year: 167s"><g transform="rotate(-118 300 300)">
+      <line class="arm" x1="300" y1="300" x2="514" y2="300"/>
+      <g transform="translate(514 300)"><g class="upright" style="--year: 167s"><g transform="rotate(118)"><circle class="body" r="6"/><text x="-12" y="5" text-anchor="end">effects box</text></g></g></g>
+    </g></g>
+    <g class="orbit yours" style="--year: 239s"><g transform="rotate(8 300 300)">
+      <line class="arm" x1="300" y1="300" x2="562" y2="300"/>
+      <g transform="translate(562 300)"><g class="upright" style="--year: 239s"><g transform="rotate(-8)"><circle class="body" r="9"/><text x="-14" y="-12" text-anchor="end">the lead: you</text></g></g></g>
+    </g></g>
+    <g class="orbit" style="--year: 239s"><g transform="rotate(205 300 300)">
+      <g transform="translate(562 300)"><g class="upright" style="--year: 239s"><g transform="rotate(-205)"><circle class="body" r="5"/><text x="12" y="5">echo and hall</text></g></g></g>
+    </g></g>
+  </svg>
+</header>
+
+<section id="hear">
+  <h2>Hear it</h2>
+  <div class="hear">
+    <video id="short" controls playsinline preload="metadata" poster="media/orrery-short.jpg" src="media/orrery-short.mp4"></video>
+    <div>
+      <p>Forty-five seconds of scene 3, AIRGLOW, played in the emulator: the module's own sound, nothing added. Choose a moment to jump to it.</p>
+      <ol class="cues">
+        <li><button type="button" data-at="0"><time>0:00</time><span>Strings through a phaser, and air</span></button></li>
+        <li><button type="button" data-at="7.8"><time>0:08</time><span>The rhythm machine comes in on the bar line: a Beguine's low drums</span></button></li>
+        <li><button type="button" data-at="15.6"><time>0:16</time><span>A soft lead, played on the keys, in a dotted echo</span></button></li>
+        <li><button type="button" data-at="30.8"><time>0:31</time><span>The LIFT: everything, harder</span></button></li>
+        <li><button type="button" data-at="36.8"><time>0:37</time><span>One knob closes a filter over it all</span></button></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section id="what">
+  <h2>What plays</h2>
+  <p>ORRERY puts the instruments of the French electronic records of the late seventies in one module and keeps them on one clock. Each scene is a whole setting: key and chords, every sound, the rhythm, the levels, the echo and the hall.</p>
+  <ul class="parts">
+    <li><b>Strings</b>The Eminent 310's string ensemble through a Small Stone phaser, or one of fourteen pads. In ambient scenes they swell by themselves.</li>
+    <li><b>Lead</b>An ARP 2600, a soft lead, the Elka Synthex's eighty sounds (the laser harp among them) or a harmonic voice. A hundred sounds in all.</li>
+    <li><b>Bass</b>A second ARP 2600 with its sequencer, or in a backing a line you write that follows the chords.</li>
+    <li><b>Rhythm machine</b>The Korg Mini Pops 7: twenty rhythms, two keys held together play as one, and parts of it can be left out.</li>
+    <li><b>Effects box</b>Thirteen sounds, from drops and bells to surf and thunder, in patterns of their own or from the keys.</li>
+    <li><b>Echo and hall</b>A tape echo in time with the tempo and a reverb of eight rooms, from a plate to one that never ends.</li>
+  </ul>
+</section>
+
+<section id="scenes">
+  <h2>Sixteen scenes</h2>
+  <p>PRESETS goes round them. Ten are in the manner of the French records, five in the manner of the Greek ones of the same years, and one is empty, to write in. None is a copy of a record.</p>
+  <div class="scenes">
+    <div>
+      <h3>One to ten</h3>
+      <ol>
+        <li><span class="n">1</span><span><span class="name">DRIFT</span> <span class="kind">ambient</span></span><span class="hear-it">Phased strings over a far Bossa Nova, droplets</span></li>
+        <li><span class="n">2</span><span><span class="name">PULSE</span> <span class="kind">band</span></span><span class="hear-it">Strings, a root-and-octave bass, Rock 1, a 2600 lead</span></li>
+        <li><span class="n">3</span><span><span class="name">AIRGLOW</span> <span class="kind">ambient</span></span><span class="hear-it">C minor at 126: a Beguine's low drums up front, noise sweeps, a soft lead in its echo</span></li>
+        <li><span class="n">4</span><span><span class="name">MAGNET</span> <span class="kind">band</span></span><span class="hear-it">A fast C minor pulse, Rumba, a sample-and-hold lead</span></li>
+        <li><span class="n">5</span><span><span class="name">LASER</span> <span class="kind">ambient</span></span><span class="hear-it">The laser harp playing a phrase of its own in a vast hall</span></li>
+        <li><span class="n">6</span><span><span class="name">HIGH CLOUDS</span> <span class="kind">backing</span></span><span class="hear-it">A minor at 120: a bouncing bass, Slow Rock and Rock 2 held together</span></li>
+        <li><span class="n">7</span><span><span class="name">OPEN WATER</span> <span class="kind">backing</span></span><span class="hear-it">D minor at 85: Rumba and Bossa Nova far back, waves and gulls</span></li>
+        <li><span class="n">8</span><span><span class="name">EVENING HORIZON</span> <span class="kind">backing</span></span><span class="hear-it">A minor at 85: low cellos and a plucked pulse that never stops</span></li>
+        <li><span class="n">9</span><span><span class="name">NIGHT TRANSIT</span> <span class="kind">backing</span></span><span class="hear-it">E minor at 125: a chord a bar, a driving bass, Rock 3</span></li>
+        <li><span class="n">10</span><span><span class="name">BLUE ATMOSPHERE</span> <span class="kind">backing</span></span><span class="hear-it">C minor at 65: no pulse at all, a pad in a vast hall</span></li>
+      </ol>
+    </div>
+    <div>
+      <h3>Eleven to fifteen</h3>
+      <ol>
+        <li><span class="n">11</span><span><span class="name">NEON</span> <span class="kind">ambient</span></span><span class="hear-it">A brass that swells, night rain, thunder</span></li>
+        <li><span class="n">12</span><span><span class="name">DAWN</span> <span class="kind">ambient</span></span><span class="hear-it">A major key, vibes, birds</span></li>
+        <li><span class="n">13</span><span><span class="name">TEMPLE</span> <span class="kind">ambient</span></span><span class="hear-it">Five notes, a pan flute, a gong</span></li>
+        <li><span class="n">14</span><span><span class="name">ICE</span> <span class="kind">ambient</span></span><span class="hear-it">Open fifths, chimes, wind</span></li>
+        <li><span class="n">15</span><span><span class="name">WIDE SKY</span> <span class="kind">backing</span></span><span class="hear-it">D major at 68: a steady root pulse, bells, a cathedral; the keys play a brass</span></li>
+      </ol>
+      <h3>And one to write in</h3>
+      <ol>
+        <li><span class="n">16</span><span><span class="name">BLANK</span> <span class="kind">backing</span></span><span class="hear-it">Nothing yet: your chords, your bass line, your rhythm</span></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section id="films">
+  <h2>Two lessons, two minutes each</h2>
+  <p>They are two different films. Both are played by a script in the emulator, on its model of the FM-1, with a line of text for each move.</p>
+  <div class="films">
+    <figure>
+      <h3>A backing: play one, then write one</h3>
+      <video controls playsinline preload="none" poster="media/orrery-tutorial-3d.jpg" src="media/orrery-tutorial-3d.mp4"></video>
+      <figcaption>Scene 6 with a lead over it, the PLAY page and the LIFT. Then, from the empty scene 16: four chords from held keys, a bass line, two rhythm keys held together, PLAY and SAVE.</figcaption>
+    </figure>
+    <figure>
+      <h3>An ambient scene: shape it, play over it</h3>
+      <video controls playsinline preload="none" poster="media/orrery-tutorial-ambient-3d.jpg" src="media/orrery-tutorial-ambient-3d.mp4"></video>
+      <figcaption>Scene 3: the strings' phaser, the rhythm machine's parts in and out, wind and the effects box from the keys, the echo and the hall, the soft lead, the sections and the filter.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="smk37">
+  <h2>On an SMK-37</h2>
+  <p>fm1-dock runs on the M-Vave SMK-37 too, and ORRERY uses what it has. The same things answer plain MIDI from any controller.</p>
+  <table>
+    <tr><td>All 37 keys</td><td>Play together in one range. They play the lead; on a backing's bass page they write steps.</td></tr>
+    <tr><td>Four faders</td><td>The levels of the strings, the bass, the drums and the effects box. With FADER BANK lit: INTENSITY, MOVEMENT, BRIGHTNESS and SPACE.</td></tr>
+    <tr><td>Pads 1 to 8</td><td>Mute the bass, the lead, the strings, the drums, the effects box; everyone back; the next scene; PLAY.</td></tr>
+    <tr><td>Pads 9 to 16</td><td>INTRO, MAIN, LIFT, OUTRO from the next bar line; the key down and up a semitone; a gust of wind; a glass bell.</td></tr>
+    <tr><td>&lt; and &gt;</td><td>The section before and the next one, on any page.</td></tr>
+    <tr><td>KNOB BANK</td><td>The PLAY page, and back to where you were.</td></tr>
+    <tr><td>Pitch wheel</td><td>Bends the lead two semitones either way.</td></tr>
+    <tr><td>Mod wheel</td><td>Closes a filter over everything.</td></tr>
+  </table>
+</section>
+
+<section id="install">
+  <h2>Install it</h2>
+  <p>ORRERY is a module for <a href="https://joakimeriksson.github.io/fm1-dock/">fm1-dock</a>, the firmware that holds many synths on one FM-1. You need fm1-dock 0.8 or later with its second core on.</p>
+  <ol class="steps">
+    <li>If an older ORRERY is on the unit, delete it first. Deploying over a module that is there has crashed the dock.</li>
+    <li>Add <code>orrery-2.0.0.dock</code> from fm1-dock's page (your own module, over USB), or run <code>tools/dock.py deploy orrery-2.0.0.dock</code> from an fm1-dock checkout.</li>
+    <li>Hold HOME for fm1-dock's list, turn PRESETS to ORRERY and press HOME again. Then PRESETS picks a scene, and PLAY starts it.</li>
+  </ol>
+  <p class="stands">Where it stands: its tests pass, every scene plays a minute in the emulator without an overrun, and it runs on an FM-1 with fm1-dock 1.1.0. What a block costs on a device while it plays has not been measured yet, and nothing has been tried on a real SMK-37. What an earlier ORRERY saved is not read by this one.</p>
+</section>
+
+</main>
+<footer>
+  <div class="wrap">
+    <p><a href="manual.html">The manual</a>, <a href="https://github.com/joakimeriksson/orrery-fm1/releases/tag/v2.0.0">the release notes</a> and <a href="https://github.com/joakimeriksson/orrery-fm1">the source</a> (GPL-3.0-only).</p>
+    <p>By Joakim Eriksson. The string ensemble, the 2600 and the rhythm machine are fm1-dock's engines; the pads' engine is ported from Caravel. Who made what is in the repository's LICENSING.md. The instruments' names belong to their makers and are used to say what is modelled.</p>
+  </div>
+</footer>
+<script>
+// a cue jumps the film to its moment and plays; the cue of the moment playing is marked
+const film = document.getElementById("short"), cues = [...document.querySelectorAll(".cues button")];
+cues.forEach((b) => b.addEventListener("click", () => { film.currentTime = +b.dataset.at; film.play(); }));
+film.addEventListener("timeupdate", () => {
+  let now = null;
+  cues.forEach((b) => { if (film.currentTime + 0.05 >= +b.dataset.at) now = b; });
+  cues.forEach((b) => b.setAttribute("aria-current", String(b === now && !film.paused)));
+});
+film.addEventListener("pause", () => cues.forEach((b) => b.setAttribute("aria-current", "false")));
+</script>
+</body>
+</html>

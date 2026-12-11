@@ -111,8 +111,8 @@ if a.film == "backing":
     say(74.0, 79.8, "4. PLAY. Your chords, bass and drums go round. All of it can be changed while it plays")
     BAR = 1905
     press(74000, PLAY)                                # the chords from here: Cm, Gm, Fm, G, 3.81 s each
-    say(80.0, 91.8, "GLO: the lead. ALGORITHM picks its sound, here the 2600's")
-    press(80200, GLO); turn(80700, ALGORITHM, 5, 150)
+    say(80.0, 91.8, "GLO: the lead is yours. The soft one here; ALGORITHM picks another")
+    press(80200, GLO)
     Q = BAR // 4
     at = lambda chords: 74000 + chords * 2 * BAR
     tune(at(2) + Q, [(F + 12, Q), (Ab + 12, Q), (C + 12, 2 * Q), (Ab + 12, Q), (F + 12, Q)])                 # F minor
