@@ -267,14 +267,16 @@ static const setup_t SETUPS[N_SETUPS] = {
     {   /* 3: a tune's place: the string ensemble through its slow phaser in C minor (i v i v, then the
          * Dorian IV, i, iv and the dominant), the bass holding each root, the Beguine's bottom up front (its bass drum,
          * conga and long bongo under the hi-hat: the short bongo, the claves and the cowbell left out), wind, and noise
-         * sweeps through the box's phaser. The lead is the 2600's, in a quarter-note echo, and plays nothing by itself.
-         * (Until 2026-12-11 Slow Rock and Rock 2 held together, far back: the owner, of six takes: "5 is best") */
+         * sweeps through the box's phaser. The lead is the soft one, under the strings and deep in a dotted echo that
+         * answers it, and plays nothing by itself. (Until 2026-12-11 Slow Rock and Rock 2 held together, far back, and
+         * the 2600's ARP LEAD at full level in a quarter-note echo: the owner chose the drums of six takes and the lead
+         * of eleven, "it kind of screams") */
         .name = "AIRGLOW", .about = "BEGUINE LOW DRUMS, SWEEPS", .scene = AMB, .tempo = 126,
         .chord = {{nC, CH_MIN}, {nG, CH_MIN}, {nC, CH_MIN}, {nG, CH_MIN}, {nF, CH_MAJ}, {nC, CH_MIN}, {nF, CH_MIN}, {nG, CH_MAJ}},
         .strings = V_STRINGS, .octave = 1, .attack = 85, .release = 90, .depth = 100, .phaser = 35,
-        .lead = L_2600(P_ARP_LEAD), .bass = P_WARM_BASS, .rhythm = R_BEGUINE, .drums_off = D_HIGH, .extras_level = 70, .balance = 45, .fx = FXP_SWEEPS,
-        .strings_level = 84, .lead_level = 100, .bass_level = 18, .drums_level = 84, .box_level = 34, .wind_level = 40, .wind_colour = 50,
-        .hall = H_BIG_HALL, .reverb = 55, .lead_reverb = 50, .echo = E_4TH, .echo_feedback = 45, .echo_tone = 40, .echo_strings = 10, .echo_lead = 45,
+        .lead = L_SOFT, .bass = P_WARM_BASS, .rhythm = R_BEGUINE, .drums_off = D_HIGH, .extras_level = 70, .balance = 45, .fx = FXP_SWEEPS,
+        .strings_level = 84, .lead_level = 55, .bass_level = 18, .drums_level = 84, .box_level = 34, .wind_level = 40, .wind_colour = 50,
+        .hall = H_BIG_HALL, .reverb = 55, .lead_reverb = 50, .echo = E_8TH_DOT, .echo_feedback = 55, .echo_tone = 40, .echo_strings = 10, .echo_lead = 75,
         .motion = 50, .box_phaser = 6 },
     {   /* 4: the fast C minor pulse under low cellos, a quiet Rumba with its tambourine, the sample-and-hold lead */
         .name = "MAGNET", .about = "C MINOR PULSE, RUMBA", .scene = BAND, .tempo = 138, .sequence = Q_C_MIN_PULSE,

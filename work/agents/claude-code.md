@@ -836,3 +836,8 @@ to make a Oxigene or something "song" more or less ... a backing that is very si
 - The owner, of six takes: "5 is best" (the Beguine with its high percussion out, the drums forward). AIRGLOW starts
   that way now: R_BEGUINE, D_HIGH out, drums 84 (was Slow Rock and Rock 2 at 54); listen.py: drums 62.7 dB, 3 under
   the strings, peak 19730. 51.0 % in fm1-emu. The ambient film is on AIRGLOW and shows the part keys. crc 015b46d9.
+- The owner on AIRGLOW's lead: "it kind of screams in the ambient background". Measured: the 2600's ARP LEAD 3 dB
+  over the strings, a fifth of its energy over 2.5 kHz. Eleven takes; the owner: "go for 8": SOFT LEAD at 55 in a
+  dotted-eighth echo (feedback 55, the lead's send 75). AIRGLOW starts so. The film's phrases rewritten as long notes
+  falling by step ("more close to oxygene melodies ... maybe oxygene I or II"): the manner, not the record's notes,
+  and said so. crc b450dbdd.

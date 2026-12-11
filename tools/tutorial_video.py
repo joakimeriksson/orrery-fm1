@@ -156,11 +156,13 @@ else:
     key(39200, F, 300); key(41800, B, 300); key(44000, F + 1, 2200)
     say(47.2, 55.0, "FX twice more: echo and hall. SELECT picks the hall, KNOB1 the echo's repeats")
     press(47500, FX); press(48300, FX); turn(49800, SELECT, 3, 400); turn(52000, KNOB1, 2, 400)
-    say(55.2, 67.5, "GLO: the lead. Long notes over the strings")
+    # the lead's phrases: long notes that fall by step after a held high one, a quarter 476 ms, the dotted echo
+    # answering in the gaps. In the manner of the 1976 record's slow first parts; the notes are this script's own
+    say(55.2, 67.5, "GLO: the lead, soft, in its echo. Long notes over the strings")
     press(55500, GLO)
-    tune(at(13), [(C + 12, 2 * Q), (Eb + 12, 2 * Q), (G + 24, 4 * Q)])           # C minor
-    tune(at(14), [(F + 24, 2 * Q), (C + 12, 2 * Q), (Ab + 12, 4 * Q)])           # F minor
-    tune(at(15), [(G + 12, 2 * Q), (B + 12, 2 * Q), (D + 12, 4 * Q)])            # G
+    tune(at(13), [(G + 24, 3 * Q), (F + 24, Q), (Eb + 12, 2 * Q), (D + 12, Q), (C + 12, Q)])     # C minor
+    tune(at(14), [(F + 24, 3 * Q), (Eb + 12, Q), (C + 12, 2 * Q), (Ab + 12, 2 * Q)])             # F minor
+    tune(at(15), [(D + 12, 3 * Q), (C + 12, Q), (B + 12, 2 * Q), (G + 12, 2 * Q)])               # G
     say(67.7, 76.0, "SELECT: the run. One key plays a rise from itself")
     turn(67800, SELECT, 1)
     key(at(16) + 300, C, 1600); key(at(17) + 300, G, 1600)                       # C minor, G minor
@@ -169,8 +171,8 @@ else:
     press(76500, GLO); turn(78200, KNOB2, 4, 300); turn(81000, KNOB4, 4, 300)
     say(86.2, 98.0, "SELECT asks for a section. The LIFT brings everything in, harder")
     turn(86500, SELECT, 1)
-    tune(at(21), [(C + 12, 2 * Q), (Eb + 12, 2 * Q), (G + 24, 4 * Q)])           # C minor
-    tune(at(22), [(F + 24, 2 * Q), (C + 12, 2 * Q), (Ab + 12, 4 * Q)])           # F minor
+    tune(at(21), [(C + 12, 2 * Q), (Eb + 12, 2 * Q), (G + 24, 3 * Q), (F + 24, Q)])              # C minor
+    tune(at(22), [(Eb + 12, 2 * Q), (C + 12, 2 * Q), (Ab + 12, 4 * Q)])                          # F minor
     say(98.2, 108.0, "Hold FX and turn KNOB1: a filter closes over everything, and opens again")
     # (a click is 15 of the filter's 990: forty-four take it down to a third, dark but not gone)
     ev.append((99300, f"{FX}")); turn(100000, KNOB1, -44, 60); turn(103400, KNOB1, 44, 60); ev.append((106500, f"{FX}^"))
@@ -178,11 +180,12 @@ else:
     press(109000, SAVE)
     say(115.2, 126.0, "SELECT to the OUTRO: the strings and the air alone")
     turn(115500, SELECT, 1)
-    tune(at(29), [(Eb + 12, 2 * Q), (C + 12, 2 * Q), (G + 12, 4 * Q)])           # C minor
-    tune(at(30), [(F + 12, 6 * Q)])                                              # F minor
+    tune(at(29), [(Eb + 12, 3 * Q), (D + 12, Q), (C + 12, 4 * Q)])                               # C minor
+    tune(at(30), [(Ab + 12, 4 * Q), (F + 12, 4 * Q)])                                            # F minor
+    tune(at(31), [(G + 12, 5 * Q)])                                                              # G
     say(126.2, 133.5, "The sound of 1976, fifty years on")
-    press(129500, PLAY)
-    TOTAL = a.until or 134000
+    press(130200, PLAY)
+    TOTAL = a.until or 134500
 
 ev = sorted(e for e in ev if e[0] < TOTAL)
 keys = ",".join(f"{ms}:{what}" for ms, what in ev)

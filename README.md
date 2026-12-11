@@ -79,7 +79,7 @@ pages. A scene saved by an earlier build is not read (a scene's number meant ano
 | --- | --- | --- |
 | 1 **DRIFT** | ambient, C minor, 75 | the string ensemble through its slow phaser over a far Bossa Nova, droplets (through the box's phaser), a run up each chord |
 | 2 **PULSE** | band, E minor, 120 | the Eminent through its slow phaser, the root-and-octave bass, Rock 1, the 2600 lead |
-| 3 **AIRGLOW** | ambient, C minor, 126 | the string ensemble through its phaser, the bass holding each root, the Beguine's bass drum, conga and long bongo up front under its hi-hat (the high percussion left out), wind, noise sweeps through the box's phaser; the 2600's lead in a quarter-note echo |
+| 3 **AIRGLOW** | ambient, C minor, 126 | the string ensemble through its phaser, the bass holding each root, the Beguine's bass drum, conga and long bongo up front under its hi-hat (the high percussion left out), wind, noise sweeps through the box's phaser; the soft lead under the strings, deep in a dotted echo |
 | 4 **MAGNET** | band, C minor, 138 | the fast pulse under low cellos, a quiet Rumba, the sample-and-hold lead |
 | 5 **LASER** | ambient, E minor, 70 | the laser harp plays a slow phrase of its own on a dusk orchestra, rising to the relative major, a vast hall |
 | 6 **HIGH CLOUDS** | backing, A minor, 120 | the string ensemble through its phaser over Am9 Fmaj7 Dm9 Em7, two bars each; a bass that bounces root, fifth and seventh in sixteenths; Slow Rock and Rock 2 held together; the 2600's lead in a dotted echo |
