@@ -1,0 +1,1656 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORRERY: the manual</title>
+<meta name="description" content="The manual of ORRERY 2.0, a band in one module for fm1-dock on the FM-1 and the SMK-37.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Michroma&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<nav class="top"><a class="name" href="./">ORRERY</a><a href="./#hear">Hear it</a><a href="./#install">Install it</a>
+<a href="https://github.com/joakimeriksson/orrery-fm1/releases/tag/v2.0.0">Download 2.0</a></nav>
+<article class="manual">
+<h1 id="orrery-the-manual">ORRERY: the manual</h1>
+<p>ORRERY is a small band in one module: strings, a lead, a bass, drums and a box of background effects, with an echo
+and a reverb around them. You pick a scene, press PLAY, and play the lead over it. Everything in a scene can be
+changed, and this manual says where.</p>
+<p>Every picture here is the module's own screen, taken in the emulator.</p>
+<ul>
+<li><a href="#start-in-a-minute">Start in a minute</a></li>
+<li><a href="#the-panel">The panel</a></li>
+<li><a href="#where-do-i-change-it">Where do I change it?</a> (the quick answer to most questions)</li>
+<li><a href="#scenes">Scenes</a></li>
+<li><a href="#playing">Playing</a></li>
+<li>The sounds: <a href="#strings-edit">strings</a>, <a href="#lead-glo">lead</a>, <a href="#bass-env">bass</a>, <a href="#drums-lfo">drums</a>, <a href="#chords-seq">chords</a></li>
+<li>Your own notes: <a href="#steps-seq-twice">the step sequencer</a> and <a href="#song-seq-three-times">the song</a></li>
+<li>A backing: <a href="#the-bass-of-a-backing-seq-twice">its bass</a>, <a href="#sections-of-a-backing-seq-three-times">its sections</a>,
+  <a href="#a-backing-of-your-own">one of your own from nothing</a></li>
+<li>The effects: <a href="#mix-fx">mix</a>, <a href="#parts-fx-twice">parts</a>, <a href="#effect-sequence-fx-three-times">effect sequence</a>,
+  <a href="#echo-and-hall-fx-four-times">echo and hall</a>, <a href="#fx-held-the-sweep-and-the-phasers">sweep and phasers</a></li>
+<li><a href="#saving">Saving</a></li>
+<li><a href="#on-an-smk-37">On an SMK-37</a> and <a href="#midi">MIDI</a></li>
+<li><a href="#lists">Lists</a>: every sound, rhythm, hall and pattern</li>
+<li><a href="#what-it-cannot-do">What it cannot do</a></li>
+</ul>
+<h2 id="start-in-a-minute">Start in a minute</h2>
+<ol>
+<li>Open fm1-dock's list with <strong>HOME</strong> (from a module that has its own panel, hold it about two seconds), turn
+   <strong>PRESETS</strong> to ORRERY and press <strong>HOME</strong> again.</li>
+<li>Turn <strong>PRESETS</strong> to a scene. A banner names it for two seconds.</li>
+<li>Press <strong>PLAY</strong>. The scene plays by itself.</li>
+<li>Play the keys: on most pages they are the lead. <strong>OCT−</strong> and <strong>OCT+</strong> move them an octave.</li>
+<li>Press <strong>FX</strong> for the mix: KNOB1..4 are the levels of the strings, the lead, the bass and the drums.</li>
+</ol>
+<p><img alt="The banner that names a scene" src="docs/manual/banner.png" /></p>
+<h2 id="the-panel">The panel</h2>
+<p><img alt="The whole panel, on the LEAD page" src="docs/manual/panel.png" /></p>
+<p>The screen's top line is the scene and its tempo (RUN while it plays). The second line is the page you are on. Under
+that are the four knobs' names and values, and the bottom lines say what SELECT, ALGORITHM and the keys do on that
+page: read them, they change with the page.</p>
+<p>The lamps say the same. <strong>Lit</strong> is what is on: the button of the page you are on, PLAY while the scene runs, REC
+while the latch is set, SEL while a part is heard alone, a key while you hold it. <strong>A dim glow</strong> is what you can
+press. On the DRUMS page the rhythm's keys are lit, the other rhythm keys and the three extras glow, and OCT- or
+OCT+ is lit for lever A or B. While a section or a key change waits for the bar line, PLAY blinks on the beat.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>EDIT</strong>, <strong>GLO</strong>, <strong>ENV</strong>, <strong>LFO</strong></td>
+<td>open the STRINGS, LEAD, BASS and DRUMS pages. <strong>GLO</strong> again is the PLAY page</td>
+</tr>
+<tr>
+<td><strong>SEQ</strong></td>
+<td>CHORDS, then round: STEPS (your own sequences) and SONG (their order). In a BACKING scene: CHORDS, the bass's patterns, SECTIONS</td>
+</tr>
+<tr>
+<td><strong>FX</strong></td>
+<td>the effect pages, round: MIX, PARTS, FX SEQ, ECHO. Held, it is a shift key (see <a href="#fx-held-the-sweep-and-the-phasers">FX held</a>)</td>
+</tr>
+<tr>
+<td><strong>KNOB1..4</strong></td>
+<td>the four values named on the screen</td>
+</tr>
+<tr>
+<td><strong>ALGORITHM</strong></td>
+<td>the page's main choice: usually which sound</td>
+</tr>
+<tr>
+<td><strong>SELECT</strong></td>
+<td>the page's second choice (a run, a sequence, a hall ...)</td>
+</tr>
+<tr>
+<td><strong>PRESETS</strong></td>
+<td>the scene, on every page</td>
+</tr>
+<tr>
+<td><strong>PLAY</strong></td>
+<td>start and stop</td>
+</tr>
+<tr>
+<td><strong>SEL</strong></td>
+<td>on a sound's page (and FX SEQ), solo that part; again brings everyone back. On PARTS it has another job</td>
+</tr>
+<tr>
+<td><strong>ARP</strong></td>
+<td>all notes off. On STEPS it writes a rest; on FX SEQ it has another job</td>
+</tr>
+<tr>
+<td><strong>REC</strong></td>
+<td>LATCH: the keys set chords instead of playing (see <a href="#chords-seq">chords</a>). On a backing's bass page: play the bass in</td>
+</tr>
+<tr>
+<td><strong>OCT−</strong>, <strong>OCT+</strong></td>
+<td>the keys' octave. On DRUMS they are the rhythm lever. On a backing's bass and SECTIONS pages OCT− takes the last change back</td>
+</tr>
+<tr>
+<td><strong>SAVE</strong></td>
+<td>save every scene now (see <a href="#saving">saving</a>)</td>
+</tr>
+<tr>
+<td><strong>HOME</strong> held (a second and a half)</td>
+<td>back to fm1-dock's list</td>
+</tr>
+</tbody>
+</table>
+<h2 id="where-do-i-change-it">Where do I change it?</h2>
+<table>
+<thead>
+<tr>
+<th>I want to change ...</th>
+<th>Go to</th>
+<th>Turn</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>which scene plays</td>
+<td>any page</td>
+<td>PRESETS</td>
+</tr>
+<tr>
+<td>how loud a part is</td>
+<td>FX (MIX)</td>
+<td>KNOB1 strings, KNOB2 lead, KNOB3 bass, KNOB4 drums</td>
+</tr>
+<tr>
+<td>how loud the effects box or the wind is</td>
+<td>FX twice (PARTS)</td>
+<td>KNOB3 box, KNOB1 wind</td>
+</tr>
+<tr>
+<td>the tempo</td>
+<td>ENV (BASS) or LFO (DRUMS)</td>
+<td>KNOB3 on BASS, KNOB1 on DRUMS</td>
+</tr>
+<tr>
+<td>the lead's sound</td>
+<td>GLO (LEAD)</td>
+<td>ALGORITHM</td>
+</tr>
+<tr>
+<td>the strings' sound</td>
+<td>EDIT (STRINGS)</td>
+<td>ALGORITHM</td>
+</tr>
+<tr>
+<td>the bass's sound, or its line</td>
+<td>ENV (BASS)</td>
+<td>ALGORITHM the sound, SELECT the line</td>
+</tr>
+<tr>
+<td>the rhythm</td>
+<td>LFO (DRUMS)</td>
+<td>ALGORITHM, or press a white key (hold one, press another: both)</td>
+</tr>
+<tr>
+<td>a chord</td>
+<td>SEQ (CHORDS)</td>
+<td>SELECT the chord, KNOB1 its root, KNOB2 its kind. Or REC, and hold the chord's keys</td>
+</tr>
+<tr>
+<td>how much reverb</td>
+<td>FX (MIX)</td>
+<td>ALGORITHM. The lead's own: ALGORITHM on PARTS</td>
+</tr>
+<tr>
+<td>which hall</td>
+<td>FX four times (ECHO)</td>
+<td>SELECT</td>
+</tr>
+<tr>
+<td>the echo's time</td>
+<td>FX four times (ECHO)</td>
+<td>ALGORITHM (OFF to switch it off)</td>
+</tr>
+<tr>
+<td>how much echo a part gets</td>
+<td>FX four times (ECHO)</td>
+<td>KNOB3 strings, KNOB4 lead</td>
+</tr>
+<tr>
+<td>the strings' phaser</td>
+<td>EDIT (STRINGS)</td>
+<td>KNOB4</td>
+</tr>
+<tr>
+<td>a phaser on the lead or the effects box</td>
+<td>any page</td>
+<td>hold FX, KNOB3 the lead's, KNOB4 the box's</td>
+</tr>
+<tr>
+<td>a filter sweep over everything</td>
+<td>any page</td>
+<td>hold FX, KNOB1 (KNOB2 its resonance)</td>
+</tr>
+<tr>
+<td>what plays by itself in the background</td>
+<td>FX twice (PARTS)</td>
+<td>the SEL button, round</td>
+</tr>
+<tr>
+<td>which background effects play, and when</td>
+<td>FX three times (FX SEQ)</td>
+<td>ALGORITHM a ready pattern, or edit events</td>
+</tr>
+<tr>
+<td>a run of notes from each key</td>
+<td>GLO (LEAD)</td>
+<td>SELECT</td>
+</tr>
+<tr>
+<td>a melody or riff of my own</td>
+<td>SEQ twice (STEPS)</td>
+<td>press the keys, one note a step; KNOB4 switches it on</td>
+</tr>
+<tr>
+<td>the order my sequences play in</td>
+<td>SEQ three times (SONG)</td>
+<td>SELECT a slot, KNOB1 its sequence</td>
+</tr>
+<tr>
+<td>the bass line of a backing</td>
+<td>SEQ twice (BASS A), in a BACKING scene</td>
+<td>press the keys, one note a step</td>
+</tr>
+<tr>
+<td>which parts play in INTRO, MAIN, LIFT, OUTRO</td>
+<td>SEQ three times (SECTIONS), in a BACKING scene</td>
+<td>SELECT the section, the white keys its parts</td>
+</tr>
+<tr>
+<td>a backing of my own from nothing</td>
+<td>PRESETS to 16 BLANK</td>
+<td>chords, then bass, rhythm, sections</td>
+</tr>
+</tbody>
+</table>
+<h2 id="scenes">Scenes</h2>
+<p>A scene is a whole setting: the key and chords, every sound, the rhythm, the levels, the echo and the hall. There are
+sixteen. <strong>PRESETS</strong> goes round them on any page.</p>
+<p>Scenes are of three kinds, and the kind is fixed for each:</p>
+<ul>
+<li><strong>AMBIENT</strong> scenes play eight chords, two bars each, over a held bass. Nothing drives them, so they suit slow
+  playing. The wind and the background parts belong to these.</li>
+<li><strong>BAND</strong> scenes play a bass line from the ARP 2600's sequencer with a chord on each of its links, and a rhythm.</li>
+<li><strong>BACKING</strong> scenes (6 to 10, 15 and the empty 16) are made to solo over. Four chords go round, one or two bars each. The strings hold
+  each chord and keep the notes two chords share. The bass plays a line of its own that follows the chords: change
+  a chord and the bass changes with it. You can write that line yourself, and say which parts each section plays
+  (see <a href="#the-bass-of-a-backing-seq-twice">the bass</a> and <a href="#sections-of-a-backing-seq-three-times">sections</a>).
+  The rhythm machine, the wind and the effects box play along.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Scene</th>
+<th>Kind</th>
+<th>What you hear</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>DRIFT</td>
+<td>ambient</td>
+<td>phased strings over a far Bossa Nova, droplets</td>
+</tr>
+<tr>
+<td>2</td>
+<td>PULSE</td>
+<td>band</td>
+<td>strings, the root-and-octave bass, Rock 1, a 2600 lead</td>
+</tr>
+<tr>
+<td>3</td>
+<td>AIRGLOW</td>
+<td>ambient</td>
+<td>C minor, 126: phased strings, the Beguine's low drums and hi-hat up front, wind and noise sweeps; the bass holds each root</td>
+</tr>
+<tr>
+<td>4</td>
+<td>MAGNET</td>
+<td>band</td>
+<td>a C minor pulse, Rumba, the sample-and-hold lead</td>
+</tr>
+<tr>
+<td>5</td>
+<td>LASER</td>
+<td>ambient</td>
+<td>the laser harp playing a phrase, a vast hall</td>
+</tr>
+<tr>
+<td>6</td>
+<td>HIGH CLOUDS</td>
+<td>backing</td>
+<td>A minor, 120: phased strings, a bouncing bass, Slow Rock and Rock 2 together</td>
+</tr>
+<tr>
+<td>7</td>
+<td>OPEN WATER</td>
+<td>backing</td>
+<td>D minor, 85: deep phased strings, a sparse bass, Rumba and Bossa Nova far back, waves and gulls</td>
+</tr>
+<tr>
+<td>8</td>
+<td>EVENING HORIZON</td>
+<td>backing</td>
+<td>A minor, 85: low cellos, a plucked pulse that never stops, a rhythm barely there</td>
+</tr>
+<tr>
+<td>9</td>
+<td>NIGHT TRANSIT</td>
+<td>backing</td>
+<td>E minor, 125: a chord a bar, a driving bass, Rock 3, bright violins</td>
+</tr>
+<tr>
+<td>10</td>
+<td>BLUE ATMOSPHERE</td>
+<td>backing</td>
+<td>C minor, 65: no pulse at all. A pad in a vast hall, wind; the bass comes only in the LIFT</td>
+</tr>
+<tr>
+<td>11</td>
+<td>NEON</td>
+<td>ambient</td>
+<td>a brass that swells, night rain, thunder</td>
+</tr>
+<tr>
+<td>12</td>
+<td>DAWN</td>
+<td>ambient</td>
+<td>a major key, vibes, birds</td>
+</tr>
+<tr>
+<td>13</td>
+<td>TEMPLE</td>
+<td>ambient</td>
+<td>five notes, a pan flute, a gong</td>
+</tr>
+<tr>
+<td>14</td>
+<td>ICE</td>
+<td>ambient</td>
+<td>open fifths, chimes, wind</td>
+</tr>
+<tr>
+<td>15</td>
+<td>WIDE SKY</td>
+<td>backing</td>
+<td>D major, 68: a steady root pulse under slow major chords, a slow bell line, a cathedral. The keys play a brass that swells</td>
+</tr>
+<tr>
+<td>16</td>
+<td>BLANK</td>
+<td>backing</td>
+<td>nothing yet: no chords, no bass, no rhythm. Yours to write (see <a href="#a-backing-of-your-own">a backing of your own</a>)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>1 to 10</strong> are in the manner of the French electronic records of the late seventies: the string ensemble through
+its phaser, the rhythm machine (often with two keys held), the 2600's bass lines and its lead in a dotted echo, and
+drops, sweeps and waves from the effects box. <strong>11 to 15</strong> are in the manner of the Greek ones of the same years:
+no rhythm machine, slow harmony in a long hall, and a voice that swells or rings (brass, vibes, a flute, chimes).
+<strong>16</strong> is empty. None is a copy of a record.</p>
+<p>What you change in a scene stays with it while the unit is on. See <a href="#saving">saving</a> for keeping it.</p>
+<h2 id="playing">Playing</h2>
+<p>What the keys play depends on the page:</p>
+<table>
+<thead>
+<tr>
+<th>Page</th>
+<th>The keys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LEAD, MIX, ECHO</td>
+<td>the lead</td>
+</tr>
+<tr>
+<td>STRINGS, CHORDS</td>
+<td>the strings</td>
+</tr>
+<tr>
+<td>BASS</td>
+<td>the bass</td>
+</tr>
+<tr>
+<td>DRUMS</td>
+<td>not notes: the white keys choose a rhythm (see <a href="#drums-lfo">drums</a>)</td>
+</tr>
+<tr>
+<td>PARTS</td>
+<td>the effects box: runs and single sounds (see <a href="#parts-fx-twice">parts</a>)</td>
+</tr>
+<tr>
+<td>FX SEQ</td>
+<td>set the note of the event under the cursor</td>
+</tr>
+<tr>
+<td>STEPS</td>
+<td>write the note at the cursor (and play it)</td>
+</tr>
+<tr>
+<td>SONG</td>
+<td>the lead</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>OCT−</strong> and <strong>OCT+</strong> move the keys an octave; the LEAD page says where they start (KEYS FROM F4).</li>
+<li><strong>SEL</strong> solos the part of the page you are on; the top of the screen says SOLO and its name. <strong>SEL</strong> again ends it.</li>
+<li><strong>ARP</strong> stops every note.</li>
+<li>MIDI notes from outside always play the lead.</li>
+</ul>
+<h2 id="strings-edit">Strings (EDIT)</h2>
+<p><img alt="The STRINGS page" src="docs/manual/strings.png" /></p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALGORITHM</td>
+<td>the voice: four registrations of the string machine (STRINGS, CELLO, VIOLIN, FULL), then fourteen pads</td>
+</tr>
+<tr>
+<td>KNOB1</td>
+<td>ATTACK: how slowly a chord comes in</td>
+</tr>
+<tr>
+<td>KNOB2</td>
+<td>RELEASE: how long it rings after</td>
+</tr>
+<tr>
+<td>KNOB3</td>
+<td>CHORUS: the ensemble effect's depth (0 is OFF)</td>
+</tr>
+<tr>
+<td>KNOB4</td>
+<td>PHASER: the strings' own phaser (0 is OFF)</td>
+</tr>
+</tbody>
+</table>
+<p>The screen also shows COLOR ON. That is the phaser's colour switch; it cannot be changed from the panel in this
+version (the screen's FX COLOR hint is left over).</p>
+<p>With a pad chosen the knobs are the pad's own: ATTACK, RELEASE, DEPTH and TONE.</p>
+<p><img alt="The STRINGS page with a pad" src="docs/manual/strings-pad.png" /></p>
+<p>The strings' octave and level are on the <a href="#chords-seq">CHORDS</a> page (KNOB3 and KNOB4), and the level is also KNOB1 on
+MIX.</p>
+<h2 id="lead-glo">Lead (GLO)</h2>
+<p><img alt="The LEAD page" src="docs/manual/lead.png" /></p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALGORITHM</td>
+<td>the sound: one of a hundred, numbered on the screen (0/99 SOFT LEAD)</td>
+</tr>
+<tr>
+<td>SELECT</td>
+<td>the run: OFF, or a rise of notes from each key you press</td>
+</tr>
+<tr>
+<td>KNOB1</td>
+<td>CUTOFF: darker or brighter than the sound's own</td>
+</tr>
+<tr>
+<td>KNOB2</td>
+<td>RESO: the filter's resonance</td>
+</tr>
+<tr>
+<td>KNOB3</td>
+<td>GLIDE: how slowly it slides from note to note</td>
+</tr>
+<tr>
+<td>KNOB4</td>
+<td>LEVEL</td>
+</tr>
+</tbody>
+</table>
+<p>The hundred sounds are four instruments in one list (all named in <a href="#the-lead-sounds">the lists</a>):</p>
+<ul>
+<li><strong>0 SOFT LEAD</strong> and <strong>2 .. 11</strong>: the ARP 2600. CUTOFF, RESO and GLIDE work on these.</li>
+<li><strong>1 LASER HARP</strong> and <strong>12 .. 90</strong>: the Synthex's own sounds. They take only LEVEL: the other three knobs do nothing.</li>
+<li><strong>91 .. 99</strong>: the harmonic voice (plucks, bells, pipes, a combo organ). Also LEVEL only.</li>
+</ul>
+<p><strong>The run.</strong> With SELECT off OFF, a key plays a rise from itself, two octaves up, and holds the top note while you
+hold the key. PENTA uses the chord's five-note scale, SCALE its whole scale, CHORD only the chord's notes. FAST is a
+quick sweep; 1/16 keeps time with the tempo.</p>
+<p>A phaser for the lead is on <a href="#fx-held-the-sweep-and-the-phasers">FX held</a>, its echo on <a href="#echo-and-hall-fx-four-times">ECHO</a>
+(or KNOB4 on PARTS), its reverb on <a href="#parts-fx-twice">PARTS</a> (ALGORITHM).</p>
+<h2 id="play-glo-twice">Play (GLO twice)</h2>
+<p><img alt="The PLAY page" src="docs/manual/play.png" /></p>
+<p>The page to perform from. The keys play the lead here, as on most pages. It works in every scene; the backings
+are made for it.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SELECT</td>
+<td>the SECTION to go to: INTRO, MAIN, LIFT, OUTRO</td>
+</tr>
+<tr>
+<td>ALGORITHM</td>
+<td>the KEY, a semitone a click (not in BAND scenes, whose bass line has its own key)</td>
+</tr>
+<tr>
+<td>KNOB1</td>
+<td>INTENSITY: the drums up or down, the bass half as far, the strings a little the other way</td>
+</tr>
+<tr>
+<td>KNOB2</td>
+<td>MOVEMENT: how far the slow filter sweeps go, and in an AMBIENT scene how deep the strings swell (the same value as MOTION on the MIX page)</td>
+</tr>
+<tr>
+<td>KNOB3</td>
+<td>BRIGHTNESS: how open the bass's filter and the strings' filter are</td>
+</tr>
+<tr>
+<td>KNOB4</td>
+<td>SPACE: more or less reverb and echo on the strings and the lead</td>
+</tr>
+<tr>
+<td>SEL</td>
+<td>the four knobs back to where the scene has them</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Sections.</strong> A section is the same scene played with some of it left out:</p>
+<table>
+<thead>
+<tr>
+<th>Section</th>
+<th>What plays</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>INTRO</td>
+<td>strings, wind and the effects box</td>
+</tr>
+<tr>
+<td>MAIN</td>
+<td>everything. PLAY always starts here unless you chose another first</td>
+</tr>
+<tr>
+<td>LIFT</td>
+<td>everything, harder: the tambourine joins and the bass opens</td>
+</tr>
+<tr>
+<td>OUTRO</td>
+<td>strings, wind and the effects box again</td>
+</tr>
+</tbody>
+</table>
+<p>BLUE ATMOSPHERE has its own: its MAIN has no bass, its LIFT brings one in, its OUTRO is the pad alone.</p>
+<p>A section and a key change never cut in: they wait for <strong>the next bar line</strong>. Until then the screen shows what is
+waiting (<code>MAIN &gt; LIFT</code>, <code>KEY A MIN &gt; B MIN</code>) and the PLAY light blinks on the beat. Turn back before the line and
+nothing happens. A turn in the last beat of a bar lands a bar later. Bass and drums that were out come back on the
+line's first note, and the strings keep sounding through the change. The row of names under the key shows which
+layers the section plays; the number at the right is the bar of the loop and the beat.</p>
+<p>The key moves the scene's chords, so it is kept with the scene like any other change. The keys you play are not
+transposed. The section is not kept: a scene starts in MAIN.</p>
+<p>INTENSITY, BRIGHTNESS and SPACE are offsets, from -50 to +50, on top of the scene's own settings. At 0 the scene
+sounds as it was made. MOVEMENT is 0 to 100. All four are kept with the scene. From a quiet start: INTENSITY down
+and INTRO; then MAIN, INTENSITY up, MOVEMENT and BRIGHTNESS over a few bars, SPACE last; <strong>SEL</strong> puts all four back.</p>
+<p>In a BACKING scene you can change what each section plays, and have the sections follow one another by
+themselves: see <a href="#sections-of-a-backing-seq-three-times">sections</a>.</p>
+<h2 id="bass-env">Bass (ENV)</h2>
+<p><img alt="The BASS page" src="docs/manual/bass.png" /></p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALGORITHM</td>
+<td>the sound: ten ARP 2600 patches (P1 .. P10)</td>
+</tr>
+<tr>
+<td>SELECT</td>
+<td>the line it plays: eight sequences (S1 .. S8). BAND scenes only. A sequence brings its own tempo</td>
+</tr>
+<tr>
+<td>KNOB1</td>
+<td>CUTOFF</td>
+</tr>
+<tr>
+<td>KNOB2</td>
+<td>SWEEP: shown as "--". It does nothing in this version</td>
+</tr>
+<tr>
+<td>KNOB3</td>
+<td>TEMPO, 40 .. 240, for the whole scene</td>
+</tr>
+<tr>
+<td>KNOB4</td>
+<td>LEVEL</td>
+</tr>
+</tbody>
+</table>
+<p>In an AMBIENT scene the bass holds the chord's root and there is no line to choose; the keys play it on this page.</p>
+<p>In a BACKING scene the page shows what the bass plays, a letter a step: R the root, 3, 5 and 7 the chord's other
+notes, 8 the octave, + a note that is not in the chord, - a rest. <strong>SEQ</strong> twice opens the page where you write it.
+KNOB2 is <strong>SWING</strong> there: 50 is straight; up to 75 the second of each pair of the bass's steps comes later. The
+drums stay as the rhythm machine plays them.</p>
+<h2 id="drums-lfo">Drums (LFO)</h2>
+<p><img alt="The DRUMS page" src="docs/manual/drums.png" /></p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALGORITHM</td>
+<td>one of the twenty rhythms</td>
+</tr>
+<tr>
+<td>the white keys</td>
+<td>the first ten from the left each choose a rhythm; the lit key again means no rhythm. <strong>Hold one and press another: both play together</strong></td>
+</tr>
+<tr>
+<td>OCT−, OCT+</td>
+<td>the lever: A or B. Each white key has a rhythm for each</td>
+</tr>
+<tr>
+<td>F#, G#, A# (the first three black keys)</td>
+<td>tambourine, guiro and quijada on and off</td>
+</tr>
+<tr>
+<td>C#, D#, F#, G#, A# (the next five black keys)</td>
+<td>the machine's parts out and back: BASS (the bass drum), SNARE, HATS (hi-hat and cymbals), LOW (conga, long bongo), HIGH (short bongo, claves, cowbell). The screen names them: white plays, grey is out</td>
+</tr>
+<tr>
+<td>KNOB1</td>
+<td>TEMPO</td>
+</tr>
+<tr>
+<td>KNOB2</td>
+<td>LEVEL</td>
+</tr>
+<tr>
+<td>KNOB3</td>
+<td>BALANCE: from the dark drums to the bright ones</td>
+</tr>
+<tr>
+<td>KNOB4</td>
+<td>EXTRAS: the level of the tambourine, guiro and quijada</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Parts out.</strong> A busy rhythm is mostly its top: the Beguine has forty-seven hits a bar, and thirty-one of them are
+the hi-hat, the short bongo and the claves. Take HATS and HIGH out and its bottom plays alone: the bass drum, the
+conga and the long bongo. The machine this is after had no such switches (its own way to the bottom is BALANCE,
+turned down); these are the module's. They are kept with the scene. Scene 3 starts with HIGH out.</p>
+<p><strong>Two rhythms at once.</strong> Hold a rhythm's key and press another: the two play together, their hits on the same drum
+voices, as when two keys of the machine this is after are held down (the trick those records used). More keys add
+the same way. A key pressed by itself goes back to one rhythm. Both keys take the lever's side, A or B. The rhythms
+by key are in <a href="#the-rhythms">the lists</a>.</p>
+<p>A rhythm in three (Slow Rock, March 6/8, the waltzes) sets the bar for everything held with it: twelve steps, as the
+machine's counter does. A four-four rhythm held with one loses its last four steps. Scene 6 starts with Slow Rock
+and Rock 2 held together this way (lever B, keys 6 and 7); lever A on the same two keys is Bossanova and Rock 1.</p>
+<h2 id="chords-seq">Chords (SEQ)</h2>
+<p><img alt="The CHORDS page" src="docs/manual/chords.png" /></p>
+<p>The row of boxes is the scene's chords. The one playing is lit while the scene runs.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SELECT</td>
+<td>move to a chord</td>
+</tr>
+<tr>
+<td>ALGORITHM</td>
+<td>move to a chord too. In a BACKING scene: BARS, one or two for every chord, from the next bar line</td>
+</tr>
+<tr>
+<td>KNOB1</td>
+<td>ROOT: its note</td>
+</tr>
+<tr>
+<td>KNOB2</td>
+<td>KIND: none, MIN, MAJ, MIN7, MAJ7, SUS2, SUS4, 5TH, MIN9, ADD9</td>
+</tr>
+<tr>
+<td>KNOB3</td>
+<td>OCTAVE: the strings' octave, 0 .. 4</td>
+</tr>
+<tr>
+<td>KNOB4</td>
+<td>STRINGS: their level</td>
+</tr>
+<tr>
+<td>REC</td>
+<td>LATCH: while it is lit, the keys set the chosen chord. One key is its root (a minor chord if there was none). Hold a chord's keys and it is read whole</td>
+</tr>
+</tbody>
+</table>
+<p>An AMBIENT scene plays all eight, two bars each. A BAND scene plays as many as its bass sequence has links (two or
+four); the rest are grey. A BACKING scene plays the first four.</p>
+<p>MIN9 and ADD9 are played with four notes: root, third, seventh and ninth; root, third, fifth and ninth.</p>
+<p><strong>A chord from the keys.</strong> With REC lit, hold the notes of a chord in any order and any inversion: C E G is C MAJ,
+and so is E G C. The module knows the ten kinds in the list; a seventh or a ninth may be played without its fifth.
+Keys that make none of them set the lowest key as the root and leave the kind. Stopped, you hear the chord on the
+strings. Then SELECT to the next chord.</p>
+<h2 id="steps-seq-twice">Steps (SEQ twice)</h2>
+<p><img alt="The STEPS page" src="docs/manual/steps.png" /></p>
+<p>This is a step sequencer for your own notes. Each AMBIENT and BAND scene has four sequences, <strong>A to D</strong>, of sixteen
+steps each. They play on the lead's sound, in time with the scene, and you can still play the keys over them. (In a
+BACKING scene SEQ twice is <a href="#the-bass-of-a-backing-seq-twice">the bass</a> instead, and SEQ three times its sections.)</p>
+<p><strong>To write one:</strong> press the keys. Each key writes its note at the blue box and moves on to the next step; <strong>ARP</strong>
+writes a rest. Then turn <strong>KNOB4</strong> to ON and press <strong>PLAY</strong>. The orange box is the step playing.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the keys</td>
+<td>write a note at the cursor and move on (you hear it)</td>
+</tr>
+<tr>
+<td>ARP</td>
+<td>write a rest and move on</td>
+</tr>
+<tr>
+<td>SELECT</td>
+<td>move the cursor to a step</td>
+</tr>
+<tr>
+<td>ALGORITHM</td>
+<td>which sequence: A, B, C or D</td>
+</tr>
+<tr>
+<td>KNOB1</td>
+<td>NOTE: the step's note, a semitone a click</td>
+</tr>
+<tr>
+<td>KNOB2</td>
+<td>TIE: joined to the step before. The same note is held on (shown as =); another note is slid to</td>
+</tr>
+<tr>
+<td>KNOB3</td>
+<td>STEP: how long a step is, for this sequence: 1/16 (the sequence is one bar), 1/8 (two bars) or 1/4 (four)</td>
+</tr>
+<tr>
+<td>KNOB4</td>
+<td>SONG: ON and the sequences play; OFF and the lead is yours alone</td>
+</tr>
+</tbody>
+</table>
+<p>Turning SONG on for the first time puts the sequence you are on into the song, so one sequence simply loops. In an
+AMBIENT scene your sequences take the place of the lead's own phrase.</p>
+<p>The sequence plays whatever the lead's sound is: choose it on the <a href="#lead-glo">LEAD</a> page. A sound that plays one
+note at a time (the ARP 2600's) is shared between the sequence and your keys; the Synthex's and the harmonic voice's
+play both.</p>
+<h2 id="the-bass-of-a-backing-seq-twice">The bass of a backing (SEQ twice)</h2>
+<p><img alt="A backing's bass page" src="docs/manual/bassline.png" /></p>
+<p>A BACKING scene's bass plays a pattern of sixteen steps (a bar) or eight (half a bar), round and round, on whatever
+chord is sounding. There are two patterns, <strong>A</strong> and <strong>B</strong>; the factory's line is A, and B is empty until you write
+or copy into it. Which one plays is the section's choice (MAIN plays A unless you say otherwise).</p>
+<p><strong>To write one:</strong> press the keys. Each key writes its note at the blue box and moves on to the next step; <strong>ARP</strong>
+writes a rest. You can do it while the scene plays: a step you write is heard the next time the pattern comes to
+it, and nothing else stops. With the scene stopped, each key you press is heard on the bass.</p>
+<p><strong>To play it in:</strong> press <strong>REC</strong> (it lights), then PLAY. Now a key is written where the bar is at that moment, to
+the nearest step, and the cursor stays where it was. What was on the other steps stays. REC again ends it.</p>
+<p><strong>The notes follow the chords.</strong> The screen names the notes as they sound on one chord: the one playing now or,
+stopped, the one under the cursor of the CHORDS page. A note of that chord is kept by its place in it. Write an E
+over A MIN9 and it is kept as the fifth, so it is a C when F MAJ7 plays. A note that is not in the chord (a B over
+A MIN9) is kept as so many semitones over the root, and moves with the root. The line under the boxes says which:
+<code>5TH OF A MIN9</code>, or <code>+2 OVER A MIN9</code>.</p>
+<p><strong>Which key is which.</strong> Counting from the left of the keyboard, the first key of the chord's root is the root, at
+the bass's own pitch. The keys to its right go up two octaves from there. The keys to its left are the same notes
+as the keys an octave to their right.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the keys</td>
+<td>write a note at the cursor and move on (with REC lit and the scene playing: where the bar is)</td>
+</tr>
+<tr>
+<td>ARP</td>
+<td>write a rest and move on</td>
+</tr>
+<tr>
+<td>SELECT</td>
+<td>move the cursor to a step</td>
+</tr>
+<tr>
+<td>ALGORITHM</td>
+<td>the pattern: A or B. The page's name says which</td>
+</tr>
+<tr>
+<td>KNOB1</td>
+<td>NOTE: the step's note, a semitone a click. One click under the root is a rest</td>
+</tr>
+<tr>
+<td>KNOB2</td>
+<td>MARK: nothing, TIE (joined to the step before: the same note is held on, shown as =; another is slid to), ACCENT (played harder, shown in cream), or BOTH</td>
+</tr>
+<tr>
+<td>KNOB3</td>
+<td>GATE: how long the bass's notes last, 10 to 100 percent of a step. One value for both patterns</td>
+</tr>
+<tr>
+<td>KNOB4</td>
+<td>STEPS: 16 or 8. An eight-step pattern plays twice a bar; its other eight steps are kept, dimmed</td>
+</tr>
+<tr>
+<td>OCT−</td>
+<td>take the last change back. Changes made within two seconds of each other go back together. Again: forward</td>
+</tr>
+<tr>
+<td>OCT+</td>
+<td>copy the other pattern into this one</td>
+</tr>
+<tr>
+<td>REC</td>
+<td>play it in (above)</td>
+</tr>
+<tr>
+<td>SEL</td>
+<td>solo the bass; again brings everyone back</td>
+</tr>
+</tbody>
+</table>
+<p>The orange box is the step playing, when the pattern on the page is the one that plays. The patterns are kept with
+the scene (see <a href="#saving">saving</a>). A BACKING scene has no sequences or song of the lead's: the lead is left to your
+hands.</p>
+<h2 id="sections-of-a-backing-seq-three-times">Sections of a backing (SEQ three times)</h2>
+<p><img alt="The SECTIONS page" src="docs/manual/sections.png" /></p>
+<p>Here you say what INTRO, MAIN, LIFT and OUTRO are in this scene, and whether they follow one another by
+themselves.</p>
+<p><strong>A section.</strong> SELECT moves the blue frame to one of the four (the orange name is the one playing). The white
+keys from the left switch its parts in and out:</p>
+<table>
+<thead>
+<tr>
+<th>White key</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 .. 4</td>
+<td>STRINGS, BASS, DRUMS, AIR (the wind and the effects box): in or out</td>
+</tr>
+<tr>
+<td>5</td>
+<td>the bass's pattern: A or B</td>
+</tr>
+<tr>
+<td>7</td>
+<td>the tambourine: on or off</td>
+</tr>
+</tbody>
+</table>
+<p>KNOB1 is the section's <strong>ENERGY</strong>, -60 to +60: the drums' and the bass's level and how open the bass is, on top of
+the scene's. A section you have touched is yours from then on (its name turns white); the others stay the
+factory's. What you change in the section that is playing is heard at once.</p>
+<p><strong>The order.</strong> A row of up to eight entries, each a section and how many times it goes round the chords:
+<code>I1 M4 L2 M2 O1</code> is INTRO once, MAIN four times, LIFT twice, MAIN twice, OUTRO once, and then from the start
+again. KNOB2 moves along the entries, KNOB3 sets an entry's section (or "-": the first "-" ends the order), KNOB4
+how many times, 1 to 16. <strong>ALGORITHM</strong> switches the order on and off. On, PLAY starts with its first entry and the
+sections change by themselves on the bar line; the orange box is the entry playing. Ask for a section by hand
+(the PLAY page, an SMK-37's pads or &lt; and &gt;) and the order waits until the next PLAY.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SELECT</td>
+<td>the section to change</td>
+</tr>
+<tr>
+<td>the white keys</td>
+<td>its parts (above)</td>
+</tr>
+<tr>
+<td>KNOB1</td>
+<td>its ENERGY</td>
+</tr>
+<tr>
+<td>KNOB2, KNOB3, KNOB4</td>
+<td>the order: the entry, its section, how many times</td>
+</tr>
+<tr>
+<td>ALGORITHM</td>
+<td>the order on and off</td>
+</tr>
+<tr>
+<td>OCT−</td>
+<td>take the last change back; again: forward</td>
+</tr>
+<tr>
+<td>SEL</td>
+<td>the whole arrangement as the factory has it: both bass patterns, the sections, the order. OCT− brings yours back</td>
+</tr>
+</tbody>
+</table>
+<h2 id="a-backing-of-your-own">A backing of your own</h2>
+<p>Scene 16, BLANK, has nothing in it. From there, without stopping to think about pages:</p>
+<ol>
+<li><strong>SEQ</strong>, then <strong>REC</strong>: hold the keys of your first chord. <strong>SELECT</strong> one click, the next chord; four in all.
+   <strong>REC</strong> again when they are in. (ALGORITHM: one bar or two for each chord.)</li>
+<li><strong>SEQ</strong> again: the bass. Press keys, one a step; ARP for a rest. Or REC and PLAY, and play it in.</li>
+<li><strong>LFO</strong>: hold a white key for a rhythm, add a second while it is held.</li>
+<li><strong>PLAY</strong>. Everything can be changed while it runs.</li>
+<li><strong>SEQ</strong> a third time: take the bass and the drums out of INTRO and OUTRO (SELECT the section, the second and
+   third white keys), and switch the order on if you want the sections to follow by themselves.</li>
+<li><strong>GLO</strong>: the lead is yours. <strong>GLO</strong> again: the four knobs to build it up and bring it down.</li>
+<li><strong>SAVE</strong>.</li>
+</ol>
+<p>Any of the other backings (6 to 10, and 15) can be changed the same way: a factory scene is where you start from.</p>
+<h2 id="song-seq-three-times">Song (SEQ three times)</h2>
+<p><img alt="The SONG page" src="docs/manual/song.png" /></p>
+<p>The song is the order your sequences play in: up to sixteen slots, each one sequence played through once, then round
+again from the first.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SELECT</td>
+<td>move to a slot</td>
+</tr>
+<tr>
+<td>KNOB1 (or ALGORITHM)</td>
+<td>the slot's sequence: A, B, C, D, or "-"</td>
+</tr>
+<tr>
+<td>KNOB4</td>
+<td>SONG on and off, as on STEPS</td>
+</tr>
+</tbody>
+</table>
+<p>The first "-" is the song's end: what comes after it is not played. The screen says how many bars the song is, and
+the orange box is the slot playing. A slot lasts as long as its sequence (one, two or four bars), and a change of
+sequence always lands on a bar line.</p>
+<h2 id="mix-fx">Mix (FX)</h2>
+<p><img alt="The MIX page" src="docs/manual/mix.png" /></p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>KNOB1..4</td>
+<td>the levels of the strings, the lead, the bass and the drums</td>
+</tr>
+<tr>
+<td>ALGORITHM</td>
+<td>REVERB: how much of the strings (and a band's parts) goes to the hall</td>
+</tr>
+<tr>
+<td>SELECT</td>
+<td>MOTION: how far the slow filter sweeps move the sound by themselves. In an AMBIENT scene the strings' level also swells, down and back once every four bars: a little at 50, to a quarter of the fader at 100, not at all at 0</td>
+</tr>
+</tbody>
+</table>
+<p>If the screen says CLIPPING, lower the levels.</p>
+<h2 id="parts-fx-twice">Parts (FX twice)</h2>
+<p><img alt="The PARTS page" src="docs/manual/parts.png" /></p>
+<p>This page is the background: the wind and the effects box.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>KNOB1</td>
+<td>WIND: its level. It blows while an AMBIENT scene plays</td>
+</tr>
+<tr>
+<td>KNOB2</td>
+<td>COLOUR: the wind from low to high</td>
+</tr>
+<tr>
+<td>KNOB3</td>
+<td>FX BOX: the level of the box's sounds</td>
+</tr>
+<tr>
+<td>KNOB4</td>
+<td>L.ECHO: how much of the lead goes to the echo</td>
+</tr>
+<tr>
+<td>ALGORITHM</td>
+<td>the lead's own reverb. (The screen does not show its value)</td>
+</tr>
+<tr>
+<td>SELECT</td>
+<td>FX SPEED: how fast the runs below go, −4 slow .. +4 fast</td>
+</tr>
+<tr>
+<td>SEL button</td>
+<td>the background, round: nothing, the box's run up each chord, the lead's own phrase (HARP, LONG TONES, BELLS, CALLS), or run and phrase together. AMBIENT scenes only. It stops the scene: press PLAY again</td>
+</tr>
+</tbody>
+</table>
+<p>The last line shows the two phasers (see <a href="#fx-held-the-sweep-and-the-phasers">FX held</a>).</p>
+<p><strong>The keys play the effects box here.</strong></p>
+<ul>
+<li>The white keys, from the lowest: RISE, FALL, ARC (up and back), SPARKLE, DROPS UP, DROPS DOWN, METAL FALL, BUBBLE
+  RISE, then the same again higher. Each is a run through the chord's scale from that key.</li>
+<li>The first F#: a gust of wind while you hold it.</li>
+<li>The other black keys: one sound each, round: DROP, PING, BUBBLE, CHIRP, METAL, ZAP, WHISTLE, GULL, TWITTER, BLEEPS,
+  WHOOSH, SURF, THUNDER.</li>
+</ul>
+<h2 id="effect-sequence-fx-three-times">Effect sequence (FX three times)</h2>
+<p><img alt="The FX SEQ page" src="docs/manual/fxseq.png" /></p>
+<p>This is what the effects box plays by itself: up to sixteen events over sixteen bars (eight in a BAND scene). The
+line across the screen is the time; each mark is an event, higher for a higher note, in its sound's colour.</p>
+<p>The quick way: <strong>ALGORITHM</strong> picks a ready pattern (DROPLETS, RAIN, BIRDS, STORM ... all in <a href="#the-effect-patterns">the lists</a>).
+It says YOURS once you change an event.</p>
+<p>To edit an event:</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SELECT</td>
+<td>move to an event (1 .. 16). You hear it as you land on it</td>
+</tr>
+<tr>
+<td>KNOB1</td>
+<td>WHEN: bar and eighth (1.7 is bar 1, the seventh eighth)</td>
+</tr>
+<tr>
+<td>KNOB2</td>
+<td>SOUND: none ("--", a free slot) or one of the thirteen</td>
+</tr>
+<tr>
+<td>KNOB3</td>
+<td>NOTE. A key sets it too</td>
+</tr>
+<tr>
+<td>KNOB4</td>
+<td>CHANCE: how often it plays, in percent</td>
+</tr>
+<tr>
+<td>ARP</td>
+<td>how it is played: ONCE, or as a run UP, DOWN, ARC or SPARKLE</td>
+</tr>
+<tr>
+<td>SEL</td>
+<td>solo the effects box, to hear only this</td>
+</tr>
+</tbody>
+</table>
+<p>If the page says FX BOX LEVEL IS 0, raise KNOB3 on PARTS.</p>
+<h2 id="echo-and-hall-fx-four-times">Echo and hall (FX four times)</h2>
+<p><img alt="The ECHO page" src="docs/manual/echo.png" /></p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ALGORITHM</td>
+<td>TIME: OFF, 1/16, 1/8, dotted 1/8, 1/4, dotted 1/4, 1/2 of the tempo</td>
+</tr>
+<tr>
+<td>SELECT</td>
+<td>HALL: the reverb's room, ROOM to ENDLESS</td>
+</tr>
+<tr>
+<td>KNOB1</td>
+<td>FEEDBK: how many repeats</td>
+</tr>
+<tr>
+<td>KNOB2</td>
+<td>TONE: dark repeats to bright</td>
+</tr>
+<tr>
+<td>KNOB3</td>
+<td>STRINGS: how much of the strings goes to the echo</td>
+</tr>
+<tr>
+<td>KNOB4</td>
+<td>LEAD: how much of the lead</td>
+</tr>
+</tbody>
+</table>
+<p>The bass and the drums never go to the echo.</p>
+<h2 id="fx-held-the-sweep-and-the-phasers">FX held: the sweep and the phasers</h2>
+<p>Hold <strong>FX</strong> and turn a knob, on any page. (If you turn nothing, letting go changes the page as usual.)</p>
+<table>
+<thead>
+<tr>
+<th>With FX held</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>KNOB1</td>
+<td>a low-pass filter over everything: turn it down to close. The top of the screen says SWEEP</td>
+</tr>
+<tr>
+<td>KNOB2</td>
+<td>that filter's resonance</td>
+</tr>
+<tr>
+<td>KNOB3</td>
+<td>the lead's phaser, 0 (off) .. 10</td>
+</tr>
+<tr>
+<td>KNOB4</td>
+<td>the effects box's phaser, 0 (off) .. 10</td>
+</tr>
+</tbody>
+</table>
+<p>The PARTS page shows the two phaser values on its last line. The strings have their own phaser on the STRINGS page.</p>
+<h2 id="saving">Saving</h2>
+<ul>
+<li><strong>The scene you are in is kept by itself</strong>, with its sequences and song, or its bass patterns, sections and order
+  if it is a backing. Two seconds after any change the module stores where you are, so the unit comes back as you
+  left it.</li>
+<li><strong>Changes to the other scenes last until power-off</strong> unless you press <strong>SAVE</strong>, which stores all sixteen, each
+  with its sequences. While something is not stored that way, the screen's second line says <strong>NOT SAVED YET</strong>.</li>
+<li>There is no way on the panel to get a factory scene back once you have saved over it.</li>
+</ul>
+<h2 id="on-an-smk-37">On an SMK-37</h2>
+<p>fm1-dock runs on the M-Vave SMK-37 too, and ORRERY uses what it has more than an FM-1. Its buttons carry other
+names: fm1-dock's own SMK-37 page says which is which (K5 .. K8 are KNOB1 .. 4, PATCH is HOME, and so on).</p>
+<table>
+<thead>
+<tr>
+<th>SMK-37</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>all 37 keys</td>
+<td>play together: the outer keys go on from the middle ones, in the same octave. They play the lead; on a backing's bass page they write steps like the others</td>
+</tr>
+<tr>
+<td><strong>&lt;</strong> and <strong>&gt;</strong></td>
+<td>the section before and the next one (INTRO, MAIN, LIFT, OUTRO), on any page, from the next bar line. The screen's second line shows what waits</td>
+</tr>
+<tr>
+<td><strong>KNOB BANK</strong></td>
+<td>the PLAY page, and back to the page you were on. Lit on PLAY</td>
+</tr>
+<tr>
+<td><strong>FADER BANK</strong></td>
+<td>what the four faders are. Off: the levels of the strings, the bass, the drums and the effects box. Lit: the PLAY page's four knobs (INTENSITY, MOVEMENT, BRIGHTNESS, SPACE), so they are under your hand on any page</td>
+</tr>
+<tr>
+<td>pitch wheel</td>
+<td>bends the lead two semitones either way. Not the harmonic voice's sounds</td>
+</tr>
+<tr>
+<td>mod wheel</td>
+<td>closes the filter over everything</td>
+</tr>
+</tbody>
+</table>
+<p>A fader takes its value when you move it: after FADER BANK the first touch jumps to where the fader stands.</p>
+<p>The sixteen pads, the bottom row first:</p>
+<table>
+<thead>
+<tr>
+<th>Pad</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 .. 5</td>
+<td>mute and unmute the bass, the lead, the strings, the drums, the effects box</td>
+</tr>
+<tr>
+<td>6</td>
+<td>everyone back (mutes and solo off)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>the next scene</td>
+</tr>
+<tr>
+<td>8</td>
+<td>PLAY and stop</td>
+</tr>
+<tr>
+<td>9 .. 12</td>
+<td>the section: INTRO, MAIN, LIFT, OUTRO, from the next bar line</td>
+</tr>
+<tr>
+<td>13, 14</td>
+<td>the key a semitone down, a semitone up, from the next bar line (not in BAND scenes)</td>
+</tr>
+<tr>
+<td>15</td>
+<td>a gust of wind while held</td>
+</tr>
+<tr>
+<td>16</td>
+<td>a glass bell</td>
+</tr>
+</tbody>
+</table>
+<p>Pads 9 to 16 were the effects box's hits and two bells before the sections had a place. The box's hits are still
+on the keys of the <a href="#parts-fx-twice">PARTS</a> page.</p>
+<h2 id="midi">MIDI</h2>
+<p>Any controller can do what the SMK-37's pads, faders and wheels do: they are plain MIDI.</p>
+<table>
+<thead>
+<tr>
+<th>MIDI</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>notes (any channel but the pads')</td>
+<td>the lead</td>
+</tr>
+<tr>
+<td>pitch bend</td>
+<td>the lead, two semitones either way</td>
+</tr>
+<tr>
+<td>program change 0 .. 99</td>
+<td>the lead's sound, by its number</td>
+</tr>
+<tr>
+<td>CC 7</td>
+<td>the lead's level</td>
+</tr>
+<tr>
+<td>CC 74</td>
+<td>the lead's cutoff</td>
+</tr>
+<tr>
+<td>CC 70, 71, 72, 73</td>
+<td>the levels of the strings, the bass, the drums, the effects box</td>
+</tr>
+<tr>
+<td>CC 1 (mod wheel)</td>
+<td>closes the filter over everything</td>
+</tr>
+<tr>
+<td>CC 64 (pedal)</td>
+<td>holds the lead</td>
+</tr>
+<tr>
+<td>CC 120, 123</td>
+<td>all notes off</td>
+</tr>
+<tr>
+<td>channel 10, notes 36 .. 51</td>
+<td>the pads above, 1 to 16</td>
+</tr>
+</tbody>
+</table>
+<p>ORRERY does not follow a MIDI clock and sends no MIDI: fm1-dock gives a module neither.</p>
+<h2 id="lists">Lists</h2>
+<h3 id="the-lead-sounds">The lead sounds</h3>
+<table>
+<thead>
+<tr>
+<th>Number</th>
+<th>Sound</th>
+<th>Instrument</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>SOFT LEAD</td>
+<td>ARP 2600</td>
+</tr>
+<tr>
+<td>1</td>
+<td>LASER HARP</td>
+<td>Synthex</td>
+</tr>
+<tr>
+<td>2 .. 11</td>
+<td>WARM BASS, PLUCK SEQ, GLASS PLUCK, ARP LEAD, LASER SYNC, S&amp;H SPACE, PERCUSSIVE, SEQ BASS, SUB BASS, TWIN SAWS</td>
+<td>ARP 2600</td>
+</tr>
+<tr>
+<td>12 .. 90</td>
+<td>the Synthex's factory sounds, below</td>
+<td>Synthex</td>
+</tr>
+<tr>
+<td>91 .. 99</td>
+<td>HARMONIC PLUCK, HOLLOW PLUCK, GLASS BELLS, PIPES, BRIGHT REED, SOFT FLUTE, OCTAVE CHIME, NASAL LEAD, COMBO ORGAN</td>
+<td>harmonic voice</td>
+</tr>
+</tbody>
+</table>
+<p>The Synthex's (the screen shows the first fifteen letters, in capitals):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>12 Chunky Synth</td>
+<td>13 Wah brass</td>
+<td>14 Fat Sound</td>
+<td>15 Metallic</td>
+</tr>
+<tr>
+<td>16 Pan flutes</td>
+<td>17 Tremolo piano</td>
+<td>18 Chorale</td>
+<td>19 Brass I</td>
+</tr>
+<tr>
+<td>20 Brass II</td>
+<td>21 Brass III</td>
+<td>22 Double basses</td>
+<td>23 Ceilos</td>
+</tr>
+<tr>
+<td>24 Violins</td>
+<td>25 Church organ</td>
+<td>26 Reed organ</td>
+<td>27 Electronic organ</td>
+</tr>
+<tr>
+<td>28 High pass sweep</td>
+<td>29 Filtered brass</td>
+<td>30 Filtered chorus</td>
+<td>31 Filtered strings</td>
+</tr>
+<tr>
+<td>32 Metallic piano</td>
+<td>33 Pianet</td>
+<td>34 Funky Clav.</td>
+<td>35 Clavichord I</td>
+</tr>
+<tr>
+<td>36 Clavichord II</td>
+<td>37 Clavinet</td>
+<td>38 Electric piano I</td>
+<td>39 Electric piano II</td>
+</tr>
+<tr>
+<td>40 Chimes</td>
+<td>41 Vibes</td>
+<td>42 Sweep 1</td>
+<td>43 Sweep 2</td>
+</tr>
+<tr>
+<td>44 Take-off</td>
+<td>45 Landing</td>
+<td>46 Wash of sound</td>
+<td>47 Fast decay</td>
+</tr>
+<tr>
+<td>48 Phased sweep</td>
+<td>49 Bass pluck</td>
+<td>50 Whistle</td>
+<td>51 Cathedral choir</td>
+</tr>
+<tr>
+<td>52 Sync. Harmonic Sweep</td>
+<td>53 Filtered Choir</td>
+<td>54 Harsh Clavinet</td>
+<td>55 Echo</td>
+</tr>
+<tr>
+<td>56 Double Bass - Nylon Guitar</td>
+<td>57 Sync. 1</td>
+<td>58 Sync. 2</td>
+<td>59 De-tuned pipe organ</td>
+</tr>
+<tr>
+<td>60 Normal Clavinet</td>
+<td>61 Harsh lead</td>
+<td>62 Solo Violin</td>
+<td>63 Bass Guitar</td>
+</tr>
+<tr>
+<td>64 Sync. 3</td>
+<td>65 Glide Strings</td>
+<td>66 Hammond 1 (John Lord)</td>
+<td>67 Phased Choir</td>
+</tr>
+<tr>
+<td>68 Brash Brass</td>
+<td>69 Brushed Cymbals</td>
+<td>70 Hammond 2 (Emerson)</td>
+<td>71 Plink</td>
+</tr>
+<tr>
+<td>72 Wah Ring Mod.</td>
+<td>73 Metallic Clavinet</td>
+<td>74 Bass Drum - tom-toms</td>
+<td>75 Hammond 3 (Brooker T)</td>
+</tr>
+<tr>
+<td>76 Plucked brass</td>
+<td>77 Snare Drum</td>
+<td>78 Distant Strings</td>
+<td>79 Watery Grave</td>
+</tr>
+<tr>
+<td>80 High Portamento</td>
+<td>81 Electric Piano</td>
+<td>82 Oriental Fourths</td>
+<td>83 Wood Blocks</td>
+</tr>
+<tr>
+<td>84 Marimba</td>
+<td>85 Harp</td>
+<td>86 Filtered brass</td>
+<td>87 Deep. Sync.</td>
+</tr>
+<tr>
+<td>88 Mini Moog Bass</td>
+<td>89 Mini Moog Lead</td>
+<td>90 Steel Drums</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-strings-voices">The strings' voices</h3>
+<p>STRINGS, CELLO, VIOLIN, FULL (the string machine), then the pads: VINTAGE STRINGS, GLASS CHOIR, DUSK ORCHESTRA,
+ABYSS PAD, PROFILE A, STRING MACHINE, BREATH CHOIR, DEEP DRONE, GLASS SHIMMER, SLOW SWELL, ROUGH PULSE, SOLO DRIFT,
+HUGE ENSEMBLE, RUNNING PAD.</p>
+<h3 id="the-bass">The bass</h3>
+<p>Sounds P1 .. P10: WARM BASS, PLUCK SEQ, GLASS PLUCK, ARP LEAD, LASER SYNC, S&amp;H SPACE, PERCUSSIVE, SEQ BASS, SUB BASS,
+TWIN SAWS.</p>
+<table>
+<thead>
+<tr>
+<th>Sequence</th>
+<th>Links</th>
+<th>Its tempo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S1 E MIN ARP</td>
+<td>4</td>
+<td>128</td>
+</tr>
+<tr>
+<td>S2 ROOT PULSE</td>
+<td>4</td>
+<td>120</td>
+</tr>
+<tr>
+<td>S3 OCTAVE ECHO</td>
+<td>4</td>
+<td>130</td>
+</tr>
+<tr>
+<td>S4 C MIN PULSE</td>
+<td>4</td>
+<td>138</td>
+</tr>
+<tr>
+<td>S5 BREATHING</td>
+<td>2</td>
+<td>112</td>
+</tr>
+<tr>
+<td>S6 SLOW TIES</td>
+<td>2</td>
+<td>96</td>
+</tr>
+<tr>
+<td>S7 OCTAVE JAB</td>
+<td>4</td>
+<td>124</td>
+</tr>
+<tr>
+<td>S8 UP AND DOWN</td>
+<td>4</td>
+<td>134</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-rhythms">The rhythms</h3>
+<p>The ten white keys from the left, with the lever at A and at B:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Lever A</th>
+<th>Lever B</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Waltz</td>
+<td>Jazz Waltz</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Samba</td>
+<td>Meringue</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Mambo</td>
+<td>Cha-cha</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Rumba</td>
+<td>Beguine</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Tango</td>
+<td>Habanera</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Bossanova</td>
+<td>Slow Rock</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Rock 1</td>
+<td>Rock 2</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Rock 3</td>
+<td>Rock 4</td>
+</tr>
+<tr>
+<td>9</td>
+<td>March 2/4</td>
+<td>March 6/8</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Swing</td>
+<td>Latin Swing</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-halls">The halls</h3>
+<p>ROOM, PLATE, HALL, BIG HALL, DARK HALL, CATHEDRAL, VAST, ENDLESS.</p>
+<h3 id="the-effects-boxs-sounds">The effects box's sounds</h3>
+<p>DROP, PING, BUBBLE, CHIRP, METAL, ZAP, WHISTLE, GULL, TWITTER, BLEEPS, WHOOSH, SURF, THUNDER.</p>
+<h3 id="the-effect-patterns">The effect patterns</h3>
+<p>EMPTY, DROPLETS, SPARSE, RAIN, BELLS, BUBBLES, SIGNALS, CAVERN, SHORE, STORM, BIRDS, COMPUTER, LASERS, SPACE, SCALES,
+CASCADES, CITY, FROST, GONGS, SWEEPS.</p>
+<h2 id="what-it-cannot-do">What it cannot do</h2>
+<ul>
+<li><strong>Sequence more than one part.</strong> Your sequences play the lead's sound. The bass keeps its eight built-in lines
+  and the drums their rhythms.</li>
+<li><strong>Follow the chords.</strong> A sequence plays the notes you wrote, whatever chord is sounding.</li>
+<li><strong>A song across scenes.</strong> The song chains sequences inside one scene; changing scene still stops and restarts.</li>
+<li><strong>Record what you play.</strong> Notes go in a step at a time.</li>
+<li><strong>The bass's SWEEP knob</strong> and <strong>the strings' COLOR switch</strong> are shown but do nothing yet.</li>
+<li><strong>A factory reset</strong> of a saved scene.</li>
+<li><strong>More than a bar of bass pattern in a backing</strong>, more than two patterns, or a length for each note: a pattern is
+  eight or sixteen steps, and one GATE serves both.</li>
+<li><strong>A second sequenced voice in a backing</strong> (an arpeggio beside the bass). The lead is live only there: sequences
+  and a song of the lead's are for AMBIENT and BAND scenes, because a backing keeps its arrangement in their place.</li>
+<li><strong>A length for each chord, or more than four chords, in a backing.</strong> All four are one bar or all two. No
+  inversions: the strings choose the voicing that moves least.</li>
+<li><strong>Names for your own scenes</strong>, or more scenes than the sixteen. Yours are the factory's, changed.</li>
+<li><strong>Its own curves for the slow sweeps.</strong> MOVEMENT is how far the two built-in sweeps and the strings' swell go; the swell's four bars cannot be changed.</li>
+<li><strong>Follow a MIDI clock, or send notes.</strong> fm1-dock gives a module neither.</li>
+<li><strong>Editing the harmonic voice's or the Synthex's sounds.</strong> You choose one; only its level changes.</li>
+</ul>
+</article>
+</div>
+<footer><div class="wrap"><p><a href="./">ORRERY's page</a> and <a href="https://github.com/joakimeriksson/orrery-fm1">the source</a> (GPL-3.0-only). This page is MANUAL.md of the repository.</p></div></footer>
+</body>
+</html>
