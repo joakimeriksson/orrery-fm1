@@ -88,6 +88,7 @@ video { display: block; width: 100%; height: auto; background: #000; border-radi
 /* ---- the two longer films */
 .films { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.4rem; margin-top: 1.4rem; }
 .films figure { margin: 0; }
+.films h3 { margin: 0 0 0.8rem; }
 .films figcaption { margin-top: 0.8rem; }
 .films figcaption b { color: var(--cream); font-weight: 500; }
 
