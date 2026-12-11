@@ -46,7 +46,7 @@ before claiming work. Progress and handoffs live in `WORK.json` and `work/agents
 | | |
 | --- | --- |
 | **EDIT** | STRINGS: KNOB1..4 attack, release, chorus, phaser; ALGORITHM the registration (the phaser's colour is on, and not on the panel yet) |
-| **PRESETS** | on every page: the setup, round the twenty-five (below); a banner names it for two seconds (the header says PRESETS: SETUP) |
+| **PRESETS** | on every page: the setup, round the twenty-six (below); a banner names it for two seconds (the header says PRESETS: SETUP) |
 | **GLO** | LEAD: ALGORITHM the patch; KNOB1..4 cutoff, resonance, glide, level; SELECT the run: OFF, PENTA / SCALE / CHORD, each FAST (70 ms a note) or 1/16 of the tempo; glide off and, on the soft lead, a short attack while a run plays. With a run on, a key (or a MIDI note) plays a rise from itself through the chord's scale, two octaves up, and holds the top while held |
 | **ENV** | BASS: ALGORITHM the patch, SELECT the sequence (its pattern and tempo with it); KNOB1..4 cutoff, sweep (not in this version: shown as --), tempo, level |
 | **LFO** | DRUMS: the white keys from the lowest F are the rhythm keys (one by itself; hold one and press another and they play together, their hits on the one machine's voices), F#3 G#3 A#3 the tambourine, guiro and quijada, OCT−/OCT+ the lever; ALGORITHM one rhythm; KNOB1..4 tempo, level, balance, the extras' level |
@@ -98,6 +98,7 @@ notes two chords share stay where they are.
 | 23 **EVENING HORIZON** | backing, A minor, 85 | low cellos over Am9 Cmaj7 Fmaj7 Em7; a plucked pulse that never stops; the Bossa Nova barely there; pan flutes |
 | 24 **NIGHT TRANSIT** | backing, E minor, 125 | a chord a bar (Em7 Cmaj7 Gadd9 Dsus4); bright violins; a bass that hammers its root and jumps the octave; Rock 3; shots and sweeps; the twin-saw lead |
 | 25 **BLUE ATMOSPHERE** | backing, C minor, 65 | no pulse: a dusk orchestra in a vast hall over Cm9 Abmaj7 Fm9 Gm7, wind, far sweeps; no bass until the LIFT section holds each root |
+| 26 **BLANK** | backing, no key yet, 100 | nothing: no chords, no bass line, no rhythm. A backing to write on the device: chords from held keys, a bass pattern by the keys or played in, sections and their order (the manual: a backing of your own) |
 
 In NEON, DAWN, ICE and TEMPLE the lead is one of the Synthex's own sounds (a brass that swells, vibes, chimes, pan
 flutes), in PRISM the harmonic voice's pluck, in VESPER its organ, and it plays a phrase by itself; the keys play the same sound over it, and SEL on PARTS turns the phrase off.
@@ -184,7 +185,8 @@ The module is written for fm1-dock 0.8 or later on an FM-1 or an SMK-37 (the sec
 
 Checks, none of which needs the toolchain: `python3 tests/run_native.py` (the units, with the sanitizers) and
 `tools/listen.py` above, and `python3 tests/integration/backing_native.py` (the backings, the sections on the bar
-line, the key, the bass line written with the keys, what is saved, on the module played natively). With the image built: `python3 tests/integration/orrery_emu.py` (the module in fm1-emu:
+line, the key, the bass patterns, the sections and their order, chords from held keys, an SMK-37's controls, what
+is saved, on the module played natively). With the image built: `python3 tests/integration/orrery_emu.py` (the module in fm1-emu:
 no overruns, its worst block under 70 % of the time it has).
 
 ## Demo

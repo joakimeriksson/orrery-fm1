@@ -249,3 +249,18 @@ RAM code 16324 of 16384, the file 219508 B. fm1-emu, two cores, a minute each (1
 scene on its BASS LINE page with a step written every 250 ms while it plays (a bank built and swapped each time):
 no overrun; worst block 21 HIGH CLOUDS 49.9 %, 22 OPEN WATER 62.0 % (50.2 and 61.5 on the PLAY page before).
 orrery_emu.py all passed, 56.0 %. Not measured on the device.
+
+
+## 2026-12-11, the Studio's gates and the SMK-37 (docs/orrery-studio.md)
+
+module.dock crc 47203bc2: code 207980 B (197252 with the bass line alone), data 44, bss 209220 of 278528, RAM code
+16324 of 16384, the file 230236 B. fm1-emu, two cores, a minute each (10304 blocks), six lead keys held: no overrun.
+All twenty older scenes on their LEAD page: DRIFT 50.4 %, PULSE 56.5, OCTAVES 56.4, MAGNET 56.5, 15 and 20 49.8 and
+49.7, the other fourteen 47.9 (about half a point over before, in every one; thirteen of them on crc 9a16e4e8, one
+change earlier). The backings on the PLAY page with
+sections, key and macros turned: 53.3, 66.6, 51.8, 62.3, 50.0 %.
+
+OPEN WATER taken apart: nothing turned 61.6 % (five minutes: 62.9); sections 62.0; each macro 61.7 .. 62.4; the key
+alone, four and six semitones every few seconds, 66.6. The same key-only run on ORRERY 2's build (d474a062): 65.9 %.
+So the scene's dearest block is a change of key, and was before; the 61.5 % of ORRERY 2's table did not find it.
+Not measured on the device.

@@ -763,3 +763,34 @@ to make a Oxigene or something "song" more or less ... a backing that is very si
   with it), then module.dock crc 94fd7431: slot 3, "ok", running. Read back with `modules` only, nothing played from
   here: render worst 77 % of a block since its start, 0 overruns (76 % before the delete, 64 % the first time: the
   start's figure again, still not read while a scene plays).
+
+## 2026-12-11, later: the SMK-37, the Studio's gates as far as the 88 bytes go (the owner: "continue until we are done! And add the SMK-37 improvements to the list please")
+
+- PR #2 merged at the owner's word ("merge 2"); #3 pointed at main. Branches from here: `orrery-smk` (on
+  `orrery-studio`), `orrery-studio-2` (on that).
+- SMK-37 (the owner: "can we do orrery really good at the SMK?"): HB_F_XBTN; < > the sections, KNOB BANK the PLAY
+  page, FADER BANK the faders as the PLAY page's knobs; pads 9 .. 14 the sections and the key (they were the box's
+  hits and a bell); key_base told, so the outer keys go on from the panel's; they write steps on a backing's bass
+  page; the pitch wheel (MD_EVENT_BEND: the 2600's adapter moves the engine's note and target, the Synthex's calls
+  sc_pitch_bend; the harmonic voice has none). Tried on render_setups with ORRERY_BOARD=smk37 only: not in fm1-emu's
+  SMK-37, not on one.
+- The arrangement in a backing's 88 bytes (docs/orrery-studio.md has the bytes): bass patterns A and B, 8 or 16
+  steps, MARK / GATE / STEPS knobs, copy (OCT+), undo and redo (OCT-), played in (REC); sections of one's own (layers,
+  bass pattern, tambourine, energy) and an order of eight entries on the SECTIONS page (SEQ three times, where SONG
+  is in the other scenes); chords read from held keys; the bars a chord; swing for the bass (the BASS page's second
+  knob); NOT SAVED YET in the header; setup 26 BLANK.
+- The PLAY page's knobs are INTENSITY, MOVEMENT, BRIGHTNESS, SPACE: BRIGHTNESS has BALANCE's byte.
+- Read in fm1-dock: the host drops MIDI real-time bytes and has no MIDI out for a module. So no external clock and
+  no notes out; not built.
+- Not built, with reasons in docs/orrery-studio.md: an arp (the device's headroom is not measured), an automation
+  editor, patterns C and D and 32 steps, names, the browser editor.
+- Measured (work/evidence/audio-budget.md): every scene in fm1-emu, no overrun. Found: OPEN WATER's dearest block is
+  a change of key, 66.6 % (65.9 % on ORRERY 2's own build with the same run): not from this work, and not seen by
+  ORRERY 2's milder run. Lesson: a worst block is only the worst of what the run did; take a scene apart, one
+  control at a time, before calling its number.
+- 17 native suites, backing_native.py (72 checks), listen.py, orrery_emu.py (56.0 %). module.dock crc 47203bc2.
+  Nothing of this is on a device.
+- ORRERY in fm1-emu's SMK-37 (the smk37 package built with it, `dock.py emu --fwsc`; its script names are patch,
+  scale, seq, faderbank, knobbank, <, >, kN@vel for the 37 keys, aN:V the analog inputs, e1 .. e7 for K2 .. K8): >,
+  FADER BANK with fader 1 (a16), KNOB BANK and the outer keys on the bass page do what they did on the stand-in
+  host. PRs #5 (orrery-smk) and #6 (orrery-studio-2) opened.

@@ -339,9 +339,11 @@ static void backing(const md_band_settings_t *s, md_seq_bank_t *b, md_band_chain
             ch->step[k] = (md_step_t){.payload = voiced(root, root - (s->chord[i].root % 12u + 7u) % 12u, CHORD_QUALITY[s->chord[i].kind]),
                                       .velocity = 80, .gate = 100, .probability = 100};
         }
-        empty(bs, MD_PATTERN_MONO, MD_BAND_BASS_STEPS, MD_DIV_16TH);
-        for (uint32_t k = 0; k < MD_BAND_BASS_STEPS; k++) {
-            uint8_t v = s->bass_role[k], before = s->bass_role[(k + MD_BAND_BASS_STEPS - 1u) % MD_BAND_BASS_STEPS];
+        uint32_t steps = s->bass_steps == 8u ? 8u : MD_BAND_BASS_STEPS;
+        empty(bs, MD_PATTERN_MONO, (uint8_t)steps, MD_DIV_16TH);
+        if (s->bass_swing > 50u && s->bass_swing <= 75u) bs->meta.swing = s->bass_swing;
+        for (uint32_t k = 0; k < steps; k++) {
+            uint8_t v = s->bass_role[k], before = s->bass_role[(k + steps - 1u) % steps];
             int key = md_band_bass_key(s->chord[p].root, kind, v), was = md_band_bass_key(s->chord[p].root, kind, before);
             md_step_t *t = &bs->step[k];
             if (key < 0) continue;

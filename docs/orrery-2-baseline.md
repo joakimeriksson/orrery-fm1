@@ -127,6 +127,10 @@ Scenes 22 and 24 are about five points over the dearest scene before (OCTAVES, 5
 on the device. **The emulator is not the device**: the device takes more time for the same code and shares it
 between its cores differently (CLAUDE.md). These two are the ones to measure first.
 
+Later (2026-12-11, `docs/orrery-studio.md`): the run above moved the key two semitones every fifteen seconds and did
+not find OPEN WATER's dearest block. With the key alone moved by four and six semitones every few seconds this
+build gives 65.9 %.
+
 ## Checks run
 
 - `python3 tests/run_native.py`: 17 suites, with the address and undefined-behaviour sanitizers. New cases:

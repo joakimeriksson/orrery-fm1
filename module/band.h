@@ -100,6 +100,8 @@ typedef struct {
     uint8_t off;                       /* MD_BAND_LAYER_* bits: the layers that are silent (0: all play) */
     uint8_t bass_role[MD_BAND_BASS_STEPS];   /* BACKING: the bass line, a role a sixteenth with its TIE and ACCENT bits */
     uint8_t bass_gate;                 /* BACKING: a bass note's length, percent of a sixteenth, 10..100 (else 50) */
+    uint8_t bass_steps;                /* BACKING: the line's length, 8 (half a bar, twice a bar) or 16 (else 16) */
+    uint8_t bass_swing;                /* BACKING: the line's swing, 50 (straight) .. 75 percent (else 50) */
     uint8_t chord_bars;                /* BACKING: bars a chord, 1 or 2 (else 2) */
 } md_band_settings_t;
 
