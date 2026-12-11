@@ -141,8 +141,8 @@ static int init(void *state,uint32_t rate)
 }
 static void reset(void *state)
 {
-    md_arp_state_t *s=state;arp_patch_t patch=s->engine.patch;
-    memset(s,0,sizeof *s);arp_init(&s->engine);arp_set_patch(&s->engine,&patch);
+    md_arp_state_t *s=state;arp_patch_t patch=s->engine.patch;int32_t bend=s->bend;
+    memset(s,0,sizeof *s);arp_init(&s->engine);arp_set_patch(&s->engine,&patch);s->bend=bend;   /* (the wheel is where it is) */
 }
 static int get_param(const void *state,md_param_id_t id,int32_t *value)
 {
@@ -164,6 +164,12 @@ static int event(void *state,const md_event_t *e)
         arp_set_patch(&s->engine,&patch);return MD_OK;
     }
     if(e->kind==MD_EVENT_PANIC){reset(s);return MD_OK;}
+    if(e->kind==MD_EVENT_BEND){
+        /* the engine's pitch is a note in Q16 that glides to its target: the wheel moves both, so the bend is heard
+         * at once and a glide ends where the bent note is */
+        int32_t d=e->data.value-s->bend;
+        s->engine.note_q16+=d;s->engine.target_q16+=d;s->bend=e->data.value;return MD_OK;
+    }
     if(e->kind!=MD_EVENT_NOTE_ON && e->kind!=MD_EVENT_NOTE_OFF)return MD_ERR_UNSUPPORTED;
     /* Explicit performance path (M1-05): accent/legato/slide are flags, never velocity. */
     const uint16_t known=MD_NOTE_ACCENT|MD_NOTE_LEGATO|MD_NOTE_SLIDE;
@@ -181,7 +187,13 @@ static int event(void *state,const md_event_t *e)
     uint32_t flags=((e->flags & MD_NOTE_ACCENT)?ARP_PLAY_ACCENT:0u)|((e->flags & MD_NOTE_LEGATO)?ARP_PLAY_LEGATO:0u)|
         ((e->flags & MD_NOTE_SLIDE)?ARP_PLAY_SLIDE:0u);
     s->voice=(md_adapter_voice_t){e->token,e->data.note.key};
-    arp_play(&s->engine,e->data.note.key,flags);return MD_OK;
+    int32_t was=s->engine.note_q16;
+    arp_play(&s->engine,e->data.note.key,flags);
+    if(s->bend){                                 /* the new note under the wheel: its target, and its pitch if it jumped there */
+        s->engine.target_q16+=s->bend;
+        if(s->engine.note_q16!=was)s->engine.note_q16+=s->bend;
+    }
+    return MD_OK;
 }
 MD_HOT static void render(void *state,int32_t *out,uint32_t frames){arp_render(&((md_arp_state_t *)state)->engine,out,frames);}
 const md_instrument_desc_t MD_ARP2600={
@@ -189,6 +201,6 @@ const md_instrument_desc_t MD_ARP2600={
         .name="ARP 2600",.state_bytes=sizeof(md_arp_state_t),.state_alignment=_Alignof(md_arp_state_t),
         .sample_rates=rates,.sample_rate_count=1,.params=params,.param_count=sizeof params/sizeof params[0],
         .max_settings_bytes=MD_ARP_SETTINGS_BYTES},
-    .capabilities=MD_CAP_MONO|MD_CAP_ACCENT|MD_CAP_LEGATO|MD_CAP_SLIDE,.max_polyphony=1,.presets=presets,.preset_count=10,
+    .capabilities=MD_CAP_MONO|MD_CAP_ACCENT|MD_CAP_LEGATO|MD_CAP_SLIDE|MD_CAP_BEND,.max_polyphony=1,.presets=presets,.preset_count=10,
     .init=init,.event=event,.get_param=get_param,.render_add=render,.reset=reset,.encode=encode,.validate=validate,.apply=apply
 };

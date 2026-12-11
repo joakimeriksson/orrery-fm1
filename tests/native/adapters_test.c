@@ -232,6 +232,34 @@ static int segmented_comparison(void)
     return 0;
 }
 /* M1-05 through the real router: a sequenced SLIDE arrives as new note-on, then the old note-off */
+/* the pitch wheel: heard at once on the note held, on the next note too, gone when the wheel is back; a glide ends
+ * on the bent note; all notes off leaves the wheel where it is; out of range is refused */
+static int arp_bend(void)
+{
+    md_arp_state_t a;md_instrument_t ia;
+    CHECK(md_instrument_init(&ia,&MD_ARP2600,&a,sizeof a,MD_SAMPLE_RATE)==MD_OK);
+    md_event_t on=note(MD_EVENT_NOTE_ON,1,60,100),off=note(MD_EVENT_NOTE_OFF,1,0,0),bend={.kind=MD_EVENT_BEND,.source=MD_SOURCE_PANEL};
+    md_event_t glide={.kind=MD_EVENT_PARAM,.source=MD_SOURCE_PANEL};glide.data.param.id=MD_ARP_GLIDE;glide.data.param.value=0;
+    CHECK(md_instrument_event(&ia,&glide)==MD_OK && md_instrument_event(&ia,&on)==MD_OK && a.engine.note_q16==60*65536);
+    bend.data.value=2*65536;
+    CHECK(md_instrument_event(&ia,&bend)==MD_OK && a.engine.note_q16==62*65536 && a.engine.target_q16==62*65536);
+    bend.data.value=-65536;
+    CHECK(md_instrument_event(&ia,&bend)==MD_OK && a.engine.note_q16==59*65536 && a.engine.target_q16==59*65536);
+    CHECK(md_instrument_event(&ia,&off)==MD_OK);
+    on=note(MD_EVENT_NOTE_ON,2,64,100);
+    CHECK(md_instrument_event(&ia,&on)==MD_OK && a.engine.note_q16==63*65536 && a.engine.target_q16==63*65536);
+    off=note(MD_EVENT_NOTE_OFF,2,0,0);CHECK(md_instrument_event(&ia,&off)==MD_OK);
+    glide.data.param.value=40;CHECK(md_instrument_event(&ia,&glide)==MD_OK);
+    on=note(MD_EVENT_NOTE_ON,3,70,100);          /* gliding: from where it was to the bent note */
+    CHECK(md_instrument_event(&ia,&on)==MD_OK && a.engine.note_q16==63*65536 && a.engine.target_q16==69*65536);
+    md_event_t panic={.kind=MD_EVENT_PANIC,.source=MD_SOURCE_NONE};
+    CHECK(md_instrument_event(&ia,&panic)==MD_OK && a.bend==-65536);
+    bend.data.value=0;
+    CHECK(md_instrument_event(&ia,&bend)==MD_OK && a.bend==0);
+    bend.data.value=49*65536;
+    CHECK(md_instrument_event(&ia,&bend)==MD_ERR_RANGE && a.bend==0);
+    return 0;
+}
 static int arp_slide_and_accent_through_router(void)
 {
     static md_arp_state_t a;static md_router_t r;md_instrument_t ia;
@@ -253,5 +281,5 @@ static int arp_slide_and_accent_through_router(void)
 int main(void)
 {
     RUN(sounds_and_metadata);RUN(arp_full_sound_parameters_and_source_presets);RUN(independent_arps_and_tokens);RUN(eminent_physical_ownership);
-    RUN(engine_reference);RUN(segmented_comparison);RUN(arp_slide_and_accent_through_router);return 0;
+    RUN(engine_reference);RUN(segmented_comparison);RUN(arp_slide_and_accent_through_router);RUN(arp_bend);return 0;
 }

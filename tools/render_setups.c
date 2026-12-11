@@ -11,7 +11,9 @@
  * the setup just plays. Prints the peak and the RMS; the screen's text goes to stderr with -v as the last argument.
  * ORRERY_BANK=file gives the module that file as its saved setups, ORRERY_BANK_OUT=file takes what SAVE writes;
  * ORRERY_SEQS / ORRERY_SEQS_OUT the same for the sequences' bank, ORRERY_RECORD / ORRERY_RECORD_OUT for the settings
- * record (written two seconds after a change).
+ * record (written two seconds after a change). ORRERY_BOARD=smk37: the host is an SMK-37 (the module is told the
+ * board and asked the note of its first key; its own buttons are b14 .. b17, its outer keys, pads, faders and wheels
+ * MIDI messages).
  * Build and run: tools/listen.py (which also measures the parts against each other). */
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,6 +37,7 @@ static void h_text(int32_t x, int32_t y, int32_t w, uint32_t big, const char *s,
     if (verbose > 1) fprintf(stderr, "%6u text %3d,%3d %s\n", h_ms(), (int)x, (int)y, s);
 }
 static void h_led(uint32_t id, uint32_t on) { if (verbose > 1) fprintf(stderr, "%6u led %u %u\n", h_ms(), (unsigned)id, (unsigned)on); }
+static void h_key_base(uint32_t n) { if (verbose > 1) fprintf(stderr, "%6u key_base %u\n", h_ms(), (unsigned)n); }
 static uint32_t h_rand(void) { static uint32_t r = 1; r = r * 1664525u + 1013904223u; return r; }
 /* the settings record: none, unless ORRERY_RECORD names a file (given only at the length it was saved with, as the
  * dock does); a save goes to ORRERY_RECORD_OUT when that is set */
@@ -117,6 +120,11 @@ int main(int argc, char **argv)
     host.ms = h_ms; host.ticks = h_ticks; host.log = h_log; host.log_u32 = h_log_u32; host.fill = h_fill; host.text = h_text;
     host.led = h_led; host.rand = h_rand; host.load = h_load; host.save = h_save;
     host.bank_load_n = h_bank_load_n; host.bank_save_n = h_bank_save_n;
+    if (getenv("ORRERY_BOARD") && !strcmp(getenv("ORRERY_BOARD"), "smk37")) {   /* (no second core: its calls stay 0) */
+        host.size = (uint32_t)sizeof host;
+        host.board = HB_BOARD_SMK37;
+        host.key_base = h_key_base;
+    }
     if (orrery_module.init(&host)) { fprintf(stderr, "init failed\n"); return 1; }
     pcm = malloc(sizeof(int16_t) * 2u * SR * seconds);
     if (!pcm) return 1;
