@@ -41,6 +41,9 @@ enum { Q_E_MIN_ARP, Q_ROOT_PULSE, Q_OCTAVE_ECHO, Q_C_MIN_PULSE, Q_BREATHING, Q_S
 enum { R_NONE, R_WALTZ, R_SAMBA, R_MAMBO, R_RUMBA, R_TANGO, R_BOSSA, R_ROCK1, R_ROCK3, R_MARCH, R_SWING, R_JAZZ_WALTZ,
        R_MERINGUE, R_CHACHA, R_BEGUINE, R_HABANERA, R_SLOW_ROCK, R_ROCK2, R_ROCK4, R_MARCH68, R_LATIN_SWING };
 enum { X_TAMBOURINE = 1, X_GUIRO = 2, X_QUIJADA = 4 };
+/* the machine's parts a setup leaves out of its rhythm (band.h): the bass drum, the snares, the hats and cymbals, the
+ * low percussion (conga, long bongo), the high (short bongo, claves, cowbell) */
+enum { D_BASS = MD_BAND_DRUMS_BASS, D_SNARE = MD_BAND_DRUMS_SNARE, D_HATS = MD_BAND_DRUMS_HATS, D_LOW = MD_BAND_DRUMS_LOW, D_HIGH = MD_BAND_DRUMS_HIGH };
 enum { E_OFF, E_16TH, E_8TH, E_8TH_DOT, E_4TH, E_4TH_DOT, E_HALF };            /* the echo's time, of the tempo */
 /* a BACKING setup's bass line: sixteen sixteenths, each a role on whatever chord plays (band.h): the root, the third,
  * the fifth, the seventh, the octave, or a rest; A(role) an accent, T(role) held on from the step before */
@@ -229,6 +232,7 @@ typedef struct {
     int8_t bass_cut;                             /* its cutoff, -50 .. +50 from the patch's */
     uint8_t rhythm, extras, extras_level, balance;   /* R_..., X_... bits, their level, the drums' balance (dark .. bright) */
     uint8_t rhythm2;                             /* a second rhythm key held with the first (of the same lever), or R_NONE */
+    uint8_t drums_off;                           /* the machine's parts left out, D_... bits */
     uint8_t fx;                                  /* the effect pattern, FXP_... */
     uint8_t strings_level, lead_level, bass_level, drums_level, box_level, wind_level, wind_colour;
     uint8_t hall, reverb, lead_reverb;           /* the hall (H_...); the strings' (and BAND's parts') send to it, the lead's */
@@ -261,14 +265,15 @@ static const setup_t SETUPS[N_SETUPS] = {
         .hall = H_HALL, .reverb = 40, .lead_reverb = 50, .echo = E_8TH_DOT, .echo_feedback = 40, .echo_tone = 40, .echo_strings = 10, .echo_lead = 45,
         .motion = 60 },
     {   /* 3: a tune's place: the string ensemble through its slow phaser in C minor (i v i v, then the
-         * Dorian IV, i, iv and the dominant), the bass holding each root, two rhythm keys held together on the lever's
-         * B side (the bar is Slow Rock's twelve), wind, and noise sweeps through the box's phaser. The lead is the
-         * 2600's, in a quarter-note echo, and plays nothing by itself */
-        .name = "AIRGLOW", .about = "SLOW ROCK + ROCK 2, SWEEPS", .scene = AMB, .tempo = 126,
+         * Dorian IV, i, iv and the dominant), the bass holding each root, the Beguine's bottom up front (its bass drum,
+         * conga and long bongo under the hi-hat: the short bongo, the claves and the cowbell left out), wind, and noise
+         * sweeps through the box's phaser. The lead is the 2600's, in a quarter-note echo, and plays nothing by itself.
+         * (Until 2026-12-11 Slow Rock and Rock 2 held together, far back: the owner, of six takes: "5 is best") */
+        .name = "AIRGLOW", .about = "BEGUINE LOW DRUMS, SWEEPS", .scene = AMB, .tempo = 126,
         .chord = {{nC, CH_MIN}, {nG, CH_MIN}, {nC, CH_MIN}, {nG, CH_MIN}, {nF, CH_MAJ}, {nC, CH_MIN}, {nF, CH_MIN}, {nG, CH_MAJ}},
         .strings = V_STRINGS, .octave = 1, .attack = 85, .release = 90, .depth = 100, .phaser = 35,
-        .lead = L_2600(P_ARP_LEAD), .bass = P_WARM_BASS, .rhythm = R_SLOW_ROCK, .rhythm2 = R_ROCK2, .extras_level = 70, .balance = 45, .fx = FXP_SWEEPS,
-        .strings_level = 84, .lead_level = 100, .bass_level = 18, .drums_level = 54, .box_level = 34, .wind_level = 40, .wind_colour = 50,
+        .lead = L_2600(P_ARP_LEAD), .bass = P_WARM_BASS, .rhythm = R_BEGUINE, .drums_off = D_HIGH, .extras_level = 70, .balance = 45, .fx = FXP_SWEEPS,
+        .strings_level = 84, .lead_level = 100, .bass_level = 18, .drums_level = 84, .box_level = 34, .wind_level = 40, .wind_colour = 50,
         .hall = H_BIG_HALL, .reverb = 55, .lead_reverb = 50, .echo = E_4TH, .echo_feedback = 45, .echo_tone = 40, .echo_strings = 10, .echo_lead = 45,
         .motion = 50, .box_phaser = 6 },
     {   /* 4: the fast C minor pulse under low cellos, a quiet Rumba with its tambourine, the sample-and-hold lead */

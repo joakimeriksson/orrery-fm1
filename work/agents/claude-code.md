@@ -833,3 +833,6 @@ to make a Oxigene or something "song" more or less ... a backing that is very si
   kept in rh_xmask's free bits (3..7), so no layout change. Not the machine's own: said so in the manual. The owner
   asked whether the machine had it; I found no source either way, the engine's model of it has only level, balance
   and the three extras. crc 89f9cede. backing_native.py 78 checks.
+- The owner, of six takes: "5 is best" (the Beguine with its high percussion out, the drums forward). AIRGLOW starts
+  that way now: R_BEGUINE, D_HIGH out, drums 84 (was Slow Rock and Rock 2 at 54); listen.py: drums 62.7 dB, 3 under
+  the strings, peak 19730. 51.0 % in fm1-emu. The ambient film is on AIRGLOW and shows the part keys. crc 015b46d9.

@@ -112,7 +112,7 @@ Scenes are of three kinds, and the kind is fixed for each:
 | --- | --- | --- | --- |
 | 1 | DRIFT | ambient | phased strings over a far Bossa Nova, droplets |
 | 2 | PULSE | band | strings, the root-and-octave bass, Rock 1, a 2600 lead |
-| 3 | AIRGLOW | ambient | C minor, 126: phased strings, Slow Rock and Rock 2 together, wind and noise sweeps; the bass holds each root |
+| 3 | AIRGLOW | ambient | C minor, 126: phased strings, the Beguine's low drums and hi-hat up front, wind and noise sweeps; the bass holds each root |
 | 4 | MAGNET | band | a C minor pulse, Rumba, the sample-and-hold lead |
 | 5 | LASER | ambient | the laser harp playing a phrase, a vast hall |
 | 6 | HIGH CLOUDS | backing | A minor, 120: phased strings, a bouncing bass, Slow Rock and Rock 2 together |
@@ -286,7 +286,7 @@ drums stay as the rhythm machine plays them.
 **Parts out.** A busy rhythm is mostly its top: the Beguine has forty-seven hits a bar, and thirty-one of them are
 the hi-hat, the short bongo and the claves. Take HATS and HIGH out and its bottom plays alone: the bass drum, the
 conga and the long bongo. The machine this is after had no such switches (its own way to the bottom is BALANCE,
-turned down); these are the module's. They are kept with the scene.
+turned down); these are the module's. They are kept with the scene. Scene 3 starts with HIGH out.
 
 **Two rhythms at once.** Hold a rhythm's key and press another: the two play together, their hits on the same drum
 voices, as when two keys of the machine this is after are held down (the trick those records used). More keys add
@@ -294,7 +294,7 @@ the same way. A key pressed by itself goes back to one rhythm. Both keys take th
 by key are in [the lists](#the-rhythms).
 
 A rhythm in three (Slow Rock, March 6/8, the waltzes) sets the bar for everything held with it: twelve steps, as the
-machine's counter does. A four-four rhythm held with one loses its last four steps. Scenes 3 and 6 start with Slow Rock
+machine's counter does. A four-four rhythm held with one loses its last four steps. Scene 6 starts with Slow Rock
 and Rock 2 held together this way (lever B, keys 6 and 7); lever A on the same two keys is Bossanova and Rock 1.
 
 ## Chords (SEQ)

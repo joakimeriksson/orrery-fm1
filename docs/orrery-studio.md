@@ -166,7 +166,7 @@ sixteenth because writing a backing from nothing starts there (the owner has not
 | --- | --- | --- | --- |
 | 1 DRIFT | 1 | ambient | unchanged |
 | 2 PULSE | 2 | band | unchanged |
-| 3 AIRGLOW | 20 | ambient | unchanged |
+| 3 AIRGLOW | 20 | ambient | its rhythm since: the Beguine without its high percussion, forward (the owner's choice of six takes); it was Slow Rock and Rock 2, far back |
 | 4 MAGNET | 5 | band | unchanged |
 | 5 LASER | 6 | ambient | unchanged |
 | 6 HIGH CLOUDS | 21 | backing | unchanged |
