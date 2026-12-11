@@ -5,7 +5,8 @@ Written 2026-12-11 against `ORRERY-STUDIO-PLAN.md` (in this repository's root), 
 gates has now, what was measured, and what is not done. `MANUAL.md` is the player's side of it.
 
 Nothing here has been measured on a device or heard by a person. The SMK-37's controls were tried on a host that
-says it is an SMK-37 (`tools/render_setups.c`, `ORRERY_BOARD=smk37`), not in fm1-emu's SMK-37 and not on one.
+says it is an SMK-37 (`tools/render_setups.c`, `ORRERY_BOARD=smk37`) and, for its buttons, a fader and the outer
+keys, in fm1-emu's SMK-37 (below); not on one.
 
 ## Architecture: unchanged
 
@@ -87,6 +88,12 @@ depend on measured headroom, and the device's headroom has not been measured. Th
 | FADER BANK | the faders are four levels, or the PLAY page's four knobs |
 | pads 9 .. 12, 13 and 14 | the four sections; the key down and up (they were the effects box's hits) |
 | pitch wheel | bends the lead two semitones (the 2600 and the Synthex; not the harmonic voice) |
+
+In fm1-emu's SMK-37 (`./build.sh --board smk37 --only --modules cs1,<module>`, then `tools/dock.py emu --fwsc
+build/fm1-dock-smk37.fwsc`), two runs, read from the screen at their end: **>** put LIFT on the header, FADER BANK
+(lit) made fader 1 INTENSITY (+38), KNOB BANK (lit) opened PLAY; on HIGH CLOUDS' bass page the low outer C wrote C2,
+the top outer C wrote C3 and the first middle key F2, as on the stand-in host: the outer keys come in the module's
+octave. The pads, the pitch wheel and < were not run there.
 
 ## What fm1-dock does not give a module
 

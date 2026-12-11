@@ -790,3 +790,7 @@ to make a Oxigene or something "song" more or less ... a backing that is very si
   control at a time, before calling its number.
 - 17 native suites, backing_native.py (72 checks), listen.py, orrery_emu.py (56.0 %). module.dock crc 47203bc2.
   Nothing of this is on a device.
+- ORRERY in fm1-emu's SMK-37 (the smk37 package built with it, `dock.py emu --fwsc`; its script names are patch,
+  scale, seq, faderbank, knobbank, <, >, kN@vel for the 37 keys, aN:V the analog inputs, e1 .. e7 for K2 .. K8): >,
+  FADER BANK with fader 1 (a16), KNOB BANK and the outer keys on the bass page do what they did on the stand-in
+  host. PRs #5 (orrery-smk) and #6 (orrery-studio-2) opened.
