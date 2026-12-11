@@ -112,7 +112,7 @@ Scenes are of three kinds, and the kind is fixed for each:
 | --- | --- | --- | --- |
 | 1 | DRIFT | ambient | phased strings over a far Bossa Nova, droplets |
 | 2 | PULSE | band | strings, the root-and-octave bass, Rock 1, a 2600 lead |
-| 3 | HELIX | band | a plucked arpeggio under a huge ensemble pad, no drums |
+| 3 | AIRGLOW | ambient | C minor, 126: phased strings, Slow Rock and Rock 2 together, wind and noise sweeps; the bass holds each root |
 | 4 | MAGNET | band | a C minor pulse, Rumba, the sample-and-hold lead |
 | 5 | LASER | ambient | the laser harp playing a phrase, a vast hall |
 | 6 | HIGH CLOUDS | backing | A minor, 120: phased strings, a bouncing bass, Slow Rock and Rock 2 together |
@@ -288,7 +288,7 @@ the same way. A key pressed by itself goes back to one rhythm. Both keys take th
 by key are in [the lists](#the-rhythms).
 
 A rhythm in three (Slow Rock, March 6/8, the waltzes) sets the bar for everything held with it: twelve steps, as the
-machine's counter does. A four-four rhythm held with one loses its last four steps. Scene 6 starts with Slow Rock
+machine's counter does. A four-four rhythm held with one loses its last four steps. Scenes 3 and 6 start with Slow Rock
 and Rock 2 held together this way (lever B, keys 6 and 7); lever A on the same two keys is Bossanova and Rock 1.
 
 ## Chords (SEQ)

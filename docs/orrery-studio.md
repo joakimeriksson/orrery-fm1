@@ -166,7 +166,7 @@ sixteenth because writing a backing from nothing starts there (the owner has not
 | --- | --- | --- | --- |
 | 1 DRIFT | 1 | ambient | unchanged |
 | 2 PULSE | 2 | band | unchanged |
-| 3 HELIX | 3 | band | unchanged |
+| 3 AIRGLOW | 20 | ambient | unchanged |
 | 4 MAGNET | 5 | band | unchanged |
 | 5 LASER | 6 | ambient | unchanged |
 | 6 HIGH CLOUDS | 21 | backing | unchanged |
@@ -181,9 +181,12 @@ sixteenth because writing a backing from nothing starts there (the owner has not
 | 15 WIDE SKY | new | backing | D major, 68: a root pulse in sixteenths, a dusk orchestra, bells, no rhythm machine; the lead is the Synthex's filtered brass |
 | 16 BLANK | 26 | backing | unchanged |
 
-Taken out: OCTAVES, TIDES, RAIN, CAVERN, BREATH, STORM, ORBIT, COMET, PRISM, VESPER, AIRGLOW. Why these: OCTAVES and
-NIGHT TRANSIT are the same band (bright violins, Rock 3), TIDES and OPEN WATER the same sea, AIRGLOW and HIGH CLOUDS
-the same two rhythm keys, BREATH and DRIFT the same far Bossa Nova; the others were places of neither manner. Their
+Taken out: HELIX, OCTAVES, TIDES, RAIN, CAVERN, BREATH, STORM, ORBIT, COMET, PRISM, VESPER. Why these: OCTAVES and
+NIGHT TRANSIT are the same band (bright violins, Rock 3), TIDES and OPEN WATER the same sea, BREATH and DRIFT the
+same far Bossa Nova; HELIX has neither the string ensemble nor the rhythm machine; the others were places of
+neither manner. (AIRGLOW was taken out at first, as HIGH CLOUDS' double, and HELIX kept. That was wrong: the owner
+asked for the feeling of the 1976 record, and AIRGLOW is the scene shaped most like its best-known part: C minor at
+126, the two rhythm keys, the sweeps. Put back the same day in HELIX's place.) Their
 sounds, sequences, rhythms and effect patterns are all still chosen on the pages; the blocks are in the history
 (the commit before this one).
 
@@ -196,15 +199,16 @@ Whether they sound like the records is for ears: nobody has listened to this tab
 **Saved scenes of before are not read.** A bank and a record keep a scene by its number, and the numbers moved: new
 magics (`RR02`, `RRB2`, `RRS2`). A unit that saved under the twenty-six starts on the factory's sixteen.
 
-Measured as above (fm1-emu, two cores, a minute, six lead keys, 10 304 blocks, no overrun; crc 76b73f5e: code
-206 468 B, bss 205 252 B, the file 228 724 B):
+Measured as above (fm1-emu, two cores, a minute, six lead keys, 10 304 blocks, no overrun; crc b158a33a: code
+206 484 B, bss 205 252 B, the file 228 740 B; all but AIRGLOW on the build before it was put back, crc 76b73f5e):
 
 | Scene | worst block |
 | --- | ---: |
 | 1 DRIFT | 50.2 % |
 | 2 PULSE | 56.3 % |
 | 4 MAGNET | 56.1 % |
-| 3 HELIX, 5 LASER, 11 NEON, 12 DAWN, 13 TEMPLE, 14 ICE, 16 BLANK | 47.9 % each |
+| 3 AIRGLOW | 49.7 % |
+| 5 LASER, 11 NEON, 12 DAWN, 13 TEMPLE, 14 ICE, 16 BLANK | 47.9 % each |
 | 6 HIGH CLOUDS | 52.1 % (PLAY page: sections, key and macros turned) |
 | 7 OPEN WATER | 66.8 % (the same) |
 | 8 EVENING HORIZON | 51.8 % (the same) |

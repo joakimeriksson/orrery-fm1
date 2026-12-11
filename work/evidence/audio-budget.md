@@ -269,7 +269,8 @@ Not measured on the device.
 
 module.dock crc 76b73f5e: code 206468 B, data 44, bss 205252 of 278528, RAM code 16324 of 16384, the file 228724 B.
 fm1-emu, two cores, a minute each (10304 blocks), six lead keys held: no overrun. DRIFT 50.2 %, PULSE 56.3, MAGNET
-56.1; HELIX, LASER, NEON, DAWN, TEMPLE, ICE and BLANK 47.9 (the start's own worst block). The backings on the PLAY
+56.1; LASER, NEON, DAWN, TEMPLE, ICE and BLANK 47.9 (the start's own worst block). The backings on the PLAY
 page with sections, key and macros turned: HIGH CLOUDS 52.1, OPEN WATER 66.8, EVENING HORIZON 51.8, NIGHT TRANSIT
 62.4, BLUE ATMOSPHERE 47.9, WIDE SKY (new) 47.9. PULSE with the box's sweeps through its phaser: 61.6 (not kept).
+Then AIRGLOW put back in HELIX's place (crc b158a33a: code 206484 B, the file 228740 B): 49.7 %, as it was.
 Not measured on the device.

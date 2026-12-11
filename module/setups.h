@@ -260,14 +260,17 @@ static const setup_t SETUPS[N_SETUPS] = {
         .strings_level = 78, .lead_level = 100, .bass_level = 55, .drums_level = 65, .box_level = 0, .wind_level = 0, .wind_colour = 45,
         .hall = H_HALL, .reverb = 40, .lead_reverb = 50, .echo = E_8TH_DOT, .echo_feedback = 40, .echo_tone = 40, .echo_strings = 10, .echo_lead = 45,
         .motion = 60 },
-    {   /* 3: no drums: a plucked E minor arpeggio turning under a huge ensemble an octave up, high wind and a few drops */
-        .name = "HELIX", .about = "HUGE ENSEMBLE, NO DRUMS", .scene = BAND, .tempo = 128, .sequence = Q_E_MIN_ARP,
-        .chord = {{nE, CH_SUS2}, {nE, CH_SUS2}, {nG, CH_SUS2}, {nA, CH_SUS2}},   /* (open: the line walks E D C B a bar) */
-        .strings = V_HUGE_ENSEMBLE, .octave = 2, .attack = PAD_OWN, .release = PAD_OWN, .depth = PAD_OWN, .phaser = PAD_OWN,
-        .lead = L_2600(P_LASER_SYNC), .bass = P_PLUCK_SEQ, .bass_cut = 15, .rhythm = R_NONE, .extras_level = 70, .balance = 50, .fx = FXP_SPARSE,
-        .strings_level = 77, .lead_level = 100, .bass_level = 42, .drums_level = 0, .box_level = 31, .wind_level = 45, .wind_colour = 75,
-        .hall = H_BIG_HALL, .reverb = 50, .lead_reverb = 50, .echo = E_8TH_DOT, .echo_feedback = 50, .echo_tone = 40, .echo_strings = 0, .echo_lead = 40,
-        .motion = 80 },
+    {   /* 3: a tune's place: the string ensemble through its slow phaser in C minor (i v i v, then the
+         * Dorian IV, i, iv and the dominant), the bass holding each root, two rhythm keys held together on the lever's
+         * B side (the bar is Slow Rock's twelve), wind, and noise sweeps through the box's phaser. The lead is the
+         * 2600's, in a quarter-note echo, and plays nothing by itself */
+        .name = "AIRGLOW", .about = "SLOW ROCK + ROCK 2, SWEEPS", .scene = AMB, .tempo = 126,
+        .chord = {{nC, CH_MIN}, {nG, CH_MIN}, {nC, CH_MIN}, {nG, CH_MIN}, {nF, CH_MAJ}, {nC, CH_MIN}, {nF, CH_MIN}, {nG, CH_MAJ}},
+        .strings = V_STRINGS, .octave = 1, .attack = 85, .release = 90, .depth = 100, .phaser = 35,
+        .lead = L_2600(P_ARP_LEAD), .bass = P_WARM_BASS, .rhythm = R_SLOW_ROCK, .rhythm2 = R_ROCK2, .extras_level = 70, .balance = 45, .fx = FXP_SWEEPS,
+        .strings_level = 84, .lead_level = 100, .bass_level = 18, .drums_level = 54, .box_level = 34, .wind_level = 40, .wind_colour = 50,
+        .hall = H_BIG_HALL, .reverb = 55, .lead_reverb = 50, .echo = E_4TH, .echo_feedback = 45, .echo_tone = 40, .echo_strings = 10, .echo_lead = 45,
+        .motion = 50, .box_phaser = 6 },
     {   /* 4: the fast C minor pulse under low cellos, a quiet Rumba with its tambourine, the sample-and-hold lead */
         .name = "MAGNET", .about = "C MINOR PULSE, RUMBA", .scene = BAND, .tempo = 138, .sequence = Q_C_MIN_PULSE,
         .chord = {{nC, CH_5TH}, {nCs, CH_5TH}, {nD, CH_5TH}, {nC, CH_5TH}},   /* (bare fifths over the pulse's own thirds) */

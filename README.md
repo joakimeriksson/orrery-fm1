@@ -71,15 +71,15 @@ them all as edited. **1 to 10** are in the manner of the French electronic recor
 through its phaser, the rhythm machine with two keys held, the 2600's bass lines and its lead in a dotted echo, the
 box's drops, sweeps and waves. **11 to 15** are in the manner of the Greek ones of the same years: no rhythm
 machine, slow harmony in a long hall, a voice that swells or rings. **16** is empty, to write a backing in. Until
-2026-12-11 there were twenty-six; the eleven taken out (OCTAVES, TIDES, RAIN, CAVERN, BREATH, STORM, ORBIT, COMET,
-PRISM, VESPER, AIRGLOW) are in the history, and their sounds, rhythms and effect patterns are all still on the
+2026-12-11 there were twenty-six; the eleven taken out (HELIX, OCTAVES, TIDES, RAIN, CAVERN, BREATH, STORM, ORBIT,
+COMET, PRISM, VESPER) are in the history, and their sounds, rhythms and effect patterns are all still on the
 pages. A scene saved by an earlier build is not read (a scene's number meant another scene).
 
 | | | |
 | --- | --- | --- |
 | 1 **DRIFT** | ambient, C minor, 75 | the string ensemble through its slow phaser over a far Bossa Nova, droplets (through the box's phaser), a run up each chord |
 | 2 **PULSE** | band, E minor, 120 | the Eminent through its slow phaser, the root-and-octave bass, Rock 1, the 2600 lead |
-| 3 **HELIX** | band, E minor, 128 | a plucked arpeggio turning under a huge ensemble, no drums, high wind |
+| 3 **AIRGLOW** | ambient, C minor, 126 | the string ensemble through its phaser, the bass holding each root, Slow Rock and Rock 2 held together (a bar of twelve), wind, noise sweeps through the box's phaser; the 2600's lead in a quarter-note echo |
 | 4 **MAGNET** | band, C minor, 138 | the fast pulse under low cellos, a quiet Rumba, the sample-and-hold lead |
 | 5 **LASER** | ambient, E minor, 70 | the laser harp plays a slow phrase of its own on a dusk orchestra, rising to the relative major, a vast hall |
 | 6 **HIGH CLOUDS** | backing, A minor, 120 | the string ensemble through its phaser over Am9 Fmaj7 Dm9 Em7, two bars each; a bass that bounces root, fifth and seventh in sixteenths; Slow Rock and Rock 2 held together; the 2600's lead in a dotted echo |

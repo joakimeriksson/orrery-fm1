@@ -802,10 +802,15 @@ to make a Oxigene or something "song" more or less ... a backing that is very si
   what playing costs unless playing passes it.
 - The owner, at the unit: "how do I create anythin?" The module does not say where to begin; BLANK's own screen
   should. Offered, not built.
-- The table is sixteen (branch `orrery-fifteen` on `orrery-studio-2`): ten in the French manner (DRIFT, PULSE, HELIX,
+- The table is sixteen (branch `orrery-fifteen` on `orrery-studio-2`): ten in the French manner (DRIFT, PULSE, AIRGLOW,
   MAGNET, LASER and the five backings), five in the Greek (NEON, DAWN, TEMPLE, ICE and a new backing, WIDE SKY), and
   BLANK kept as the sixteenth: my choice, the owner said fifteen. Eleven taken out. No kept scene's sound was
   changed: the one retune tried (sweeps on PULSE) cost five points and went back.
 - The numbers moved, so the record and both banks have new magics (RR02, RRB2, RRS2): what a unit saved is not read.
 - 17 native suites, backing_native.py (74 checks), listen.py on WIDE SKY, orrery_emu.py (56.1 %), every scene a
-  minute in fm1-emu without an overrun. module.dock crc 76b73f5e. Not on a device; nobody has listened.
+  minute in fm1-emu without an overrun. module.dock crc b158a33a. Not on a device; nobody has listened.
+- A mistake of mine, found when the owner asked "Did we get the exact feeling of oxygene with the minipop correctly
+  set": I had taken AIRGLOW out and kept HELIX. AIRGLOW is the scene shaped like that record's best-known part (C
+  minor, 126, Slow Rock and Rock 2 held together, sweeps). Put back as scene 3. What I could look up: the track is
+  about 126 BPM in C minor (an automatic estimate); one account says its rhythm is "rock" and "slow rock" together,
+  another Beguine and Slow Rock. Both pairs are on the lever's B side here; which is right is for ears.
