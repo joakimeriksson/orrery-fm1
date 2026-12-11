@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """A tutorial film of ORRERY, played by a script in fm1-emu: the whole panel with its sound and a line of text under
 it. Two films: a factory backing and then a backing written from the empty scene (--film backing), or an ambient
-scene shaped and played over, with a dedication (--film ambient).
+scene shaped and played over, with a dedication to the sound of 1976 (--film ambient). No record or artist is named
+in a film's text, as on the device.
 
     python3 tools/tutorial_video.py [--harbor ../fm1-harbor-proc] [--out build/tutorial/orrery-tutorial.mp4] [--until MS]
 
@@ -139,7 +140,7 @@ else:
     # chords from PLAY: Cm, Gm7, Abmaj7, Eb, Cm, Fm7, Abmaj7, Gsus4). Every note here is this script's own.
     Eb, Ab, Bb = 10, 3, 5
     CH = 6400
-    say(0.3, 6.0, "ORRERY on the FM-1: an ambient background\\Nfor fifty years of Oxygène, 1976 to 2026")
+    say(0.3, 6.0, "ORRERY on the FM-1: an ambient background\\Nin the sound of 1976, fifty years on")
     press(2000, HOME); ev.append((3000, f"e{PRESETS}:{ORRERY}")); press(4300, HOME)
     say(6.2, 11.5, "Scene 1, DRIFT. PLAY, and it plays by itself: eight chords, slowly")
     press(7000, PLAY)
@@ -177,7 +178,7 @@ else:
     turn(113500, SELECT, 1)
     tune(at(17), [(D + 12, 1600), (Bb + 12, 1600), (G + 12, 3000)])              # G minor 7
     tune(at(18), [(C + 12, 3600)])                                               # A flat major 7
-    say(124.2, 131.5, "For fifty years of Oxygène")
+    say(124.2, 131.5, "The sound of 1976, fifty years on")
     press(127000, PLAY)
     TOTAL = a.until or 132000
 
