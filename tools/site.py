@@ -30,6 +30,7 @@ PAGE = """<!doctype html>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Michroma&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f1528'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23c79a52' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23ff963c'/%3E%3Ccircle cx='25' cy='10' r='2.5' fill='%23f0e2b6'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
