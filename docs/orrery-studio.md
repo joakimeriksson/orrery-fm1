@@ -119,10 +119,12 @@ Worst block of a minute, six lead keys held from the sixth second, 10 304 blocks
 | 1 DRIFT | 50.4 % | 50.0 % |
 | 2 PULSE, 4 OCTAVES, 5 MAGNET | 56.5, 56.4, 56.5 % | 55.6, 56.0, 55.1 % |
 | 15, 20 | 49.8, 49.7 % | not run then |
-| 3, 6 .. 14, 16 .. 19 (thirteen scenes) | 47.9 % each | 47.3 % (before ORRERY 2) |
+| 3, 6 .. 14, 16 .. 19 (fourteen scenes) | 47.9 % each | 47.3 % (before ORRERY 2) |
 
 All twenty older scenes were run: the sixteen that ORRERY 2 left unmeasured are in the last two rows. They are
-about half a point over their figures of before, the same in every one.
+about half a point over their figures of before, the same in every one. (Thirteen of the fourteen in the last row
+were run on the build one change before this one, crc 9a16e4e8, which differs by the order parameters are sent in
+and a line of text; scene 3 was run on both: 47.9 % each time.)
 
 | Backing | PLAY page: sections, key and macros turned | bass page: a step written every 250 ms |
 | --- | ---: | ---: |

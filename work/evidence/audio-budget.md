@@ -256,7 +256,8 @@ orrery_emu.py all passed, 56.0 %. Not measured on the device.
 module.dock crc 47203bc2: code 207980 B (197252 with the bass line alone), data 44, bss 209220 of 278528, RAM code
 16324 of 16384, the file 230236 B. fm1-emu, two cores, a minute each (10304 blocks), six lead keys held: no overrun.
 All twenty older scenes on their LEAD page: DRIFT 50.4 %, PULSE 56.5, OCTAVES 56.4, MAGNET 56.5, 15 and 20 49.8 and
-49.7, the other thirteen 47.9 (about half a point over before, in every one). The backings on the PLAY page with
+49.7, the other fourteen 47.9 (about half a point over before, in every one; thirteen of them on crc 9a16e4e8, one
+change earlier). The backings on the PLAY page with
 sections, key and macros turned: 53.3, 66.6, 51.8, 62.3, 50.0 %.
 
 OPEN WATER taken apart: nothing turned 61.6 % (five minutes: 62.9); sections 62.0; each macro 61.7 .. 62.4; the key
