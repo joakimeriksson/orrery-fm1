@@ -38,7 +38,7 @@ PAGE = """<!doctype html>
 <nav class="top"><a class="name" href="./">ORRERY</a><a href="./#hear">Hear it</a><a href="./#install">Install it</a>
 <a href="https://github.com/joakimeriksson/orrery-fm1/releases/tag/v2.0.0">Download 2.0</a></nav>
 <article class="manual">
-%s
+{{manual}}
 </article>
 </div>
 <footer><div class="wrap"><p><a href="./">ORRERY's page</a> and <a href="https://github.com/joakimeriksson/orrery-fm1">the source</a> (GPL-3.0-only). This page is MANUAL.md of the repository.</p></div></footer>
@@ -52,7 +52,7 @@ for f in ("index.html", "style.css"): shutil.copy(ROOT / "site" / f, OUT / f)
 (OUT / ".nojekyll").write_text("")
 html = markdown.markdown((ROOT / "MANUAL.md").read_text(), extensions=["tables", "toc", "sane_lists"],
                          extension_configs={"toc": {"slugify": slug}})
-(OUT / "manual.html").write_text(PAGE % html)
+(OUT / "manual.html").write_text(PAGE.replace("{{manual}}", html))
 pictures = sorted(set(re.findall(r'src="(docs/manual/[^"]+)"', html)))
 for p in pictures:
     (OUT / p).parent.mkdir(parents=True, exist_ok=True)
