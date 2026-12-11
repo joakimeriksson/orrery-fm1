@@ -12,7 +12,7 @@ import markdown
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build" / "site"
-FILMS = {"orrery-short": 20.0, "orrery-tutorial-3d": 52.0, "orrery-tutorial-ambient-3d": 60.0}   # a film, its still's second
+FILMS = {"orrery-short": 20.0, "orrery-tutorial-3d": 63.0, "orrery-tutorial-ambient-3d": 25.0}   # a film, its still's second
 
 
 def slug(value, separator="-"):
