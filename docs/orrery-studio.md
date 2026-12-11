@@ -1,140 +1,175 @@
-# ORRERY Studio: the first slice, and what the rest would take
+# ORRERY Studio: what is built, what it takes, what is left
 
-Written 2026-12-10 against `ORRERY-STUDIO-PLAN.md` (in this repository's root), which sits on top of
-`ORRERY-2-PLAN.md` and `docs/orrery-2-baseline.md`. The plan's first task: say what reusing the tracker and the
-sequencers means for the architecture and the resources, then build the smallest editable slice (a chord
-progression, a bass pattern, a Mini Pops rhythm, a free lead, save and reload) and stop there. This is that report.
-Nothing of it has run on a device.
+Written 2026-12-11 against `ORRERY-STUDIO-PLAN.md` (in this repository's root), which sits on top of
+`ORRERY-2-PLAN.md` and `docs/orrery-2-baseline.md`. It says where the Studio's data lives, what each of the plan's
+gates has now, what was measured, and what is not done. `MANUAL.md` is the player's side of it.
+
+Nothing here has been measured on a device or heard by a person. The SMK-37's controls were tried on a host that
+says it is an SMK-37 (`tools/render_setups.c`, `ORRERY_BOARD=smk37`), not in fm1-emu's SMK-37 and not on one.
 
 ## Architecture: unchanged
 
 The decision of `docs/orrery-2-baseline.md` stands: ORRERY's own sequencer and session, one transport, no tracker.
-The Studio plan adds nothing that changes its reasons (a pack's parts are separate modules without a shared mixer;
-a tracker song is notes, not chords and roles). What the Studio plan calls logical tracks are ORRERY's five:
+The Studio's logical tracks are ORRERY's five:
 
 | Studio's track | ORRERY's | State |
 | --- | --- | --- |
-| STRINGS | track 2: Eminent or an ENSEMBLE pad | chords written on the CHORDS page (root, kind, the keys set the root) |
-| BASS | track 0: an ARP 2600 | **new: a line written on the device** |
+| STRINGS | track 2: Eminent or an ENSEMBLE pad | four chords, by the knobs or read from held keys |
+| BASS | track 0: an ARP 2600 | two patterns written or played in on the device |
 | RHYTHM | track 3: Mini Pops | rhythm keys held together, lever, extras (DRUMS page) |
 | LEAD | track 1: 2600, Synthex or the harmonic voice | the keys, always free |
-| ATMOS | track 4: the effects box and the wind | the effect sequence (FX SEQ), the slow sweeps (MOTION) |
-| ARP | none | not built. Track 4 already plays a run up each chord in AMBIENT scenes: the cheapest place for it. A third 2600 has not been measured |
+| ATMOS | track 4: the effects box and the wind | the effect sequence (FX SEQ), the slow sweeps (MOVEMENT) |
+| ARP | none | **not built** (below) |
 
 ## Storage: the record is full, the banks are not
 
 | Where | Size | Used | Written |
 | --- | ---: | ---: | --- |
 | the settings record | 240 B | 240 B (`set_t` 152 + `seq_t` 88) | two seconds after a change |
-| bank 1, the setups | 8176 B | 3804 B (25 x 152 + 4) | SAVE |
-| bank 2, their sequences | 8176 B | 2204 B (25 x 88 + 4) | SAVE |
-| further banks | 8176 B each | none | the dock has nine bank places for all its modules together |
+| bank 1, the setups | 8176 B | 3956 B (26 x 152 + 4) | SAVE |
+| bank 2, their sequences | 8176 B | 2292 B (26 x 88 + 4) | SAVE |
+| a third bank | 8176 B | none. The owner allowed one on 2026-12-11; nothing uses it yet | |
 
-The record has no spare byte. A backing scene, though, does not use its 88 sequence bytes: they hold the lead's four
-sequences and its song, and a backing leaves the lead to the player. So **a backing's arrangement lives in those 88
-bytes**, with nothing new in flash and the same two-second rule as every other change:
+A backing does not use its 88 sequence bytes for the lead's sequences and song (its lead is the player's), so **a
+backing's arrangement lives in those 88 bytes**: in the record after two seconds like every other change, in bank 2
+by SAVE, with no new layout and no new magic. Every byte not named is 0, and 0 always means "as the factory has it",
+so a record or bank of any earlier build reads as it was.
 
 | Bytes of `seq_t` in a BACKING scene | |
 | --- | --- |
-| `step[0]`, 16 | the bass line: a step a sixteenth (below) |
-| `step[1..3]`, 48 | 0: room for three more sixteen-step patterns |
-| `song[0]` | the line's gate, percent of a sixteenth, 10 .. 100 |
-| `song[1..15]`, `div[0..3]`, 19 | 0: room for sections (four of three bytes) and a little more |
-| `on` | 2: these bytes are an arrangement (0 or 1: a record or bank from before, which gets the factory's line) |
-| `macro[3]` | the PLAY page's ENERGY, SPACE, BALANCE, as before |
+| `step[0]`, `step[1]`, 16 each | the bass's patterns A and B: a step a sixteenth (below) |
+| `step[2]`, `step[3]`, 16 each | 0: kept for a second voice's two patterns |
+| `song[0]` | the bass's gate, percent of a sixteenth, 10 .. 100 |
+| `song[1]` | 0 (a second voice's gate) |
+| `song[2]` | bits 0 .. 1 the bars a chord (0 the factory's, 1 or 2); bit 2 + i: pattern i is eight steps |
+| `song[3]` | bit 7 the order plays; bits 0 .. 4 the bass's swing over 50 percent |
+| `song[4 .. 11]` | the four sections, two bytes each: bit 7 the player's own (else the factory's), bits 0 .. 3 the layers out, bit 4 the bass plays B, bit 6 the tambourine; then the energy, -60 .. 60 |
+| `song[12 .. 15]`, `div[0 .. 3]` | the order: eight entries, each bit 7 set, bits 0 .. 1 the section, bits 2 .. 5 the times round less one; the first 0 ends it |
+| `on` | 2: these bytes are an arrangement (0 or 1: from before, which gets the factory's line) |
+| `macro[3]` | INTENSITY, SPACE, BRIGHTNESS, -50 .. 50 (MOVEMENT is `set_t.motion`) |
 
 A step byte (`module/band.h`): bits 0 .. 4 are 0 a rest, 1 .. 5 a role of the chord (root, third, fifth, seventh,
 octave), 8 .. 31 that many semitones over the root less 8; bit 6 tied to the step before, bit 7 accented; bit 5 is 0.
-A role follows the chord's kind; semitones move with its root. These are the plan's TONES and ROOT follow modes, a
-step at a time. Its OFF (absolute notes) is not there.
+A role follows the chord's kind; semitones move with its root: the plan's TONES and ROOT follow modes, a step at a
+time. Its OFF (absolute notes) is not there.
 
-No layout changed and no magic: older records and banks are read, and a unit that goes back to the build before
-plays the factory's lines again.
+`macro[2]` was BALANCE in ORRERY 2: a value saved as that is read as BRIGHTNESS now.
 
-**What the plan's full capacities would take.** Four patterns of 32 steps for bass and for an arp are 256 bytes a
-scene; with chord events, sections, a chain and automation about 400. That is not in the record, and 25 scenes of
-it are 10 000 bytes: more than a bank. It needs a third bank of ORRERY's own (one of the dock's nine), which then
-holds either all 25 scenes at about 320 bytes each or fewer scenes at full size, and it would be written by SAVE
-only. That was the owner's decision (the plan: no change of what is in flash without approval), and on 2026-12-11
-the owner allowed it: ORRERY may take a third bank. This build does not use one yet. Inside the 88 bytes
-there is room for a second bass pattern, an arp of two patterns and editable sections, sixteen steps each.
+**What does not fit.** The plan's full sizes (four patterns of 32 steps for two voices, chord events with
+inversions and lengths, automation curves, names) are about 400 bytes a scene: not in the record, and more than a
+bank for 26 scenes. They would go in the third bank, written by SAVE only. The 88 bytes are now used but for the
+second voice's 34.
 
-## The slice
+## The plan's gates
 
-| The plan's slice | How |
+| Gate | Built | Not built |
+| --- | --- | --- |
+| 1. One editable slice | chords, a bass pattern, the rhythm, a free lead, save and reload | |
+| 2. Chords | a chord read from held keys (any inversion; sevenths and ninths also without the fifth); one or two bars a chord; the bass follows by role or by semitones | a length for each chord, more than four, inversions to choose, absolute (OFF) notes |
+| 3. Steps | patterns A and B; 8 or 16 steps (the other eight kept); tie, slide, accent, rest, one gate; copy; one level of undo and redo; the factory's arrangement back; NOT SAVED YET | patterns C and D, 32 steps, a gate for each step, clear and rotate, paste between scenes |
+| 4. Rhythm, mixer, motion, macros | INTENSITY, MOVEMENT, BRIGHTNESS, SPACE on the PLAY page and an SMK-37's faders, reset by SEL; swing for the bass | **an arp track**; an automation editor (MOVEMENT is one depth for the two built-in sweeps); a rhythm queued for the bar line (it changes at once, as before) |
+| 5. Live record, sections, chain | the bass played in while it runs, to the nearest step, over what is there; each section's layers, bass pattern, tambourine and energy; an order of eight entries with repeats | a count-in, replace mode (it overdubs), recording the lead |
+| 6. Templates | the five backings are editable and BLANK (26) is empty; "a backing of your own" in the manual, by the real controls | names for user scenes, more than 26 scenes, save as, duplicate, delete |
+| 7. Browser editor | | all of it |
+
+**Why there is no arp.** The cheapest place for a second sequenced voice is the effects box (track 4), which already
+plays a run up the chords in AMBIENT scenes. Each of its notes is one of the box's eight voices ringing for most of a
+second, and the dearest backing is at 62 to 67 percent of a block in the emulator with no arp. The plan makes the arp
+depend on measured headroom, and the device's headroom has not been measured. The bytes for it are kept.
+
+## On an SMK-37
+
+| | |
 | --- | --- |
-| one chord progression | the CHORDS page, as before: four chords, root and kind by the knobs, the root by a key (REC) |
-| one bass pattern | **the BASS LINE page** (SEQ twice in a BACKING scene): the keys write a step and go on, ARP a rest, SELECT the step, KNOB1 .. 4 note, tie, accent, gate |
-| Mini Pops rhythm | the DRUMS page, as before |
-| independent live lead | every page but BASS LINE and the parts' own; MIDI notes always |
-| save and reload | the record after two seconds, every scene's by SAVE (bank 2) |
-| edit while it plays | a written step is in the pattern at once and is heard at its next turn; the clock, the drums and the lead go on |
+| the outer ten keys | go on from the panel's in the module's octave (`key_base`); on a backing's bass page they write steps |
+| < and > | the section before and after, from the next bar line, on any page |
+| KNOB BANK | the PLAY page and back |
+| FADER BANK | the faders are four levels, or the PLAY page's four knobs |
+| pads 9 .. 12, 13 and 14 | the four sections; the key down and up (they were the effects box's hits) |
+| pitch wheel | bends the lead two semitones (the 2600 and the Synthex; not the harmonic voice) |
 
-A key is a note on the chord that plays (stopped: the CHORDS page's chord). If the chord has that tone the step is
-kept as its role, else as its semitones over the root. The keyboard's first key of the root is the root at the
-bass's own pitch, and the keys from there are the two octaves over it; the OCT buttons change nothing, so a line can
-be written from wherever the keyboard stands. Stopped, a key is heard on the bass as the line will play it; running,
-it is not sounded by hand (the bass has one voice, and the line is using it).
+## What fm1-dock does not give a module
 
-`MANUAL.md` has the page for a player ("Bass line").
+Read in `firmware/src/dock.c` and `firmware/dock/hb_module.h` of the tree this is built with:
+
+- **MIDI clock.** The host drops real-time bytes before a module sees them, so ORRERY cannot follow an external
+  clock.
+- **MIDI out.** There is no call for a module to send MIDI, so the backing cannot be sent as notes.
+
+Both are fm1-dock changes first; neither was made.
 
 ## Measurements
 
-Built with fm1-dock's toolchain from `orrery-engines` (dd948cd): `module.dock` crc 94fd7431.
+Built with fm1-dock's toolchain from `orrery-engines` (dd948cd): `module.dock` crc 47203bc2. fm1-emu, two cores.
 
 | | ORRERY 2 with the lamps (d474a062) | this build | limit |
 | --- | ---: | ---: | ---: |
-| code | 193 056 B | 197 252 B | |
+| code | 193 056 B | 207 980 B | |
 | `.data` | 44 B | 44 B | |
-| `.bss` | 208 564 B | 208 564 B | 278 528 B |
+| `.bss` | 208 564 B | 209 220 B | 278 528 B |
 | RAM code | 16 324 B | 16 324 B | 16 384 B |
-| the `.dock` file | not recorded | 219 508 B | 278 528 B |
+| the `.dock` file | not recorded | 230 236 B | 278 528 B |
 
-No RAM was added: the editor works on the settings the module already holds. The emulator image with CS-1 beside
-it is 577 244 of 581 564 bytes: about 4 KiB from the next thing not fitting.
+The emulator image holds CS-1 and ORRERY (`--only --modules cs1,<module>`), as before.
 
-Worst block of a minute in fm1-emu, two cores, 10 304 blocks, six lead keys held from the sixth second, the scene on
-its BASS LINE page with a step written every quarter of a second while it plays (each one a rebuilt bank swapped
-into the sequencer), the note and the gate turned between:
+Worst block of a minute, six lead keys held from the sixth second, 10 304 blocks, no overrun in any run:
 
-| Scene | worst block | overruns | on the PLAY page before |
-| --- | ---: | ---: | ---: |
-| 21 HIGH CLOUDS | 49.9 % | 0 | 50.2 % |
-| 22 OPEN WATER (the dearest backing) | 62.0 % | 0 | 61.5 % |
+| Scenes, on their LEAD page | worst block | ORRERY 2 |
+| --- | ---: | ---: |
+| 1 DRIFT | 50.4 % | 50.0 % |
+| 2 PULSE, 4 OCTAVES, 5 MAGNET | 56.5, 56.4, 56.5 % | 55.6, 56.0, 55.1 % |
+| 15, 20 | 49.8, 49.7 % | not run then |
+| 3, 6 .. 14, 16 .. 19 (thirteen scenes) | 47.9 % each | 47.3 % (before ORRERY 2) |
 
-`tests/integration/orrery_emu.py`: all passed, worst block 56.0 %. **The emulator is not the device.**
+All twenty older scenes were run: the sixteen that ORRERY 2 left unmeasured are in the last two rows. They are
+about half a point over their figures of before, the same in every one.
+
+| Backing | PLAY page: sections, key and macros turned | bass page: a step written every 250 ms |
+| --- | ---: | ---: |
+| 21 HIGH CLOUDS | 53.3 % | |
+| 22 OPEN WATER | 66.6 % | 62.0 % |
+| 23 EVENING HORIZON | 51.8 % | |
+| 24 NIGHT TRANSIT | 62.3 % | |
+| 25 BLUE ATMOSPHERE | 50.0 % | |
+
+**OPEN WATER's dearest moment is a change of key.** Taken apart, a minute each: nothing turned 61.6 %; sections
+alone 62.0; each macro alone 61.7 to 62.4; the key alone, moved by four and six semitones every few seconds,
+66.6 %. Five minutes with nothing turned: 62.9 % (its effects box plays by chance, so a longer run finds a dearer
+block); five minutes with everything turned: 65.4 %. This is not new: ORRERY 2's build (d474a062) gives 65.9 % with
+the same key-only run. Its 61.5 % in `docs/orrery-2-baseline.md` came from a run that moved the key by two
+semitones every fifteen seconds. The plan's line is 70 % on the device, and **the emulator is not the device**: this
+scene, with the key moved while it plays, is the first thing to measure there.
+
+Sending the parameter groups one a main-loop pass while the band plays (`pump`) was tried against that peak and did
+not move it; it is kept, since it cannot make a block dearer.
+
+`tests/integration/orrery_emu.py`: all passed, worst block 56.0 %.
 
 ## Checks run
 
-- `python3 tests/run_native.py`: 17 suites. New in `band_test`: a step of semitones on every kind of chord and in a
-  built line (the same over each root), a key to a step and back for every kind and all 24 semitones, which bytes
-  are steps.
-- `python3 tests/integration/backing_native.py`: the module played natively. New: the line's page and its names;
-  written with keys, ARP and the knobs; the bytes in the record and in bank 2; back after a restart, from the record
-  and from the banks alone; a record from before (zero, or a song switched on) gets the factory's line; bytes that
-  are no step become rests; the keyboard an octave down writes the same notes; stopped, a key sounds on the bass and
-  not the lead; written while it plays, the bass stops with its steps and comes back on its step's 10 ms, the drums
-  never stop, and with every step a rest nothing is left sounding.
-- fm1-emu: the table above, `tests/integration/orrery_emu.py`.
+- `python3 tests/run_native.py`: 17 suites with the sanitizers. New: the step byte and key-to-step for every chord
+  kind (`band_test`), the pitch wheel on the 2600's adapter (`adapters_test`).
+- `python3 tests/integration/backing_native.py`: the module played natively. Besides ORRERY 2's checks: the bass
+  page (keys, knobs, the record's bytes, bank 2, restarts, records from before and with bytes that are no step,
+  writing while it plays); patterns A and B, eight steps, copy, undo and redo; a section's layer taken out while it
+  plays; the record of an arrangement; the order played (a section's bass in on its bar line's 10 ms, round again)
+  and held by a section asked for by hand; chords from held keys; NOT SAVED YET until SAVE; the bass played in;
+  INTENSITY and BRIGHTNESS heard; swing; BLANK silent, then playing with a chord and a note written; an SMK-37's
+  first key, < >, pads, KNOB BANK, FADER BANK, pitch wheel and outer keys, and an FM-1 host left alone.
+- `tools/listen.py`, `tests/integration/orrery_emu.py`, and the table above in fm1-emu.
 
 ## Seen, not changed
 
 - The 2600 leaves 4 or 5 of 32 767 standing on its output once it has played (after STOP too): 76 dB down,
   constant. It is the engine's (a copy from fm1-harbor), and was there before this work.
+- HIGH CLOUDS' bass shows a turn of its cutoff in its level more than in its edge: its filter is opened by its
+  envelope at every note. BRIGHTNESS does to it what its CUTOFF knob does.
 
 ## Not done
 
-Against the Studio plan's gates. Gate 1 (the slice) is what is above.
-
-- **Gate 2, chords:** capturing a whole chord from held keys (a key sets the root only), a length for each chord
-  (one or two bars for all four, the factory's), inversions, more than four chords.
-- **Gate 3, steps:** patterns A to D, 8 or 32 steps, a gate for each step, copy, clear, rotate, undo, a way back to
-  the factory's line, a mark for changes SAVE has not kept.
-- **Gate 4:** the four macros by the Studio's names. The PLAY page still has ORRERY 2's MOTION, ENERGY, SPACE and
-  BALANCE; INTENSITY and MOVEMENT are ENERGY and MOTION by other names, SPACE is SPACE, BRIGHTNESS is new and
-  BALANCE would go. An arp track. An automation editor (MOTION is one depth for two fixed sweeps).
-- **Gate 5:** recording while it plays, editable sections, a chain of sections.
-- **Gate 6:** a blank scene, named user scenes, a quick start by the real controls.
-- **Gate 7:** the browser editor.
-- **Hardware:** all of it. The plan's times (a backing in three minutes, a note in three moves) are the owner's to
-  try: SEQ twice, SELECT to the step, a key is three.
+- **Hardware**, all of it: the load while scenes play (OPEN WATER and NIGHT TRANSIT first), thirty minutes, the
+  one-core fallback, power-cycle recall, an SMK-37. The plan's times (a backing in three minutes, a note in three
+  moves) are the owner's to try: SEQ twice, SELECT to the step, a key is three.
+- Listening. Levels and the macros' ranges were set by measurement and by reading the code.
+- What the gates' right-hand column lists, and the two things fm1-dock does not give.
+- ORRERY 2's scene file format, and its release: fm1-dock's catalogue still carries ORRERY 0.1.0.

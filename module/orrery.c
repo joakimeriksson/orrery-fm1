@@ -660,13 +660,18 @@ static void pump(void)                          /* main loop: send what changed,
     if ((todo & G_LEAD_SOUND) && (set.lead_soft >= 2u || !send_sound(T_LEAD, LEAD_BASE)))
         todo = (todo & ~G_LEAD_SOUND) | G_LEAD;     /* (the Synthex and HARMONIC take their sound as a parameter) */
     if ((todo & G_BASS_SOUND) && !(todo & G_LEAD_SOUND) && !send_sound(T_BASS, set.bass_patch)) todo = (todo & ~G_BASS_SOUND) | G_BASS;
-    if ((todo & G_LEAD) && !(todo & G_LEAD_SOUND) && !send_lead()) todo &= ~G_LEAD;
-    if ((todo & G_BASS) && !(todo & G_BASS_SOUND) && !send_bass()) todo &= ~G_BASS;
-    if ((todo & G_STRINGS) && !send_strings()) todo &= ~G_STRINGS;
-    if ((todo & G_DRUMS) && !send_drums()) todo &= ~G_DRUMS;
-    if ((todo & G_FX) && !send_fx()) todo &= ~G_FX;
-    if ((todo & G_MIX) && !send_mix()) todo &= ~G_MIX;
-    if ((todo & G_ECHO) && !send_echo()) todo &= ~G_ECHO;
+    /* the groups of parameters: while the band plays, one a pass. Each is five to a dozen events that the audio
+     * takes at the head of one block; a section's change with a knob or two turned at the same moment put three or
+     * four groups in the same block (fm1-emu: its worst block 3.7 points over the scene's own) */
+#define GROUP(bit, ready, send) if ((todo & (bit)) && (ready)) { if (!(send)) todo &= ~(uint32_t)(bit); if (running) return; }
+    GROUP(G_LEAD, !(todo & G_LEAD_SOUND), send_lead())
+    GROUP(G_BASS, !(todo & G_BASS_SOUND), send_bass())
+    GROUP(G_STRINGS, 1, send_strings())
+    GROUP(G_DRUMS, 1, send_drums())
+    GROUP(G_FX, 1, send_fx())
+    GROUP(G_MIX, 1, send_mix())
+    GROUP(G_ECHO, 1, send_echo())
+#undef GROUP
 }
 static void band(uint32_t on);
 static uint32_t playing_chord(void);
@@ -1761,7 +1766,7 @@ static void draw_body(uint32_t full)
                 box(x, 182, k == ord_cur ? C_BLUE : k == slot ? C_ACC : C_DIM);
             }
             H->text(4, 204, 232, 0, ARR_MORE & 0x80u ? "ALGO ORDER: ON   SEL FACTORY" : "ALGO ORDER: OFF  SEL FACTORY", ARR_MORE & 0x80u ? C_ACC : C_GREY, 1);
-            H->text(4, 220, 232, 0, "KEYS: THE 4 LAYERS, BASS, TAMB", C_GREY, 1);
+            H->text(4, 220, 232, 0, "KEYS: 4 LAYERS, BASS, TAMB", C_GREY, 1);
             break;
         }
         static const char *const K_SONG[4] = {"SEQ", "", "", "SONG"};
@@ -2239,7 +2244,9 @@ static void macro_to(uint32_t k, int32_t v)
     uint8_t filter = AMBIENT || set.motion || sq.macro[M_BRIGHT];
     if (k == 1u) set.motion = clamp8(v, 0, 100);
     else sq.macro[k == 0u ? M_INTENSITY : k == 2u ? M_BRIGHT : M_SPACE] = (int8_t)((int32_t)clamp8(v + 50, 0, 100) - 50);
-    todo |= G_MIX | G_ECHO | (filter != (AMBIENT || set.motion || sq.macro[M_BRIGHT]) ? G_SCENE : 0u);   /* (the strings' filter in or out) */
+    /* (INTENSITY is levels, SPACE sends and the echo; MOVEMENT and BRIGHTNESS are motion()'s, which sends a cutoff
+     * when it has moved; the strings' filter in or out is the scene's) */
+    todo |= (k == 0u ? G_MIX : k == 3u ? G_MIX | G_ECHO : 0u) | (filter != (AMBIENT || set.motion || sq.macro[M_BRIGHT]) ? G_SCENE : 0u);
 }
 static void knob(uint32_t k, int32_t d)         /* KNOB1..4 on the page */
 {

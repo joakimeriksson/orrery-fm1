@@ -12,8 +12,9 @@ Every picture here is the module's own screen, taken in the emulator.
 - [Scenes](#scenes)
 - [Playing](#playing)
 - The sounds: [strings](#strings-edit), [lead](#lead-glo), [bass](#bass-env), [drums](#drums-lfo), [chords](#chords-seq)
-- Your own notes: [the step sequencer](#steps-seq-twice) and [the song](#song-seq-three-times);
-  in a backing scene, [the bass line](#bass-line-seq-twice-in-a-backing-scene)
+- Your own notes: [the step sequencer](#steps-seq-twice) and [the song](#song-seq-three-times)
+- A backing: [its bass](#the-bass-of-a-backing-seq-twice), [its sections](#sections-of-a-backing-seq-three-times),
+  [one of your own from nothing](#a-backing-of-your-own)
 - The effects: [mix](#mix-fx), [parts](#parts-fx-twice), [effect sequence](#effect-sequence-fx-three-times),
   [echo and hall](#echo-and-hall-fx-four-times), [sweep and phasers](#fx-held-the-sweep-and-the-phasers)
 - [Saving](#saving)
@@ -48,7 +49,7 @@ OCT+ is lit for lever A or B. While a section or a key change waits for the bar 
 | Control | What it does |
 | --- | --- |
 | **EDIT**, **GLO**, **ENV**, **LFO** | open the STRINGS, LEAD, BASS and DRUMS pages. **GLO** again is the PLAY page |
-| **SEQ** | CHORDS, then round: STEPS (your own sequences) and SONG (their order). In a BACKING scene: CHORDS and the BASS LINE |
+| **SEQ** | CHORDS, then round: STEPS (your own sequences) and SONG (their order). In a BACKING scene: CHORDS, the bass's patterns, SECTIONS |
 | **FX** | the effect pages, round: MIX, PARTS, FX SEQ, ECHO. Held, it is a shift key (see [FX held](#fx-held-the-sweep-and-the-phasers)) |
 | **KNOB1..4** | the four values named on the screen |
 | **ALGORITHM** | the page's main choice: usually which sound |
@@ -56,9 +57,9 @@ OCT+ is lit for lever A or B. While a section or a key change waits for the bar 
 | **PRESETS** | the scene, on every page |
 | **PLAY** | start and stop |
 | **SEL** | on a sound's page (and FX SEQ), solo that part; again brings everyone back. On PARTS it has another job |
-| **ARP** | all notes off. On STEPS and BASS LINE it writes a rest; on FX SEQ it has another job |
-| **REC** | LATCH: the keys set chords instead of playing (see [chords](#chords-seq)) |
-| **OCT−**, **OCT+** | the keys' octave. On DRUMS they are the rhythm lever |
+| **ARP** | all notes off. On STEPS it writes a rest; on FX SEQ it has another job |
+| **REC** | LATCH: the keys set chords instead of playing (see [chords](#chords-seq)). On a backing's bass page: play the bass in |
+| **OCT−**, **OCT+** | the keys' octave. On DRUMS they are the rhythm lever. On a backing's bass and SECTIONS pages OCT− takes the last change back |
 | **SAVE** | save every scene now (see [saving](#saving)) |
 | **HOME** held (a second and a half) | back to fm1-dock's list |
 
@@ -74,7 +75,7 @@ OCT+ is lit for lever A or B. While a section or a key change waits for the bar 
 | the strings' sound | EDIT (STRINGS) | ALGORITHM |
 | the bass's sound, or its line | ENV (BASS) | ALGORITHM the sound, SELECT the line |
 | the rhythm | LFO (DRUMS) | ALGORITHM, or press a white key (hold one, press another: both) |
-| a chord | SEQ (CHORDS) | SELECT the chord, KNOB1 its root, KNOB2 its kind |
+| a chord | SEQ (CHORDS) | SELECT the chord, KNOB1 its root, KNOB2 its kind. Or REC, and hold the chord's keys |
 | how much reverb | FX (MIX) | ALGORITHM. The lead's own: ALGORITHM on PARTS |
 | which hall | FX four times (ECHO) | SELECT |
 | the echo's time | FX four times (ECHO) | ALGORITHM (OFF to switch it off) |
@@ -87,12 +88,14 @@ OCT+ is lit for lever A or B. While a section or a key change waits for the bar 
 | a run of notes from each key | GLO (LEAD) | SELECT |
 | a melody or riff of my own | SEQ twice (STEPS) | press the keys, one note a step; KNOB4 switches it on |
 | the order my sequences play in | SEQ three times (SONG) | SELECT a slot, KNOB1 its sequence |
-| the bass line of a backing | SEQ twice (BASS LINE), in a BACKING scene | press the keys, one note a step |
+| the bass line of a backing | SEQ twice (BASS A), in a BACKING scene | press the keys, one note a step |
+| which parts play in INTRO, MAIN, LIFT, OUTRO | SEQ three times (SECTIONS), in a BACKING scene | SELECT the section, the white keys its parts |
+| a backing of my own from nothing | PRESETS to 26 BLANK | chords, then bass, rhythm, sections |
 
 ## Scenes
 
 A scene is a whole setting: the key and chords, every sound, the rhythm, the levels, the echo and the hall. There are
-twenty-five. **PRESETS** goes round them on any page.
+twenty-six. **PRESETS** goes round them on any page.
 
 Scenes are of three kinds, and the kind is fixed for each:
 
@@ -101,7 +104,8 @@ Scenes are of three kinds, and the kind is fixed for each:
 - **BAND** scenes play a bass line from the ARP 2600's sequencer with a chord on each of its links, and a rhythm.
 - **BACKING** scenes (21 on) are made to solo over. Four chords go round, one or two bars each. The strings hold
   each chord and keep the notes two chords share. The bass plays a line of its own that follows the chords: change
-  a chord and the bass changes with it. You can write that line yourself (see [bass line](#bass-line-seq-twice-in-a-backing-scene)).
+  a chord and the bass changes with it. You can write that line yourself, and say which parts each section plays
+  (see [the bass](#the-bass-of-a-backing-seq-twice) and [sections](#sections-of-a-backing-seq-three-times)).
   The rhythm machine, the wind and the effects box play along.
 
 | | Scene | Kind | What you hear |
@@ -131,6 +135,7 @@ Scenes are of three kinds, and the kind is fixed for each:
 | 23 | EVENING HORIZON | backing | A minor, 85: low cellos, a plucked pulse that never stops, a rhythm barely there |
 | 24 | NIGHT TRANSIT | backing | E minor, 125: a chord a bar, a driving bass, Rock 3, bright violins |
 | 25 | BLUE ATMOSPHERE | backing | C minor, 65: no pulse at all. A pad in a vast hall, wind; the bass comes only in the LIFT |
+| 26 | BLANK | backing | nothing yet: no chords, no bass, no rhythm. Yours to write (see [a backing of your own](#a-backing-of-your-own)) |
 
 What you change in a scene stays with it while the unit is on. See [saving](#saving) for keeping it.
 
@@ -213,10 +218,10 @@ The page to perform from. The keys play the lead here, as on most pages. It work
 | --- | --- |
 | SELECT | the SECTION to go to: INTRO, MAIN, LIFT, OUTRO |
 | ALGORITHM | the KEY, a semitone a click (not in BAND scenes, whose bass line has its own key) |
-| KNOB1 | MOTION: how far the slow filter sweeps go (the same value as on the MIX page) |
-| KNOB2 | ENERGY: the drums' level, the bass's level and how open the bass sounds |
-| KNOB3 | SPACE: more or less reverb and echo on the strings and the lead |
-| KNOB4 | BALANCE: up, the backing drops under your lead; down, the lead sinks into the backing |
+| KNOB1 | INTENSITY: the drums up or down, the bass half as far, the strings a little the other way |
+| KNOB2 | MOVEMENT: how far the slow filter sweeps go (the same value as MOTION on the MIX page) |
+| KNOB3 | BRIGHTNESS: how open the bass's filter and the strings' filter are |
+| KNOB4 | SPACE: more or less reverb and echo on the strings and the lead |
 | SEL | the four knobs back to where the scene has them |
 
 **Sections.** A section is the same scene played with some of it left out:
@@ -239,8 +244,12 @@ layers the section plays; the number at the right is the bar of the loop and the
 The key moves the scene's chords, so it is kept with the scene like any other change. The keys you play are not
 transposed. The section is not kept: a scene starts in MAIN.
 
-ENERGY, SPACE and BALANCE are offsets, from -50 to +50, on top of the scene's own levels. At 0 the scene sounds as
-it was made. They are kept with the scene.
+INTENSITY, BRIGHTNESS and SPACE are offsets, from -50 to +50, on top of the scene's own settings. At 0 the scene
+sounds as it was made. MOVEMENT is 0 to 100. All four are kept with the scene. From a quiet start: INTENSITY down
+and INTRO; then MAIN, INTENSITY up, MOVEMENT and BRIGHTNESS over a few bars, SPACE last; **SEL** puts all four back.
+
+In a BACKING scene you can change what each section plays, and have the sections follow one another by
+themselves: see [sections](#sections-of-a-backing-seq-three-times).
 
 ## Bass (ENV)
 
@@ -257,8 +266,10 @@ it was made. They are kept with the scene.
 
 In an AMBIENT scene the bass holds the chord's root and there is no line to choose; the keys play it on this page.
 
-In a BACKING scene the page shows the bar the bass plays, a letter a step: R the root, 3, 5 and 7 the chord's other
+In a BACKING scene the page shows what the bass plays, a letter a step: R the root, 3, 5 and 7 the chord's other
 notes, 8 the octave, + a note that is not in the chord, - a rest. **SEQ** twice opens the page where you write it.
+KNOB2 is **SWING** there: 50 is straight; up to 75 the second of each pair of the bass's steps comes later. The
+drums stay as the rhythm machine plays them.
 
 ## Drums (LFO)
 
@@ -292,17 +303,23 @@ The row of boxes is the scene's chords. The one playing is lit while the scene r
 
 | Control | |
 | --- | --- |
-| SELECT (or ALGORITHM) | move to a chord |
+| SELECT | move to a chord |
+| ALGORITHM | move to a chord too. In a BACKING scene: BARS, one or two for every chord, from the next bar line |
 | KNOB1 | ROOT: its note |
 | KNOB2 | KIND: none, MIN, MAJ, MIN7, MAJ7, SUS2, SUS4, 5TH, MIN9, ADD9 |
 | KNOB3 | OCTAVE: the strings' octave, 0 .. 4 |
 | KNOB4 | STRINGS: their level |
-| REC | LATCH: while it is lit, pressing a key sets the chosen chord's root (a minor chord if there was none) |
+| REC | LATCH: while it is lit, the keys set the chosen chord. One key is its root (a minor chord if there was none). Hold a chord's keys and it is read whole |
 
 An AMBIENT scene plays all eight, two bars each. A BAND scene plays as many as its bass sequence has links (two or
 four); the rest are grey. A BACKING scene plays the first four.
 
 MIN9 and ADD9 are played with four notes: root, third, seventh and ninth; root, third, fifth and ninth.
+
+**A chord from the keys.** With REC lit, hold the notes of a chord in any order and any inversion: C E G is C MAJ,
+and so is E G C. The module knows the ten kinds in the list; a seventh or a ninth may be played without its fifth.
+Keys that make none of them set the lowest key as the root and leave the kind. Stopped, you hear the chord on the
+strings. Then SELECT to the next chord.
 
 ## Steps (SEQ twice)
 
@@ -310,7 +327,7 @@ MIN9 and ADD9 are played with four notes: root, third, seventh and ninth; root, 
 
 This is a step sequencer for your own notes. Each AMBIENT and BAND scene has four sequences, **A to D**, of sixteen
 steps each. They play on the lead's sound, in time with the scene, and you can still play the keys over them. (In a
-BACKING scene SEQ twice is the [bass line](#bass-line-seq-twice-in-a-backing-scene) instead.)
+BACKING scene SEQ twice is [the bass](#the-bass-of-a-backing-seq-twice) instead, and SEQ three times its sections.)
 
 **To write one:** press the keys. Each key writes its note at the blue box and moves on to the next step; **ARP**
 writes a rest. Then turn **KNOB4** to ON and press **PLAY**. The orange box is the step playing.
@@ -333,16 +350,20 @@ The sequence plays whatever the lead's sound is: choose it on the [LEAD](#lead-g
 note at a time (the ARP 2600's) is shared between the sequence and your keys; the Synthex's and the harmonic voice's
 play both.
 
-## Bass line (SEQ twice, in a BACKING scene)
+## The bass of a backing (SEQ twice)
 
-![The BASS LINE page](docs/manual/bassline.png)
+![A backing's bass page](docs/manual/bassline.png)
 
-A BACKING scene's bass plays one bar of sixteen steps, round and round, on whatever chord is sounding. On this page
-you write that bar.
+A BACKING scene's bass plays a pattern of sixteen steps (a bar) or eight (half a bar), round and round, on whatever
+chord is sounding. There are two patterns, **A** and **B**; the factory's line is A, and B is empty until you write
+or copy into it. Which one plays is the section's choice (MAIN plays A unless you say otherwise).
 
-**To write it:** press the keys. Each key writes its note at the blue box and moves on to the next step; **ARP**
-writes a rest. You can do it while the scene plays: a step you write is heard the next time the bar comes to it, and
-nothing else stops. With the scene stopped, each key you press is heard on the bass.
+**To write one:** press the keys. Each key writes its note at the blue box and moves on to the next step; **ARP**
+writes a rest. You can do it while the scene plays: a step you write is heard the next time the pattern comes to
+it, and nothing else stops. With the scene stopped, each key you press is heard on the bass.
+
+**To play it in:** press **REC** (it lights), then PLAY. Now a key is written where the bar is at that moment, to
+the nearest step, and the cursor stays where it was. What was on the other steps stays. REC again ends it.
 
 **The notes follow the chords.** The screen names the notes as they sound on one chord: the one playing now or,
 stopped, the one under the cursor of the CHORDS page. A note of that chord is kept by its place in it. Write an E
@@ -352,21 +373,79 @@ A MIN9) is kept as so many semitones over the root, and moves with the root. The
 
 **Which key is which.** Counting from the left of the keyboard, the first key of the chord's root is the root, at
 the bass's own pitch. The keys to its right go up two octaves from there. The keys to its left are the same notes
-as the keys an octave to their right. OCT− and OCT+ change nothing on this page.
+as the keys an octave to their right.
 
 | Control | |
 | --- | --- |
-| the keys | write a note at the cursor and move on |
+| the keys | write a note at the cursor and move on (with REC lit and the scene playing: where the bar is) |
 | ARP | write a rest and move on |
 | SELECT | move the cursor to a step |
+| ALGORITHM | the pattern: A or B. The page's name says which |
 | KNOB1 | NOTE: the step's note, a semitone a click. One click under the root is a rest |
-| KNOB2 | TIE: joined to the step before. The same note is held on (shown as =); another note is slid to |
-| KNOB3 | ACCENT: the step is played harder (its note is shown in cream) |
-| KNOB4 | GATE: how long the line's notes last, 10 to 100 percent of a step. One value for the whole line |
+| KNOB2 | MARK: nothing, TIE (joined to the step before: the same note is held on, shown as =; another is slid to), ACCENT (played harder, shown in cream), or BOTH |
+| KNOB3 | GATE: how long the bass's notes last, 10 to 100 percent of a step. One value for both patterns |
+| KNOB4 | STEPS: 16 or 8. An eight-step pattern plays twice a bar; its other eight steps are kept, dimmed |
+| OCT− | take the last change back. Changes made within two seconds of each other go back together. Again: forward |
+| OCT+ | copy the other pattern into this one |
+| REC | play it in (above) |
 | SEL | solo the bass; again brings everyone back |
 
-The orange box is the step playing. The line is kept with the scene (see [saving](#saving)). A BACKING scene has no
-sequences or song of its own: the lead is left to your hands.
+The orange box is the step playing, when the pattern on the page is the one that plays. The patterns are kept with
+the scene (see [saving](#saving)). A BACKING scene has no sequences or song of the lead's: the lead is left to your
+hands.
+
+## Sections of a backing (SEQ three times)
+
+![The SECTIONS page](docs/manual/sections.png)
+
+Here you say what INTRO, MAIN, LIFT and OUTRO are in this scene, and whether they follow one another by
+themselves.
+
+**A section.** SELECT moves the blue frame to one of the four (the orange name is the one playing). The white
+keys from the left switch its parts in and out:
+
+| White key | |
+| --- | --- |
+| 1 .. 4 | STRINGS, BASS, DRUMS, AIR (the wind and the effects box): in or out |
+| 5 | the bass's pattern: A or B |
+| 7 | the tambourine: on or off |
+
+KNOB1 is the section's **ENERGY**, -60 to +60: the drums' and the bass's level and how open the bass is, on top of
+the scene's. A section you have touched is yours from then on (its name turns white); the others stay the
+factory's. What you change in the section that is playing is heard at once.
+
+**The order.** A row of up to eight entries, each a section and how many times it goes round the chords:
+`I1 M4 L2 M2 O1` is INTRO once, MAIN four times, LIFT twice, MAIN twice, OUTRO once, and then from the start
+again. KNOB2 moves along the entries, KNOB3 sets an entry's section (or "-": the first "-" ends the order), KNOB4
+how many times, 1 to 16. **ALGORITHM** switches the order on and off. On, PLAY starts with its first entry and the
+sections change by themselves on the bar line; the orange box is the entry playing. Ask for a section by hand
+(the PLAY page, an SMK-37's pads or < and >) and the order waits until the next PLAY.
+
+| Control | |
+| --- | --- |
+| SELECT | the section to change |
+| the white keys | its parts (above) |
+| KNOB1 | its ENERGY |
+| KNOB2, KNOB3, KNOB4 | the order: the entry, its section, how many times |
+| ALGORITHM | the order on and off |
+| OCT− | take the last change back; again: forward |
+| SEL | the whole arrangement as the factory has it: both bass patterns, the sections, the order. OCT− brings yours back |
+
+## A backing of your own
+
+Scene 26, BLANK, has nothing in it. From there, without stopping to think about pages:
+
+1. **SEQ**, then **REC**: hold the keys of your first chord. **SELECT** one click, the next chord; four in all.
+   **REC** again when they are in. (ALGORITHM: one bar or two for each chord.)
+2. **SEQ** again: the bass. Press keys, one a step; ARP for a rest. Or REC and PLAY, and play it in.
+3. **LFO**: hold a white key for a rhythm, add a second while it is held.
+4. **PLAY**. Everything can be changed while it runs.
+5. **SEQ** a third time: take the bass and the drums out of INTRO and OUTRO (SELECT the section, the second and
+   third white keys), and switch the order on if you want the sections to follow by themselves.
+6. **GLO**: the lead is yours. **GLO** again: the four knobs to build it up and bring it down.
+7. **SAVE**.
+
+Any of the other backings (21 to 25) can be changed the same way: a factory scene is where you start from.
 
 ## Song (SEQ three times)
 
@@ -477,10 +556,11 @@ The PARTS page shows the two phaser values on its last line. The strings have th
 
 ## Saving
 
-- **The scene you are in is kept by itself**, with its sequences and song, or its bass line if it is a backing. Two
-  seconds after any change the module stores where you are, so the unit comes back as you left it.
-- **Changes to the other scenes last until power-off** unless you press **SAVE**, which stores all twenty-five, each
-  with its sequences.
+- **The scene you are in is kept by itself**, with its sequences and song, or its bass patterns, sections and order
+  if it is a backing. Two seconds after any change the module stores where you are, so the unit comes back as you
+  left it.
+- **Changes to the other scenes last until power-off** unless you press **SAVE**, which stores all twenty-six, each
+  with its sequences. While something is not stored that way, the screen's second line says **NOT SAVED YET**.
 - There is no way on the panel to get a factory scene back once you have saved over it.
 
 ## On an SMK-37
@@ -490,10 +570,10 @@ names: fm1-dock's own SMK-37 page says which is which (K5 .. K8 are KNOB1 .. 4, 
 
 | SMK-37 | |
 | --- | --- |
-| all 37 keys | play together: the outer keys go on from the middle ones, in the same octave. They play the lead; on a backing's BASS LINE page they write steps like the others |
+| all 37 keys | play together: the outer keys go on from the middle ones, in the same octave. They play the lead; on a backing's bass page they write steps like the others |
 | **<** and **>** | the section before and the next one (INTRO, MAIN, LIFT, OUTRO), on any page, from the next bar line. The screen's second line shows what waits |
 | **KNOB BANK** | the PLAY page, and back to the page you were on. Lit on PLAY |
-| **FADER BANK** | what the four faders are. Off: the levels of the strings, the bass, the drums and the effects box. Lit: the PLAY page's four knobs (MOTION, ENERGY, SPACE, BALANCE), so they are under your hand on any page |
+| **FADER BANK** | what the four faders are. Off: the levels of the strings, the bass, the drums and the effects box. Lit: the PLAY page's four knobs (INTENSITY, MOVEMENT, BRIGHTNESS, SPACE), so they are under your hand on any page |
 | pitch wheel | bends the lead two semitones either way. Not the harmonic voice's sounds |
 | mod wheel | closes the filter over everything |
 
@@ -632,9 +712,13 @@ CASCADES, CITY, FROST, GONGS, SWEEPS.
 - **Record what you play.** Notes go in a step at a time.
 - **The bass's SWEEP knob** and **the strings' COLOR switch** are shown but do nothing yet.
 - **A factory reset** of a saved scene.
-- **More than one bar of bass line in a backing**, a second line to change to, or a length for each note: the line
-  is sixteen steps with one GATE. There is no way back to the factory's line but to write it again.
-- **Editing a backing's sections.** INTRO, MAIN, LIFT and OUTRO are the scene's own.
-- **Sequences or a song of the lead's in a BACKING scene.** Their place in the scene's memory is the bass line's.
-- **More than four chords in a backing**, or a different number of bars for each.
+- **More than a bar of bass pattern in a backing**, more than two patterns, or a length for each note: a pattern is
+  eight or sixteen steps, and one GATE serves both.
+- **A second sequenced voice in a backing** (an arpeggio beside the bass). The lead is live only there: sequences
+  and a song of the lead's are for AMBIENT and BAND scenes, because a backing keeps its arrangement in their place.
+- **A length for each chord, or more than four chords, in a backing.** All four are one bar or all two. No
+  inversions: the strings choose the voicing that moves least.
+- **Names for your own scenes**, or more scenes than the twenty-six. Yours are the factory's, changed.
+- **Its own curves for the slow sweeps.** MOVEMENT is how far the two built-in sweeps go.
+- **Follow a MIDI clock, or send notes.** fm1-dock gives a module neither.
 - **Editing the harmonic voice's or the Synthex's sounds.** You choose one; only its level changes.

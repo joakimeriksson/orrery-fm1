@@ -51,10 +51,14 @@ SHOTS = {
     "bass": setup(1) + press(ENV, 3600),
     "drums": setup(1) + press(LFO, 3600) + ",3900:25,4000:23,4100:23^,4200:25^",   # Rock 1 held, Bossanova added
     "chords": setup(0) + press(SEQ, 3600) + press(PLAY, 3800),
-    # the PLAY page of a backing (GLO from the LEAD page it starts on): running, ENERGY up two clicks, the LIFT asked for and waiting for the bar line
+    # the PLAY page of a backing (GLO from the LEAD page it starts on): running, INTENSITY up two clicks, the LIFT asked for and waiting for the bar line
     "play": setup(20) + press(GLO, 3600) + press(PLAY, 3800) + ",4000:e2:2,5200:e0:1",
     # a backing's bass line (SEQ twice): the cursor on step 5, running
     "bassline": setup(20) + press(SEQ, 3600) + press(SEQ, 3800) + ",4000:e0:4" + press(PLAY, 4200),
+    # a backing's sections (SEQ three times): the order written (INTRO, MAIN x4, LIFT x2, MAIN x2, OUTRO), running
+    "sections": setup(20) + press(SEQ, 3600) + press(SEQ, 3700) + press(SEQ, 3800) + ",3900:e1:1"
+                + ",3950:e3:1,4000:e4:2,4050:e5:3,4100:e3:1,4150:e4:3,4200:e5:1,4250:e3:1,4300:e4:2,4350:e5:1,4400:e3:1,4450:e4:4"
+                + press(PLAY, 4600),
     "mix": setup(0) + press(FX, 3600),
     "parts": setup(18) + press(FX, 3600) + press(FX, 3800),
     "fxseq": setup(0) + press(FX, 3600) + press(FX, 3800) + press(FX, 4000) + press(PLAY, 4200),
