@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """A tutorial film of ORRERY, played by a script in fm1-emu: the whole panel with its sound and a line of text under
-it. Two films: a factory backing and then a backing written from the empty scene (--film backing), or an ambient
+it. Three films: a 45-second upright one of scene 3 from its strings alone to its filter closing (--film short,
+with --view 3d), and two tutorials: a factory backing and then a backing written from the empty scene (--film backing), or an ambient
 scene shaped and played over, with a dedication to the sound of 1976 (--film ambient). No record or artist is named
 in a film's text, as on the device.
 
@@ -21,12 +22,12 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--harbor", type=Path, default=ROOT.parent / "fm1-harbor-proc")
 ap.add_argument("--out", type=Path, help="the film (build/tutorial/orrery-tutorial[-ambient][-3d].mp4)")
 ap.add_argument("--until", type=int, help="stop the film here (ms): a short take to look at")
-ap.add_argument("--film", choices=("backing", "ambient"), default="backing",
+ap.add_argument("--film", choices=("backing", "ambient", "short"), default="backing",
                 help="backing: a factory backing, then one written from the empty scene; ambient: scene 3's background shaped and played over")
 ap.add_argument("--view", choices=("flat", "3d"), default="flat", help="the emulator's flat panel, or its 3D model of the FM-1")
 ap.add_argument("--emu", type=Path, default=Path.home() / "work" / "fm1-emu", help="an fm1-emu checkout (--view 3d: its web/panel3d.js and fm1.glb)")
 a = ap.parse_args()
-a.out = a.out or ROOT / "build" / "tutorial" / ("orrery-tutorial" + ("-ambient" if a.film == "ambient" else "") + ("-3d" if a.view == "3d" else "") + ".mp4")
+a.out = a.out or ROOT / "build" / "tutorial" / (("orrery-short" if a.film == "short" else "orrery-tutorial" + ("-ambient" if a.film == "ambient" else "") + ("-3d" if a.view == "3d" else "")) + ".mp4")
 harbor = a.harbor.resolve()
 sys.path.insert(0, str(harbor / "tools"))
 import hbmod  # noqa: E402
@@ -135,6 +136,35 @@ if a.film == "backing":
     press(at(12) + 4 * Q + 100, PLAY)
     TOTAL = a.until or 124000
 
+elif a.film == "short":
+    # ---- forty-five seconds, upright: scene 3 from its strings alone (INTRO) to the rhythm machine (MAIN), the soft
+    # lead, the LIFT and the filter closing. The film starts at START: the list and the scene's banner are not in it.
+    # Its text is in the film's own seconds. (126 BPM: a bar 1.905 s, a chord two bars; Cm, Gm, Cm, Gm, F, Cm, Fm, G.)
+    if a.view != "3d": raise SystemExit("--film short is made with --view 3d")
+    Eb, Ab, Bb = 10, 3, 5
+    CH, Q, START, GO = 3810, 476, 8600, 9000
+    press(2000, HOME); ev.append((3000, f"e{PRESETS}:{ORRERY}")); press(4300, HOME)
+    turn(5400, PRESETS, 2, 350)
+    press(6500, GLO); turn(7000, SELECT, -1)          # the PLAY page; the INTRO before it starts
+    press(GO, PLAY)
+    at = lambda chord: GO + chord * CH
+    say(0.2, 7.6, "Strings through a phaser, and air")
+    turn(at(2) - 1500, SELECT, 1)                     # MAIN, from the bar line where the third chord starts
+    say(7.8, 15.4, "The rhythm machine: a Beguine's low drums")
+    say(15.6, 30.6, "A soft lead in a dotted echo")
+    tune(at(4), [(C + 12, 4 * Q), (A + 12, 2 * Q), (F + 12, 2 * Q)])                             # F
+    tune(at(5), [(G + 24, 3 * Q), (F + 24, Q), (Eb + 12, 2 * Q), (D + 12, Q), (C + 12, Q)])      # C minor
+    tune(at(6), [(F + 24, 3 * Q), (Eb + 12, Q), (C + 12, 2 * Q), (Ab + 12, 2 * Q)])              # F minor
+    tune(at(7), [(D + 12, 3 * Q), (C + 12, Q), (B + 12, 2 * Q), (G + 12, 2 * Q)])                # G
+    turn(at(8) - 1500, SELECT, 1)                     # the LIFT, from the bar line
+    say(30.8, 36.6, "The LIFT: everything, harder")
+    tune(at(8), [(C + 12, 2 * Q), (Eb + 12, 2 * Q), (G + 24, 3 * Q), (F + 24, Q)])               # C minor
+    tune(at(9), [(D + 12, 3 * Q), (Bb + 12, Q), (G + 12, 4 * Q)])                                # G minor
+    say(36.8, 41.4, "One knob closes the filter")
+    ev.append((START + 37000, f"{FX}")); turn(START + 37600, KNOB1, -46, 60)
+    say(41.6, 45.0, "Out now for the FM-1 and the SMK-37")
+    TOTAL = a.until or START + 45000
+
 else:
     # ---- an ambient background shaped and played over: scene 3, AIRGLOW (126 BPM: a bar 1.905 s, a chord two bars;
     # its chords from PLAY: Cm, Gm, Cm, Gm, F, Cm, Fm, G). Every note here is this script's own.
@@ -187,6 +217,7 @@ else:
     press(130200, PLAY)
     TOTAL = a.until or 134500
 
+if a.film != "short": START = 0
 ev = sorted(e for e in ev if e[0] < TOTAL)
 keys = ",".join(f"{ms}:{what}" for ms, what in ev)
 
@@ -195,17 +226,29 @@ def stamp(s): return f"{int(s // 3600)}:{int(s // 60 % 60):02d}:{s % 60:05.2f}"
 
 
 a.out.parent.mkdir(parents=True, exist_ok=True)
-SIZE = (1280, 960) if a.view == "flat" else (1920, 1380)       # the picture with the text's band under it
+SIZE = (1080, 1920) if a.film == "short" else (1280, 960) if a.view == "flat" else (1920, 1380)   # the picture with the text's band under it
+PANEL_Y = 560 if a.film == "short" else 0                       # where the panel sits in it
+BACK = ("#101114", "#101114") if a.film == "short" else ("#2a2c30", "#0b0b0d")
 
 
 def subtitles(wd):
     ass = wd / "text.ass"
     big = SIZE[0] / 1280
-    ass.write_text(f"[Script Info]\nScriptType: v4.00+\nPlayResX: {SIZE[0]}\nPlayResY: {SIZE[1]}\n\n[V4+ Styles]\n"
-                   "Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV\n"
-                   f"Style: line,Helvetica Neue,{34 * big:.0f},&H0082CDEB,&H00000000,&H00000000,0,1,0,0,2,40,40,{36 * big:.0f}\n\n[Events]\n"
-                   "Format: Layer, Start, End, Style, Text\n"
-                   + "".join(f"Dialogue: 0,{stamp(s)},{stamp(e)},line,{line}\n" for s, e, line in text if s * 1000 < TOTAL))
+    head = "Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV\n"
+    said = [(s_, e, line) for s_, e, line in text if s_ * 1000 < TOTAL - START]
+    if a.film == "short":
+        end = (TOTAL - START) / 1000
+        styles = ("Style: name,Helvetica Neue,150,&H003C96FF,&H00000000,&H00000000,1,1,0,0,8,40,40,170\n"
+                  "Style: under,Helvetica Neue,52,&H0082CDEB,&H00000000,&H00000000,0,1,0,0,8,40,40,350\n"
+                  "Style: line,Helvetica Neue,62,&H00FFFFFF,&H00000000,&H00000000,0,1,0,0,8,60,60,1400\n")
+        events = (f"Dialogue: 0,{stamp(0)},{stamp(end)},name,ORRERY 2.0\n"
+                  f"Dialogue: 0,{stamp(0)},{stamp(end)},under,the sound of 1976, fifty years on\n")
+    else:
+        styles = f"Style: line,Helvetica Neue,{34 * big:.0f},&H0082CDEB,&H00000000,&H00000000,0,1,0,0,2,40,40,{36 * big:.0f}\n"
+        events = ""
+    ass.write_text(f"[Script Info]\nScriptType: v4.00+\nPlayResX: {SIZE[0]}\nPlayResY: {SIZE[1]}\nWrapStyle: 0\n\n[V4+ Styles]\n" + head + styles
+                   + "\n[Events]\nFormat: Layer, Start, End, Style, Text\n" + events
+                   + "".join(f"Dialogue: 0,{stamp(s_)},{stamp(e)},line,{line}\n" for s_, e, line in said))
     return ass
 
 
@@ -241,7 +284,7 @@ window.frame = async (f) => {                       // -> a JPEG of the model as
   v.draw({ down: f.down, leds: f.leds, encClicks: f.enc, pot: 700 });
   comp.width = v.canvas.width; comp.height = v.canvas.height;
   const c = comp.getContext("2d"), g = c.createLinearGradient(0, 0, 0, comp.height);
-  g.addColorStop(0, "#2a2c30"); g.addColorStop(1, "#0b0b0d");
+  g.addColorStop(0, "BACK0"); g.addColorStop(1, "BACK1");
   c.fillStyle = g; c.fillRect(0, 0, comp.width, comp.height);
   c.drawImage(v.canvas, 0, 0);
   return comp.toDataURL("image/jpeg", 0.93);
@@ -267,7 +310,7 @@ def model(wd, silent):
     from playwright.sync_api import sync_playwright
     web = wd / "web"; web.mkdir()
     for f in ("panel3d.js", "fm1.glb"): shutil.copy(a.emu / "web" / f, web / f)
-    (web / "film.html").write_text(PAGE)
+    (web / "film.html").write_text(PAGE.replace("BACK0", BACK[0]).replace("BACK1", BACK[1]))
 
     def lit(c, base, tint, full):                               # how far a pixel has gone from its colour to the lamp's
         d = np.array(tint, float) - base
@@ -317,7 +360,7 @@ def model(wd, silent):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     ass = subtitles(wd)
     enc_p = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", "31.25", "-i", "-",
-                              "-vf", f"fps=30,scale={SIZE[0]}:-2,pad={SIZE[0]}:{SIZE[1]}:0:0:black,subtitles={ass.name}", "-c:v", "libx264",
+                              "-vf", f"fps=30,scale={SIZE[0]}:-2,pad={SIZE[0]}:{SIZE[1]}:0:{PANEL_Y}:color={BACK[1] if PANEL_Y else 'black'},subtitles={ass.name}", "-c:v", "libx264",
                               "-pix_fmt", "yuv420p", "-crf", "20", str(silent)], cwd=wd, stdin=subprocess.PIPE)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True, args=["--use-angle=metal", "--enable-webgl", "--ignore-gpu-blocklist"])
@@ -329,7 +372,7 @@ def model(wd, silent):
         for i, f in enumerate(frames):
             got = page.evaluate("f => window.frame(f)", {k: f[k] for k in ("lcd", "leds", "down", "enc")})
             if got: jpg = base64.b64decode(got.split(",", 1)[1])
-            enc_p.stdin.write(jpg)
+            if f["ms"] >= START: enc_p.stdin.write(jpg)
         browser.close()
     enc_p.stdin.close()
     if enc_p.wait(): raise SystemExit("ffmpeg could not make the picture")
@@ -343,11 +386,12 @@ with tempfile.TemporaryDirectory() as wd:
     err = (flat if a.view == "flat" else model)(wd, silent)
     # (the audio is 24 MHz / 544 = 44117.6 Hz: tagged so, resampled for the AAC; bench_video.sh of fm1-emu). The
     # module's level leaves headroom for the device's output: the film is raised so its loudest sample is at -2 dB
-    raw = ["-f", "s16le", "-ar", "44118", "-ac", "2", "-i", str(wd / "work" / "audio.raw")]
+    raw = ["-f", "s16le", "-ar", "44118", "-ac", "2", "-ss", f"{START / 1000:.3f}", "-i", str(wd / "work" / "audio.raw")]
+    fade = f",afade=t=out:st={(TOTAL - START) / 1000 - 2.2:.1f}:d=2.2" if a.film == "short" else ""
     r = subprocess.run(["ffmpeg", "-hide_banner", *raw, "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True)
     m = re.search(r"max_volume: (-?[0-9.]+) dB", r.stderr)
     gain = max(0.0, -2.0 - float(m.group(1))) if m else 0.0
-    r = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(silent), *raw, "-af", f"volume={gain:.1f}dB",
+    r = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(silent), *raw, "-af", f"volume={gain:.1f}dB{fade}",
                         "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-shortest", str(a.out)])
     if r.returncode: raise SystemExit("ffmpeg could not add the sound")
     print("\n".join(l for l in err.splitlines() if "overrun" in l or "halt" in l))
