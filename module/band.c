@@ -293,6 +293,7 @@ int md_band_role_interval(uint32_t kind, uint32_t role)
     static const int8_t THIRD[MD_BAND_CHORD_KINDS] = {-1, 3, 4, 3, 4, 2, 5, 7, 3, 4};
     static const int8_t SEVENTH[MD_BAND_CHORD_KINDS] = {-1, 10, 9, 10, 11, 10, 10, 10, 10, 9};
     if (kind == MD_BAND_CHORD_NONE || kind >= MD_BAND_CHORD_KINDS) return -1;
+    if ((role & MD_BAND_ROLE_MASK) >= MD_BAND_ROLE_SEMI) return (int)(role & MD_BAND_ROLE_MASK) - (int)MD_BAND_ROLE_SEMI;
     switch (role & MD_BAND_ROLE_MASK) {
     case MD_BAND_ROLE_ROOT: return 0;
     case MD_BAND_ROLE_THIRD: return THIRD[kind];
@@ -306,6 +307,20 @@ int md_band_bass_key(uint32_t root, uint32_t kind, uint32_t role)
 {
     int iv = md_band_role_interval(kind, role);
     return iv < 0 ? -1 : 29 + (int)((root % 12u + 7u) % 12u) + iv;   /* the root between F1 and E2 */
+}
+uint8_t md_band_role_of(uint32_t kind, uint32_t semitones)
+{
+    /* (the fifth before the third: a bare fifth's "third" is its fifth, and the plain name is the one to keep) */
+    static const uint8_t ORDER[5] = {MD_BAND_ROLE_ROOT, MD_BAND_ROLE_FIFTH, MD_BAND_ROLE_OCTAVE, MD_BAND_ROLE_THIRD, MD_BAND_ROLE_SEVENTH};
+    if (semitones > 23u) semitones = 12u + semitones % 12u;
+    for (uint32_t k = 0; k < 5u; k++)
+        if (md_band_role_interval(kind, ORDER[k]) == (int)semitones) return ORDER[k];
+    return (uint8_t)(MD_BAND_ROLE_SEMI + semitones);
+}
+int md_band_role_valid(uint32_t step)
+{
+    uint32_t v = step & MD_BAND_ROLE_MASK;
+    return step < 256u && !(step & 0x20u) && (v < MD_BAND_ROLES || v >= MD_BAND_ROLE_SEMI);
 }
 static void backing(const md_band_settings_t *s, md_seq_bank_t *b, md_band_chain_t *c, md_band_report_t *r)
 {

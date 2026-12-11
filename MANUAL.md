@@ -47,7 +47,7 @@ OCT+ is lit for lever A or B. While a section or a key change waits for the bar 
 | Control | What it does |
 | --- | --- |
 | **EDIT**, **GLO**, **ENV**, **LFO** | open the STRINGS, LEAD, BASS and DRUMS pages. **GLO** again is the PLAY page |
-| **SEQ** | CHORDS, then round: STEPS (your own sequences) and SONG (their order) |
+| **SEQ** | CHORDS, then round: STEPS (your own sequences) and SONG (their order). In a BACKING scene: CHORDS and the BASS LINE |
 | **FX** | the effect pages, round: MIX, PARTS, FX SEQ, ECHO. Held, it is a shift key (see [FX held](#fx-held-the-sweep-and-the-phasers)) |
 | **KNOB1..4** | the four values named on the screen |
 | **ALGORITHM** | the page's main choice: usually which sound |
@@ -55,7 +55,7 @@ OCT+ is lit for lever A or B. While a section or a key change waits for the bar 
 | **PRESETS** | the scene, on every page |
 | **PLAY** | start and stop |
 | **SEL** | on a sound's page (and FX SEQ), solo that part; again brings everyone back. On PARTS it has another job |
-| **ARP** | all notes off. On STEPS it writes a rest; on FX SEQ it has another job |
+| **ARP** | all notes off. On STEPS and BASS LINE it writes a rest; on FX SEQ it has another job |
 | **REC** | LATCH: the keys set chords instead of playing (see [chords](#chords-seq)) |
 | **OCT−**, **OCT+** | the keys' octave. On DRUMS they are the rhythm lever |
 | **SAVE** | save every scene now (see [saving](#saving)) |
@@ -86,6 +86,7 @@ OCT+ is lit for lever A or B. While a section or a key change waits for the bar 
 | a run of notes from each key | GLO (LEAD) | SELECT |
 | a melody or riff of my own | SEQ twice (STEPS) | press the keys, one note a step; KNOB4 switches it on |
 | the order my sequences play in | SEQ three times (SONG) | SELECT a slot, KNOB1 its sequence |
+| the bass line of a backing | SEQ twice (BASS LINE), in a BACKING scene | press the keys, one note a step |
 
 ## Scenes
 
@@ -99,7 +100,8 @@ Scenes are of three kinds, and the kind is fixed for each:
 - **BAND** scenes play a bass line from the ARP 2600's sequencer with a chord on each of its links, and a rhythm.
 - **BACKING** scenes (21 on) are made to solo over. Four chords go round, one or two bars each. The strings hold
   each chord and keep the notes two chords share. The bass plays a line of its own that follows the chords: change
-  a chord and the bass changes with it. The rhythm machine, the wind and the effects box play along.
+  a chord and the bass changes with it. You can write that line yourself (see [bass line](#bass-line-seq-twice-in-a-backing-scene)).
+  The rhythm machine, the wind and the effects box play along.
 
 | | Scene | Kind | What you hear |
 | --- | --- | --- | --- |
@@ -254,6 +256,9 @@ it was made. They are kept with the scene.
 
 In an AMBIENT scene the bass holds the chord's root and there is no line to choose; the keys play it on this page.
 
+In a BACKING scene the page shows the bar the bass plays, a letter a step: R the root, 3, 5 and 7 the chord's other
+notes, 8 the octave, + a note that is not in the chord, - a rest. **SEQ** twice opens the page where you write it.
+
 ## Drums (LFO)
 
 ![The DRUMS page](docs/manual/drums.png)
@@ -302,8 +307,9 @@ MIN9 and ADD9 are played with four notes: root, third, seventh and ninth; root, 
 
 ![The STEPS page](docs/manual/steps.png)
 
-This is a step sequencer for your own notes. Each scene has four sequences, **A to D**, of sixteen steps each. They
-play on the lead's sound, in time with the scene, and you can still play the keys over them.
+This is a step sequencer for your own notes. Each AMBIENT and BAND scene has four sequences, **A to D**, of sixteen
+steps each. They play on the lead's sound, in time with the scene, and you can still play the keys over them. (In a
+BACKING scene SEQ twice is the [bass line](#bass-line-seq-twice-in-a-backing-scene) instead.)
 
 **To write one:** press the keys. Each key writes its note at the blue box and moves on to the next step; **ARP**
 writes a rest. Then turn **KNOB4** to ON and press **PLAY**. The orange box is the step playing.
@@ -325,6 +331,41 @@ AMBIENT scene your sequences take the place of the lead's own phrase.
 The sequence plays whatever the lead's sound is: choose it on the [LEAD](#lead-glo) page. A sound that plays one
 note at a time (the ARP 2600's) is shared between the sequence and your keys; the Synthex's and the harmonic voice's
 play both.
+
+## Bass line (SEQ twice, in a BACKING scene)
+
+![The BASS LINE page](docs/manual/bassline.png)
+
+A BACKING scene's bass plays one bar of sixteen steps, round and round, on whatever chord is sounding. On this page
+you write that bar.
+
+**To write it:** press the keys. Each key writes its note at the blue box and moves on to the next step; **ARP**
+writes a rest. You can do it while the scene plays: a step you write is heard the next time the bar comes to it, and
+nothing else stops. With the scene stopped, each key you press is heard on the bass.
+
+**The notes follow the chords.** The screen names the notes as they sound on one chord: the one playing now or,
+stopped, the one under the cursor of the CHORDS page. A note of that chord is kept by its place in it. Write an E
+over A MIN9 and it is kept as the fifth, so it is a C when F MAJ7 plays. A note that is not in the chord (a B over
+A MIN9) is kept as so many semitones over the root, and moves with the root. The line under the boxes says which:
+`5TH OF A MIN9`, or `+2 OVER A MIN9`.
+
+**Which key is which.** Counting from the left of the keyboard, the first key of the chord's root is the root, at
+the bass's own pitch. The keys to its right go up two octaves from there. The keys to its left are the same notes
+as the keys an octave to their right. OCT− and OCT+ change nothing on this page.
+
+| Control | |
+| --- | --- |
+| the keys | write a note at the cursor and move on |
+| ARP | write a rest and move on |
+| SELECT | move the cursor to a step |
+| KNOB1 | NOTE: the step's note, a semitone a click. One click under the root is a rest |
+| KNOB2 | TIE: joined to the step before. The same note is held on (shown as =); another note is slid to |
+| KNOB3 | ACCENT: the step is played harder (its note is shown in cream) |
+| KNOB4 | GATE: how long the line's notes last, 10 to 100 percent of a step. One value for the whole line |
+| SEL | solo the bass; again brings everyone back |
+
+The orange box is the step playing. The line is kept with the scene (see [saving](#saving)). A BACKING scene has no
+sequences or song of its own: the lead is left to your hands.
 
 ## Song (SEQ three times)
 
@@ -435,8 +476,8 @@ The PARTS page shows the two phaser values on its last line. The strings have th
 
 ## Saving
 
-- **The scene you are in is kept by itself**, with its sequences and song. Two seconds after any change the module
-  stores where you are, so the unit comes back as you left it.
+- **The scene you are in is kept by itself**, with its sequences and song, or its bass line if it is a backing. Two
+  seconds after any change the module stores where you are, so the unit comes back as you left it.
 - **Changes to the other scenes last until power-off** unless you press **SAVE**, which stores all twenty-five, each
   with its sequences.
 - There is no way on the panel to get a factory scene back once you have saved over it.
@@ -564,7 +605,9 @@ CASCADES, CITY, FROST, GONGS, SWEEPS.
 - **Record what you play.** Notes go in a step at a time.
 - **The bass's SWEEP knob** and **the strings' COLOR switch** are shown but do nothing yet.
 - **A factory reset** of a saved scene.
-- **Editing a backing's bass line or its sections.** The BASS page shows the line (R the root, 3, 5, 7, 8 the octave,
-  - a rest); it is the scene's own. You change what it plays by changing the chords.
+- **More than one bar of bass line in a backing**, a second line to change to, or a length for each note: the line
+  is sixteen steps with one GATE. There is no way back to the factory's line but to write it again.
+- **Editing a backing's sections.** INTRO, MAIN, LIFT and OUTRO are the scene's own.
+- **Sequences or a song of the lead's in a BACKING scene.** Their place in the scene's memory is the bass line's.
 - **More than four chords in a backing**, or a different number of bars for each.
 - **Editing the harmonic voice's or the Synthex's sounds.** You choose one; only its level changes.

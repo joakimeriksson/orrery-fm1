@@ -22,6 +22,11 @@
  *   SEQ           CHORDS page:   SELECT the link, KNOB1 its root, KNOB2 its kind (-, MIN, MAJ, MIN7, MAJ7, SUS2,
  *                                SUS4, 5TH), KNOB3 the strings' octave, KNOB4 the strings' level. REC: LATCH, the
  *                                keys set the chord instead of playing the lead (the link under the cursor)
+ *   SEQ again     STEPS page:    the player's four sequences on the lead's sound, and SEQ once more the SONG page. On
+ *                                a BACKING setup the STEPS page is its bass line instead (and there is no SONG): the
+ *                                keys write a step and go on (a tone of the chord follows the chords; any other note
+ *                                moves with the root), ARP a rest; SELECT the step; KNOB1..4 note, tie, accent, the
+ *                                notes' length. Written while it plays, it is heard from the step's next turn
  *   FX            MIX page, FX again ECHO page: KNOB1..4 the four levels; ALGORITHM the reverb; on ECHO: ALGORITHM
  *                                the time (OFF, 1/16 .. 1/2 of the tempo), KNOB1..4 feedback, tone, the strings'
  *                                send, the lead's send; SELECT the hall (HALLS: ROOM .. ENDLESS)
@@ -207,17 +212,37 @@ static seq_t sq;
 static struct { uint32_t magic; seq_t s[N_SETUPS]; } sq_store;
 _Static_assert(sizeof sq_store <= 8176u, "the sequences' bank");
 static uint8_t sq_cur, sq_step, sq_slot, sq_last = 60;   /* STEPS: the sequence and the step; SONG: the slot; the last key written */
-#define SONG_ON (sq.on && sq.song[0] >= 1u && sq.song[0] <= MD_BAND_SEQS)
+_Static_assert(__builtin_offsetof(seq_t, step) == 0u, "the bass line is the record's first sixteen bytes after the settings");
+/* A BACKING keeps its arrangement in the same 88 bytes (it has no song of the lead's: its keys are the player's):
+ * the bass line, written on the STEPS page, a step a sixteenth as band.h has them (a role of the chord, or semitones
+ * over its root), and its notes' length. `on` says which the bytes are: ARR_MARK the arrangement. A backing's record
+ * or bank from before the line could be written has 0 or 1 there and gets the factory's line (setups.h). The bytes
+ * not named here are 0 in an arrangement: what is added later finds them so. */
+#define ARR_MARK 2u
+#define LINE (sq.step[0])                        /* BACKING: the bass line */
+#define LINE_GATE (sq.song[0])                   /* BACKING: its notes' length, percent of a sixteenth, 10..100 */
+_Static_assert(MD_BAND_BASS_STEPS == MD_BAND_SEQ_STEPS, "the bass line is a sequence's sixteen bytes");
+#define SONG_ON (!BACKING && sq.on == 1u && sq.song[0] >= 1u && sq.song[0] <= MD_BAND_SEQS)
 static void seq_write(uint32_t key);
 static char *put_key(char *p, uint32_t key);     /* a key's name: C4 is 60 */
 static uint32_t seq_playing(uint32_t *slot_out);
-static void seq_sanitize(seq_t *q)
+static void seq_sanitize(seq_t *q, uint32_t setup)   /* the sequences of that setup, from flash: in range */
 {
+    const setup_t *f = &SETUPS[setup % N_SETUPS];
     uint32_t k;
+    for (k = 0; k < 3u; k++) if (q->macro[k] < -50 || q->macro[k] > 50) q->macro[k] = 0;
+    if (f->scene == MD_BAND_SCENE_BACKING) {     /* its arrangement; none yet, or not one: the factory's */
+        uint32_t own = q->on == ARR_MARK;
+        for (k = MD_BAND_SEQ_STEPS; k < (uint32_t)__builtin_offsetof(seq_t, macro); k++)
+            if (!own || k != (uint32_t)__builtin_offsetof(seq_t, song)) ((uint8_t *)q)[k] = 0;
+        for (k = 0; k < MD_BAND_BASS_STEPS; k++) if (!own || !md_band_role_valid(q->step[0][k])) q->step[0][k] = own ? 0u : f->line[k];
+        if (!own || q->song[0] < 10u || q->song[0] > 100u) q->song[0] = f->gate;
+        q->on = ARR_MARK;
+        return;
+    }
     for (k = 0; k < MD_BAND_SONG_SLOTS; k++) if (q->song[k] > MD_BAND_SEQS) q->song[k] = 0;
     for (k = 0; k < MD_BAND_SEQS; k++) if (q->div[k] > 2u) q->div[k] = 0;
-    q->on = q->on != 0;
-    for (k = 0; k < 3u; k++) if (q->macro[k] < -50 || q->macro[k] > 50) q->macro[k] = 0;
+    q->on = q->on == 1u;
 }
 static uint8_t restart;                         /* a setup changed while playing: start again once it is sent */
 static uint8_t fx_cur;                          /* FX SEQ: the event under the cursor (not saved) */
@@ -295,8 +320,8 @@ static void band_settings(md_band_settings_t *b)
     b->extras = (uint8_t)(set.rh_xmask | SEC->extras);
     b->scene = set.scene;
     b->off = SEC->off;
-    for (k = 0; k < MD_BAND_BASS_STEPS; k++) b->bass_role[k] = SETUPS[set.setup % N_SETUPS].line[k];
-    b->bass_gate = SETUPS[set.setup % N_SETUPS].gate;
+    for (k = 0; k < MD_BAND_BASS_STEPS; k++) b->bass_role[k] = BACKING ? LINE[k] : 0u;
+    b->bass_gate = BACKING ? LINE_GATE : 50u;
     b->chord_bars = SETUPS[set.setup % N_SETUPS].chord_bars;
     b->amb_arp = set.amb_arp;
     b->phrase = set.phrase;
@@ -306,7 +331,7 @@ static void band_settings(md_band_settings_t *b)
     for (k = 0; k < MD_BAND_SEQS; k++) {
         uint32_t j;
         b->seq_div[k] = sq.div[k];
-        for (j = 0; j < MD_BAND_SEQ_STEPS; j++) b->seq[k][j] = sq.step[k][j];
+        for (j = 0; j < MD_BAND_SEQ_STEPS; j++) b->seq[k][j] = BACKING ? 0u : sq.step[k][j];   /* (a backing's are its line) */
     }
 }
 static int send_bank(uint32_t at_bar)          /* at_bar: for the next bar line (the session waits for it) */
@@ -640,7 +665,8 @@ static void sanitize(void)                       /* a record or a bank from flas
 {
     if (set.setup >= N_SETUPS) set.setup = 0;
     if (set.scene >= MD_BAND_SCENES) set.scene = MD_BAND_SCENE_AMBIENT;
-    if (BACKING && SETUPS[set.setup].scene != MD_BAND_SCENE_BACKING) set.scene = SETUPS[set.setup].scene;   /* (its bass line is the table's) */
+    if (BACKING && SETUPS[set.setup].scene != MD_BAND_SCENE_BACKING) set.scene = SETUPS[set.setup].scene;   /* (it has no bass line) */
+    if (SETUPS[set.setup].scene == MD_BAND_SCENE_BACKING) set.scene = MD_BAND_SCENE_BACKING;   /* (its sequences are an arrangement) */
     if (set.amb_arp > 1u) set.amb_arp = 1;
     if (set.lead_soft > 3u) set.lead_soft = 1;
     if (PH_LEAD > 10u) set.phaser = (uint8_t)((set.phaser & 0xf0u) | 10u);
@@ -664,6 +690,7 @@ static void sanitize(void)                       /* a record or a bank from flas
     if (set.lead_rev > 100u) set.lead_rev = 60;
     if (set.setup >= N_SETUPS) set.setup = 0;
     if (set.page >= N_PAGES) set.page = PG_CHORDS;
+    if (BACKING && set.page == PG_SONG) set.page = PG_STEPS;   /* (a backing has no song) */
     if (set.oct > 6u) set.oct = 3;
     if (set.tempo < 40u || set.tempo > 240u) set.tempo = 120;
     if (set.cursor >= ARP_CHAIN) set.cursor = 0;
@@ -691,7 +718,7 @@ static void setup_to(uint32_t i)                 /* another setup: everything se
     sq = sq_store.s[i];
     sq_step = sq_slot = 0;
     sanitize();
-    set.page = page; set.oct = oct; set.latch = 0;
+    set.page = BACKING && page == PG_SONG ? PG_STEPS : page; set.oct = oct; set.latch = 0;
     fx_own_kept = 0;
     section = SEC_MAIN; section_next = section_from = 0xffu; key_next = key_from = 0;
     banner_t = H->ms(); banner_on = 1;
@@ -1071,6 +1098,63 @@ static uint32_t fx_bar(void)                    /* the bar of the sequence that 
     return running ? (snap.position.quarter / 4u) % (FX_SPAN / 8u) : 0xffu;
 }
 
+/* ---- a BACKING's bass line (the STEPS page). A step is a tone of whatever chord plays, so its notes have no names of
+ * their own: they are shown, written and heard on one chord, the one that plays now; stopped, the one under the CHORDS
+ * page's cursor (of the four), else the first that is set. 0xff: no chord is set. */
+static uint32_t line_chord(void)
+{
+    uint32_t k, c = running && cur_link < MD_BAND_BACKING_CHORDS ? cur_link : set.cursor < MD_BAND_BACKING_CHORDS ? set.cursor : 0u;
+    for (k = 0; k < MD_BAND_BACKING_CHORDS; k++, c = (c + 1u) % MD_BAND_BACKING_CHORDS)
+        if (set.chord[c].kind != CH_NONE && set.chord[c].kind < N_KINDS) return c;
+    return 0xffu;
+}
+static uint32_t line_playing(void)               /* the sixteenth of the bar that plays, 16 stopped */
+{
+    return snap.running ? (snap.position.quarter % 4u) * 4u + snap.position.unit / (MD_UNITS_PER_QUARTER / 4u) : MD_BAND_BASS_STEPS;
+}
+static void line_write(uint32_t step)            /* a step (0: a rest) at the cursor, and on to the next */
+{
+    LINE[sq_step % MD_BAND_BASS_STEPS] = (uint8_t)step;
+    sq_step = (uint8_t)((sq_step + 1u) % MD_BAND_BASS_STEPS);
+    todo |= G_BANK;
+    touch();
+}
+/* A key writes its note: the first key of the chord's root on the keyboard is the root, the keys from there the two
+ * octaves over it (the ones under it are the same notes an octave up; the OCT buttons change nothing here). A tone of
+ * the chord is kept as its role, so it follows the chords; any other as its semitones over the root. Stopped, the
+ * bass plays it as the line will. */
+static void line_key(uint32_t k, int32_t vel)
+{
+    uint32_t c = line_chord(), first, step;
+    int key;
+    if (c == 0xffu) return;
+    first = (set.chord[c].root % 12u + 12u - (29u + 12u * set.oct) % 12u) % 12u;   /* the keyboard's first key of the root */
+    step = md_band_role_of(set.chord[c].kind, (k + 12u - first) % 12u + (k >= first + 12u ? 12u : 0u));
+    key = md_band_bass_key(set.chord[c].root, set.chord[c].kind, step);
+    line_write(step);
+    if (running || key < 0) return;              /* (running: the line plays it when it comes round) */
+    if (key_token[k]) (void)md_session_note_off(&S, key_track[k], MD_SOURCE_PANEL, key_token[k]);
+    key_token[k] = 0;
+    key_track[k] = T_BASS;
+    (void)md_session_note_on(&S, T_BASS, MD_SOURCE_PANEL, (uint8_t)key, (uint8_t)(vel > 0 && vel < 128 ? vel : 100), 0, &key_token[k]);
+}
+static void line_knob(uint32_t k, int32_t d)     /* NOTE (a semitone a click, under the root a rest), TIE, ACCENT, GATE */
+{
+    uint8_t *v = &LINE[sq_step % MD_BAND_BASS_STEPS];
+    uint32_t c = line_chord();
+    if (k == 0) {
+        int32_t to;
+        if (c == 0xffu) return;
+        to = md_band_role_interval(set.chord[c].kind, *v) + d;
+        to = to < -1 ? -1 : to > 23 ? 23 : to;
+        *v = to < 0 ? 0u : (uint8_t)(md_band_role_of(set.chord[c].kind, (uint32_t)to) | (*v & (MD_BAND_ROLE_TIE | MD_BAND_ROLE_ACCENT)));
+    }
+    else if (k == 1) { if (*v & MD_BAND_ROLE_MASK) *v = (uint8_t)(d > 0 ? *v | MD_BAND_ROLE_TIE : *v & ~MD_BAND_ROLE_TIE); }
+    else if (k == 2) { if (*v & MD_BAND_ROLE_MASK) *v = (uint8_t)(d > 0 ? *v | MD_BAND_ROLE_ACCENT : *v & ~MD_BAND_ROLE_ACCENT); }
+    else LINE_GATE = clamp8((int32_t)LINE_GATE + 5 * d, 10, 100);
+    todo |= G_BANK;
+}
+
 /* ---- the screen */
 /* the key: the first chord's root and whether it is minor or major, d semitones on */
 static char *key_name(char *p, int32_t d)
@@ -1131,7 +1215,7 @@ static void draw_head(void)
     H->text(4, 2, 150, 0, t, C_ACC, 0);
     p = put_u(t, set.tempo); put_s(p, running ? " RUN" : " BPM");
     H->text(150, 2, 86, 0, t, running ? C_ACC : C_GREY, 2);
-    H->text(4, 24, 120, 0, PAGE_NAME[set.page], C_CREAM, 0);
+    H->text(4, 24, 120, 0, set.page == PG_STEPS && BACKING ? "BASS LINE" : PAGE_NAME[set.page], C_CREAM, 0);
     if (room_forced) H->text(124, 24, 112, 0, "GLOBAL ROOM", C_GREY, 1);   /* the host's room we cannot turn off */
     else if (solo_track < MD_TRACKS) {
         p = put_s(t, "SOLO "); put_s(p, PART_NAME[solo_track]);
@@ -1203,12 +1287,13 @@ static void draw_body(uint32_t full)
         draw_knobs(K_BASS, vals, bar, lit);
         p = put_s(line, "P"); p = put_u(p, set.bass_patch + 1u); p = put_s(p, " "); put_s(p, q->name);
         H->text(4, 136, 232, 0, line, C_WHITE, 0);
-        if (BACKING) {                           /* its line: the roles, a bar of sixteenths (accents and ties not shown) */
-            static const char ROLE[MD_BAND_ROLES + 2u] = "-R3578--";
+        if (BACKING) {                           /* its line: the roles, a bar of sixteenths (accents and ties not shown;
+                                                  * + a note that is no tone of the chord) */
+            static const char ROLE[8] = "-R3578--";
             p = line;
             for (k = 0; k < MD_BAND_BASS_STEPS; k++) {
                 if (k && !(k % 4u)) *p++ = ' ';
-                *p++ = ROLE[SETUPS[set.setup % N_SETUPS].line[k] & MD_BAND_ROLE_MASK];
+                *p++ = (LINE[k] & MD_BAND_ROLE_MASK) >= MD_BAND_ROLE_SEMI ? '+' : ROLE[LINE[k] & 7u];
             }
             *p = 0;
         } else {
@@ -1216,7 +1301,7 @@ static void draw_body(uint32_t full)
             if (s->n_chain) { p = put_s(p, "  "); p = put_u(p, s->n_chain); put_s(p, " LINKS"); }
         }
         H->text(4, 158, 232, 0, line, C_BLUE, 0);
-        H->text(4, 200, 232, 0, AMBIENT ? "ALGO PATCH   KEYS PLAY IT" : BACKING ? "ALGO PATCH  IT FOLLOWS CHORDS" : "ALGO PATCH  SELECT SEQ  PLAY", C_GREY, 1);
+        H->text(4, 200, 232, 0, AMBIENT ? "ALGO PATCH   KEYS PLAY IT" : BACKING ? "ALGO PATCH  SEQ TWICE: LINE" : "ALGO PATCH  SELECT SEQ  PLAY", C_GREY, 1);
         break;
     }
     case PG_DRUMS: {
@@ -1327,6 +1412,44 @@ static void draw_body(uint32_t full)
         break;
     }
     case PG_STEPS: {
+        if (BACKING) {                           /* the bass line: its notes named on the chord that plays (line_chord) */
+            static const char *const K_LINE[4] = {"NOTE", "TIE", "ACCENT", "GATE"},
+                *const ROLE_NAME[MD_BAND_ROLES] = {"REST", "ROOT", "3RD", "5TH", "7TH", "OCTAVE"};
+            uint32_t c = line_chord(), now = LINE[sq_step % MD_BAND_BASS_STEPS], role = now & MD_BAND_ROLE_MASK, playing = line_playing();
+            uint32_t root = c < MD_BAND_BACKING_CHORDS ? set.chord[c].root : 0u, kind = c < MD_BAND_BACKING_CHORDS ? set.chord[c].kind : CH_NONE;
+            int key = md_band_bass_key(root, kind, now), iv = md_band_role_interval(kind, now);
+            if (key >= 0) put_key(v[0], (uint32_t)key);
+            else put_s(v[0], role ? "-" : "REST");
+            put_s(v[1], now & MD_BAND_ROLE_TIE ? "ON" : "OFF"); put_s(v[2], now & MD_BAND_ROLE_ACCENT ? "ON" : "OFF"); put_u(v[3], LINE_GATE);
+            bar[0] = (uint8_t)(iv > 0 ? iv * 100 / 23 : 0); bar[1] = now & MD_BAND_ROLE_TIE ? 100 : 0;
+            bar[2] = now & MD_BAND_ROLE_ACCENT ? 100 : 0; bar[3] = LINE_GATE;
+            lit[0] = lit[1] = lit[2] = role != 0;
+            draw_knobs(K_LINE, vals, bar, lit);
+            for (k = 0; k < MD_BAND_BASS_STEPS; k++) {   /* the bar's sixteen sixteenths: the cursor's box, the one playing */
+                int32_t x = 4 + (int32_t)(k % 8u) * 29, y = 131 + (int32_t)(k / 8u) * 20;
+                uint32_t s8 = LINE[k], before = LINE[(k + MD_BAND_BASS_STEPS - 1u) % MD_BAND_BASS_STEPS];
+                int at = md_band_bass_key(root, kind, s8), was = md_band_bass_key(root, kind, before);
+                char t3[8];
+                if (!(s8 & MD_BAND_ROLE_MASK)) put_s(t3, "-");
+                else if (at < 0) put_s(t3, "?");                             /* (no chord to be a tone of) */
+                else if ((s8 & MD_BAND_ROLE_TIE) && was == at) put_s(t3, "=");   /* held on */
+                else put_key(t3, (uint32_t)at);
+                H->text(x + 2, y + 3, 23, 0, t3, k == playing ? C_ACC : s8 & MD_BAND_ROLE_ACCENT ? C_CREAM : s8 & MD_BAND_ROLE_MASK ? C_WHITE : C_GREY, 1);
+                box(x, y, k == sq_step ? C_BLUE : k == playing ? C_ACC : C_DIM);
+            }
+            p = put_s(line, "STEP "); p = put_u(p, sq_step % MD_BAND_BASS_STEPS + 1u); p = put_s(p, ": ");
+            if (!role) put_s(p, "REST");
+            else if (c >= MD_BAND_BACKING_CHORDS) put_s(p, "NO CHORD SET");
+            else {
+                if (role >= MD_BAND_ROLE_SEMI) { p = put_s(p, "+"); p = put_u(p, role - MD_BAND_ROLE_SEMI); p = put_s(p, " OVER "); }
+                else { p = put_s(p, ROLE_NAME[role % MD_BAND_ROLES]); p = put_s(p, " OF "); }
+                p = put_s(p, NOTE_NAME[root % 12u]); p = put_s(p, " "); put_s(p, KIND_NAME[kind % N_KINDS]);
+            }
+            H->text(4, 174, 232, 0, line, C_WHITE, 1);
+            H->text(4, 190, 232, 0, "KEYS A NOTE   ARP A REST", C_CREAM, 1);
+            H->text(4, 206, 232, 0, "SELECT THE STEP  SEL SOLO", C_GREY, 1);
+            break;
+        }
         static const char *const K_STEPS[4] = {"NOTE", "TIE", "STEP", "SONG"}, *const DIV_NAME[3] = {"1/16", "1/8", "1/4"};
         const uint8_t *q = sq.step[sq_cur % MD_BAND_SEQS];
         uint32_t now = q[sq_step % MD_BAND_SEQ_STEPS], d = sq.div[sq_cur % MD_BAND_SEQS] % 3u, playing = seq_playing(0);
@@ -1494,7 +1617,7 @@ static uint32_t seq_hash(void)                   /* STEPS and SONG: the sequence
     uint32_t i, h = 0, slot = 0, step;
     if (set.page != PG_STEPS && set.page != PG_SONG) return (uint32_t)sq.on * 40503u;
     for (i = 0; i < sizeof sq; i++) h = (h ^ b[i]) * 16777619u;
-    step = seq_playing(&slot);
+    step = BACKING ? line_playing() + 32u * line_chord() : seq_playing(&slot);
     return h + sq_cur * 101u + sq_step * 1009u + sq_slot * 10007u + step * 3u + slot * 5u;
 }
 static uint32_t state_hash(void)
@@ -1617,7 +1740,7 @@ static uint8_t page_part(void)
     case PG_DRUMS: return T_DRUMS;
     case PG_LEAD: return T_LEAD;
     case PG_FXSEQ: return T_FX;
-    case PG_STEPS: case PG_SONG: return T_LEAD;
+    case PG_STEPS: case PG_SONG: return BACKING ? T_BASS : T_LEAD;   /* (a backing's STEPS: its bass line) */
     default: return 0xffu;
     }
 }
@@ -1715,6 +1838,7 @@ static void key_down(uint32_t k, int32_t vel)
         todo |= G_BANK; touch();
         return;
     }
+    if (set.page == PG_STEPS && BACKING) { line_key(k, vel); return; }   /* the bass line's step */
     if (set.page == PG_STEPS) seq_write(note ? note : 1u);   /* step entry: written, and heard (the lead plays it below) */
     else if (set.latch) {                       /* the chord under the cursor: this key's note, a minor chord if none */
         chord_t *c = &set.chord[set.cursor];
@@ -1875,6 +1999,7 @@ static void knob(uint32_t k, int32_t d)         /* KNOB1..4 on the page */
     }
     case PG_STEPS: {
         uint8_t *v = &sq.step[sq_cur % MD_BAND_SEQS][sq_step % MD_BAND_SEQ_STEPS];
+        if (BACKING) { line_knob(k, d); break; }
         if (k == 0) {                            /* NOTE: a semitone a click; from a rest, the last key written */
             int32_t key = *v & 127u ? (int32_t)(*v & 127u) + d : (int32_t)sq_last;
             key = key < 1 ? 1 : key > 127 ? 127 : key;
@@ -1928,7 +2053,7 @@ static void algo(int32_t d)                     /* ALGORITHM on the page */
         return;                                  /* (nothing of the setup changed yet) */
     case PG_PARTS: set.lead_rev = clamp8(set.lead_rev + 5 * d, 0, 100); todo |= G_MIX; break;
     case PG_FXSEQ: fx_pattern_to(d); break;
-    case PG_STEPS: sq_cur = clamp8((int32_t)sq_cur + d, 0, MD_BAND_SEQS - 1); break;   /* the sequence, A..D */
+    case PG_STEPS: if (!BACKING) sq_cur = clamp8((int32_t)sq_cur + d, 0, MD_BAND_SEQS - 1); break;   /* the sequence, A..D (a backing has the one line) */
     case PG_SONG: song_slot(d); todo |= G_BANK; break;
     default: set.ec_div = clamp8((int32_t)set.ec_div + d, 0, 6); todo |= G_ECHO; break;
     }
@@ -1946,7 +2071,9 @@ static void ui(uint32_t ev, int32_t arg)
         case HB_BTN_GLO: page_to(set.page == PG_LEAD ? PG_PLAY : PG_LEAD); break;   /* round: LEAD, PLAY */
         case HB_BTN_ENV: page_to(PG_BASS); break;
         case HB_BTN_LFO: page_to(PG_DRUMS); break;
-        case HB_BTN_SEQ: page_to(set.page == PG_CHORDS ? PG_STEPS : set.page == PG_STEPS ? PG_SONG : PG_CHORDS); break;   /* round */
+        case HB_BTN_SEQ:                         /* round: CHORDS, STEPS, SONG (a backing: CHORDS and its line) */
+            page_to(set.page == PG_CHORDS ? PG_STEPS : set.page == PG_STEPS && !BACKING ? PG_SONG : PG_CHORDS);
+            break;
         case HB_BTN_FX: fx_held = 1; fx_used = 0; break;   /* the page changes on release, if no knob was turned */
         case HB_BTN_SEL:
             if (set.page == PG_PARTS) {          /* the background parts round: none, the box's run, the lead's phrase, both */
@@ -1972,7 +2099,8 @@ static void ui(uint32_t ev, int32_t arg)
                 todo |= G_BANK;                  /* (ONCE is in the pattern, the others are not) */
                 fx_audition();
                 touch();
-            } else if (set.page == PG_STEPS) seq_write(0);   /* a rest, and on */
+            } else if (set.page == PG_STEPS && BACKING) line_write(0);
+            else if (set.page == PG_STEPS) seq_write(0);   /* a rest, and on */
             else notes_off();
             break;
         case HB_BTN_SAVE: save_all(); break;
@@ -2150,7 +2278,7 @@ static int init(const hb_host_t *h)
               sq_store.magic == SEQS_MAGIC))
             for (k = 0; k < sizeof sq_store; k++) ((uint8_t *)&sq_store)[k] = 0;
     }
-    for (k = 0; k < N_SETUPS; k++) seq_sanitize(&sq_store.s[k]);
+    for (k = 0; k < N_SETUPS; k++) seq_sanitize(&sq_store.s[k], k);
     {
         /* the record: settings and sequences (240 bytes); or 0.1.0's, the settings alone (the host gives a record
          * only at the length it was saved with) */
@@ -2162,7 +2290,7 @@ static int init(const hb_host_t *h)
         }
         sanitize();
         sq = with ? record.sq : sq_store.s[set.setup % N_SETUPS];
-        seq_sanitize(&sq);
+        seq_sanitize(&sq, set.setup);
         sq_store.s[set.setup % N_SETUPS] = sq;
     }
     store.s[set.setup] = set;                    /* the record is the newest of its setup */
