@@ -136,8 +136,11 @@ the mix's energy sits. It is how the setups were balanced, and how a wrong note 
 
 ## State
 
-A preview, not a release yet. It builds against fm1-dock's main, and in fm1-emu every setup plays without an overrun
-(worst block 46 .. 65 % of the time it has). On hardware (an SMK-37 Pro with fm1-dock 0.9, 2026-11-15) three
+Release 2.0 (2026-12-11; the module's version in fm1-dock's list is 3). It builds against fm1-dock's main, and in
+fm1-emu every setup plays without an overrun (worst block 48 .. 67 % of the time it has: `docs/orrery-studio.md`).
+This release has not been on a device yet. The build before it (the same day's, with the Studio and the SMK-37's
+controls but the twenty-six scenes) ran on an FM-1 with fm1-dock 1.1.0, both cores, with no overrun counted; what a
+block costs there while it plays has not been measured. What follows is the record of the earlier states. On hardware (an SMK-37 Pro with fm1-dock 0.9, 2026-11-15) three
 minutes through all fifteen setups with a lead line give no overrun and a worst block of 79 % (MAGNET; most setups
 45 .. 65 %), and ten minutes of PULSE none either. The day before the same run gave 42 overruns and 114 %. What
 changed, and what a block costs now, in percent of a block on that device:

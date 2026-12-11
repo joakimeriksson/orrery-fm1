@@ -841,3 +841,7 @@ to make a Oxigene or something "song" more or less ... a backing that is very si
   dotted-eighth echo (feedback 55, the lead's send 75). AIRGLOW starts so. The film's phrases rewritten as long notes
   falling by step ("more close to oxygene melodies ... maybe oxygene I or II"): the manner, not the record's notes,
   and said so. crc b450dbdd.
+- The owner: "I like that one!" then "yes, please make this a new ORRERY release and merge PRs". module.cfg version
+  3. The FM-1 before the release: the morning's build (47203bc2) still on it, played since: 0 overruns, the second
+  core's worst job 41 %. The deploy of the release build was not run: the permission check did not take the owner's
+  "yes" as a word for the device. Asked again.
