@@ -27,8 +27,8 @@ The Studio's logical tracks are ORRERY's five:
 | Where | Size | Used | Written |
 | --- | ---: | ---: | --- |
 | the settings record | 240 B | 240 B (`set_t` 152 + `seq_t` 88) | two seconds after a change |
-| bank 1, the setups | 8176 B | 3956 B (26 x 152 + 4) | SAVE |
-| bank 2, their sequences | 8176 B | 2292 B (26 x 88 + 4) | SAVE |
+| bank 1, the setups | 8176 B | 2436 B (16 x 152 + 4; 3956 B when there were 26) | SAVE |
+| bank 2, their sequences | 8176 B | 1412 B (16 x 88 + 4; 2292 B when there were 26) | SAVE |
 | a third bank | 8176 B | none. The owner allowed one on 2026-12-11; nothing uses it yet | |
 
 A backing does not use its 88 sequence bytes for the lead's sequences and song (its lead is the player's), so **a
@@ -58,7 +58,7 @@ time. Its OFF (absolute notes) is not there.
 
 **What does not fit.** The plan's full sizes (four patterns of 32 steps for two voices, chord events with
 inversions and lengths, automation curves, names) are about 400 bytes a scene: not in the record, and more than a
-bank for 26 scenes. They would go in the third bank, written by SAVE only. The 88 bytes are now used but for the
+bank for 26 scenes (the scenes are sixteen since: 400 bytes each is 6400, and would fit one). They would go in the third bank, written by SAVE only. The 88 bytes are now used but for the
 second voice's 34.
 
 ## The plan's gates
@@ -70,7 +70,7 @@ second voice's 34.
 | 3. Steps | patterns A and B; 8 or 16 steps (the other eight kept); tie, slide, accent, rest, one gate; copy; one level of undo and redo; the factory's arrangement back; NOT SAVED YET | patterns C and D, 32 steps, a gate for each step, clear and rotate, paste between scenes |
 | 4. Rhythm, mixer, motion, macros | INTENSITY, MOVEMENT, BRIGHTNESS, SPACE on the PLAY page and an SMK-37's faders, reset by SEL; swing for the bass | **an arp track**; an automation editor (MOVEMENT is one depth for the two built-in sweeps); a rhythm queued for the bar line (it changes at once, as before) |
 | 5. Live record, sections, chain | the bass played in while it runs, to the nearest step, over what is there; each section's layers, bass pattern, tambourine and energy; an order of eight entries with repeats | a count-in, replace mode (it overdubs), recording the lead |
-| 6. Templates | the five backings are editable and BLANK (26) is empty; "a backing of your own" in the manual, by the real controls | names for user scenes, more than 26 scenes, save as, duplicate, delete |
+| 6. Templates | the backings are editable and BLANK (26 then, 16 now) is empty; "a backing of your own" in the manual, by the real controls | names for user scenes, more than 26 scenes, save as, duplicate, delete |
 | 7. Browser editor | | all of it |
 
 **Why there is no arp.** The cheapest place for a second sequenced voice is the effects box (track 4), which already
@@ -119,7 +119,9 @@ Built with fm1-dock's toolchain from `orrery-engines` (dd948cd): `module.dock` c
 
 The emulator image holds CS-1 and ORRERY (`--only --modules cs1,<module>`), as before.
 
-Worst block of a minute, six lead keys held from the sixth second, 10 304 blocks, no overrun in any run:
+Worst block of a minute, six lead keys held from the sixth second, 10 304 blocks, no overrun in any run. (The
+numbers in these tables are the scenes' of the time, when there were twenty-six: the sixteen of now are measured
+under [Sixteen scenes](#sixteen-scenes), below.)
 
 | Scenes, on their LEAD page | worst block | ORRERY 2 |
 | --- | ---: | ---: |
@@ -153,6 +155,70 @@ Sending the parameter groups one a main-loop pass while the band plays (`pump`) 
 not move it; it is kept, since it cannot make a block dearer.
 
 `tests/integration/orrery_emu.py`: all passed, worst block 56.0 %.
+
+## Sixteen scenes
+
+2026-12-11, the owner: "can we cut down to 15 setups that a pre-setup make them extremely Jarre like - 10 of them -
+and then 5 of them more vangelis like". The table (`module/setups.h`) is sixteen: the fifteen, and BLANK kept as the
+sixteenth because writing a backing from nothing starts there (the owner has not said whether it counts).
+
+| Now | Was | Kind | |
+| --- | --- | --- | --- |
+| 1 DRIFT | 1 | ambient | unchanged |
+| 2 PULSE | 2 | band | unchanged |
+| 3 AIRGLOW | 20 | ambient | its rhythm since: the Beguine without its high percussion, forward (the owner's choice of six takes); it was Slow Rock and Rock 2, far back |
+| 4 MAGNET | 5 | band | unchanged |
+| 5 LASER | 6 | ambient | unchanged |
+| 6 HIGH CLOUDS | 21 | backing | unchanged |
+| 7 OPEN WATER | 22 | backing | unchanged |
+| 8 EVENING HORIZON | 23 | backing | unchanged |
+| 9 NIGHT TRANSIT | 24 | backing | unchanged |
+| 10 BLUE ATMOSPHERE | 25 | backing | unchanged |
+| 11 NEON | 8 | ambient | unchanged |
+| 12 DAWN | 9 | ambient | unchanged |
+| 13 TEMPLE | 17 | ambient | unchanged |
+| 14 ICE | 16 | ambient | unchanged |
+| 15 WIDE SKY | new | backing | D major, 68: a root pulse in sixteenths, a dusk orchestra, bells, no rhythm machine; the lead is the Synthex's filtered brass |
+| 16 BLANK | 26 | backing | unchanged |
+
+Taken out: HELIX, OCTAVES, TIDES, RAIN, CAVERN, BREATH, STORM, ORBIT, COMET, PRISM, VESPER. Why these: OCTAVES and
+NIGHT TRANSIT are the same band (bright violins, Rock 3), TIDES and OPEN WATER the same sea, BREATH and DRIFT the
+same far Bossa Nova; HELIX has neither the string ensemble nor the rhythm machine; the others were places of
+neither manner. (AIRGLOW was taken out at first, as HIGH CLOUDS' double, and HELIX kept. That was wrong: the owner
+asked for the feeling of the 1976 record, and AIRGLOW is the scene shaped most like its best-known part: C minor at
+126, the two rhythm keys, the sweeps. Put back the same day in HELIX's place.) Their
+sounds, sequences, rhythms and effect patterns are all still chosen on the pages; the blocks are in the history
+(the commit before this one).
+
+**What "in the manner of" rests on here.** One to ten were chosen, not retuned: each already stood on the string
+ensemble through its phaser, the rhythm machine, the 2600's lines and the box. One retune was tried and taken back:
+the box's noise sweeps through its phaser on PULSE cost five points of a block (61.6 % against 56.5 % in fm1-emu),
+which would have made it as dear as OPEN WATER. Eleven to fifteen have no rhythm machine, and WIDE SKY is new.
+Whether they sound like the records is for ears: nobody has listened to this table.
+
+**Saved scenes of before are not read.** A bank and a record keep a scene by its number, and the numbers moved: new
+magics (`RR02`, `RRB2`, `RRS2`). A unit that saved under the twenty-six starts on the factory's sixteen.
+
+Measured as above (fm1-emu, two cores, a minute, six lead keys, 10 304 blocks, no overrun; crc b158a33a: code
+206 484 B, bss 205 252 B, the file 228 740 B; all but AIRGLOW on the build before it was put back, crc 76b73f5e):
+
+| Scene | worst block |
+| --- | ---: |
+| 1 DRIFT | 50.2 % |
+| 2 PULSE | 56.3 % |
+| 4 MAGNET | 56.1 % |
+| 3 AIRGLOW | 49.7 % |
+| 5 LASER, 11 NEON, 12 DAWN, 13 TEMPLE, 14 ICE, 16 BLANK | 47.9 % each |
+| 6 HIGH CLOUDS | 52.1 % (PLAY page: sections, key and macros turned) |
+| 7 OPEN WATER | 66.8 % (the same) |
+| 8 EVENING HORIZON | 51.8 % (the same) |
+| 9 NIGHT TRANSIT | 62.4 % (the same) |
+| 10 BLUE ATMOSPHERE | 47.9 % (the same) |
+| 15 WIDE SKY | 47.9 % (the same) |
+
+47.9 % is the worst block of the start, before a scene is chosen: a scene that reads it never passed it. `listen.py`
+on WIDE SKY: strings 68.3 dB, bass 62.7 (5.6 under), the box 48.7, peak 17 715 of 32 767; with a brass phrase
+played, peak 19 120.
 
 ## Checks run
 

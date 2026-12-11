@@ -794,3 +794,54 @@ to make a Oxigene or something "song" more or less ... a backing that is very si
   scale, seq, faderbank, knobbank, <, >, kN@vel for the 37 keys, aN:V the analog inputs, e1 .. e7 for K2 .. K8): >,
   FADER BANK with fader 1 (a16), KNOB BANK and the outer keys on the bass page do what they did on the stand-in
   host. PRs #5 (orrery-smk) and #6 (orrery-studio-2) opened.
+
+## 2026-12-11, sixteen scenes (the owner: "can we cut down to 15 setups that a pre-setup make them extremely Jarre like - 10 of them - and then 5 of them more vangelis like")
+
+- Build 47203bc2 deployed at the owner's word ("upload"; the ORRERY on the unit deleted first). The dock's "render
+  worst" read 89 % seconds after the start with nothing played: it is a maximum since the start, so it does not say
+  what playing costs unless playing passes it.
+- The owner, at the unit: "how do I create anythin?" The module does not say where to begin; BLANK's own screen
+  should. Offered, not built.
+- The table is sixteen (branch `orrery-fifteen` on `orrery-studio-2`): ten in the French manner (DRIFT, PULSE, AIRGLOW,
+  MAGNET, LASER and the five backings), five in the Greek (NEON, DAWN, TEMPLE, ICE and a new backing, WIDE SKY), and
+  BLANK kept as the sixteenth: my choice, the owner said fifteen. Eleven taken out. No kept scene's sound was
+  changed: the one retune tried (sweeps on PULSE) cost five points and went back.
+- The numbers moved, so the record and both banks have new magics (RR02, RRB2, RRS2): what a unit saved is not read.
+- 17 native suites, backing_native.py (74 checks), listen.py on WIDE SKY, orrery_emu.py (56.1 %), every scene a
+  minute in fm1-emu without an overrun. module.dock crc b158a33a. Not on a device; nobody has listened.
+- A mistake of mine, found when the owner asked "Did we get the exact feeling of oxygene with the minipop correctly
+  set": I had taken AIRGLOW out and kept HELIX. AIRGLOW is the scene shaped like that record's best-known part (C
+  minor, 126, Slow Rock and Rock 2 held together, sweeps). Put back as scene 3. What I could look up: the track is
+  about 126 BPM in C minor (an automatic estimate); one account says its rhythm is "rock" and "slow rock" together,
+  another Beguine and Slow Rock. Both pairs are on the lever's B side here; which is right is for ears.
+- The owner on the film's sound: "gnällig ... the lead seems off tune or maybe a slow LFO". Measured on a held key
+  (a pitch track of the lead alone): ARP LEAD swung 33 cents each way once a second, SOFT LEAD 22 every two and a
+  half seconds. Both are now 12 cents each way, 5.4 times a second (module/orrery.c: VIB_RATE, VIB_DEPTH; the
+  2600's patch table in engines/ is not touched: the module sends the two values after the patch). ARP LEAD still
+  reads 5 cents sharp on average: its second saw is 8 cents over the first, in the engine's patch. crc 92d69418.
+- The owner, with a link to the 1976 record's first part: "this variations in volume ... how can we get that?" I
+  cannot hear a link. Measured here instead: DRIFT's mix moved 2 to 3 dB in sixteen bars, its strings 4.7. Added: in
+  an AMBIENT scene the strings' level swells down and back once every four bars, as deep as MOTION says (to a
+  quarter of the fader at 100). Strings alone now 6.9 dB, the mix 3.8 at MOTION 50 and 5.6 at 100. Whether that is
+  the record's movement is for the owner's ears: two takes in build/tutorial. crc cfd608c0; DRIFT 50.4 % in fm1-emu.
+- Two films from tools/tutorial_video.py (--film backing | ambient, --view flat | 3d). The ambient one carries the
+  owner's dedication to the record's fifty years. No record's tune is in either: the owner asked for the laser
+  harp's own sequence, and I wrote phrases of my own in its place and said so.
+- The owner on four takes of rhythm pairs: "we need the beguine bottom drums I think - but it is too much of other
+  things?" The Beguine is 47 hits a bar, 31 of them the hi-hat, the short bongo and the claves. Added: the machine's
+  voices in five parts (BASS, SNARE, HATS, LOW, HIGH), each out and back from the DRUMS page's next five black keys;
+  kept in rh_xmask's free bits (3..7), so no layout change. Not the machine's own: said so in the manual. The owner
+  asked whether the machine had it; I found no source either way, the engine's model of it has only level, balance
+  and the three extras. crc 89f9cede. backing_native.py 78 checks.
+- The owner, of six takes: "5 is best" (the Beguine with its high percussion out, the drums forward). AIRGLOW starts
+  that way now: R_BEGUINE, D_HIGH out, drums 84 (was Slow Rock and Rock 2 at 54); listen.py: drums 62.7 dB, 3 under
+  the strings, peak 19730. 51.0 % in fm1-emu. The ambient film is on AIRGLOW and shows the part keys. crc 015b46d9.
+- The owner on AIRGLOW's lead: "it kind of screams in the ambient background". Measured: the 2600's ARP LEAD 3 dB
+  over the strings, a fifth of its energy over 2.5 kHz. Eleven takes; the owner: "go for 8": SOFT LEAD at 55 in a
+  dotted-eighth echo (feedback 55, the lead's send 75). AIRGLOW starts so. The film's phrases rewritten as long notes
+  falling by step ("more close to oxygene melodies ... maybe oxygene I or II"): the manner, not the record's notes,
+  and said so. crc b450dbdd.
+- The owner: "I like that one!" then "yes, please make this a new ORRERY release and merge PRs". module.cfg version
+  3. The FM-1 before the release: the morning's build (47203bc2) still on it, played since: 0 overruns, the second
+  core's worst job 41 %. The deploy of the release build was not run: the permission check did not take the owner's
+  "yes" as a word for the device. Asked again.

@@ -77,6 +77,9 @@ enum { MD_BAND_ROLE_REST, MD_BAND_ROLE_ROOT, MD_BAND_ROLE_THIRD, MD_BAND_ROLE_FI
 #define MD_BAND_ROLE_ACCENT 0x80u
 /* The layers a scene of any kind can play without (md_band_settings_t.off): a layer that is off keeps its place in
  * the bar and its patterns their lengths, with nothing in them, so it comes back in time. */
+/* the rhythm machine's voices in five parts, each to be left out: the bass drum; the snares; the hi-hat and the
+ * cymbals; the low percussion (conga, long bongo); the high (short bongo, claves, cowbell) */
+enum { MD_BAND_DRUMS_BASS = 1u, MD_BAND_DRUMS_SNARE = 2u, MD_BAND_DRUMS_HATS = 4u, MD_BAND_DRUMS_LOW = 8u, MD_BAND_DRUMS_HIGH = 16u };
 enum { MD_BAND_LAYER_STRINGS = 1u, MD_BAND_LAYER_BASS = 2u, MD_BAND_LAYER_DRUMS = 4u, MD_BAND_LAYER_AIR = 8u, MD_BAND_LAYER_ALL = 15u };
 typedef struct {
     uint8_t bass_seq;                  /* ARP_SEQS index */
@@ -85,6 +88,7 @@ typedef struct {
     uint16_t rhythm_keys;              /* Mini Pops keys down, bit k = key k (0..9) */
     uint8_t rhythm_section;            /* lever: 0 A, 1 B */
     uint8_t extras;                    /* bit 0 tambourine, 1 guiro, 2 quijada (the extra rhythms on) */
+    uint8_t drums_off;                 /* the machine's voices left out of the rhythm keys' hits, MD_BAND_DRUMS_* bits */
     uint8_t scene;                     /* MD_BAND_SCENE_*: AMBIENT plays chord[0..7], two bars each
                                         * (sixteen bars as two eight-bar links), a NONE a rest; BACKING chord[0..3] */
     uint8_t amb_arp;                   /* AMBIENT effects track: 1 a background run up the chord each second bar */

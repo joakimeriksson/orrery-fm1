@@ -98,6 +98,12 @@ static void place(md_seq_pattern_t *p, const grid_t *g, uint32_t voice, uint32_t
 }
 static void drums(md_seq_pattern_t *p, const md_band_settings_t *s, md_band_report_t *r)
 {
+    /* a voice's part (band.h): what drums_off leaves out of the keys' hits. The three extras have their own switches */
+    static const uint8_t PART[MP_VOICES] = {
+        [MP_BD] = MD_BAND_DRUMS_BASS, [MP_SD1] = MD_BAND_DRUMS_SNARE, [MP_SD2] = MD_BAND_DRUMS_SNARE,
+        [MP_HH] = MD_BAND_DRUMS_HATS, [MP_CY1] = MD_BAND_DRUMS_HATS, [MP_CY2] = MD_BAND_DRUMS_HATS,
+        [MP_CO] = MD_BAND_DRUMS_LOW, [MP_LB] = MD_BAND_DRUMS_LOW,
+        [MP_SB] = MD_BAND_DRUMS_HIGH, [MP_CL] = MD_BAND_DRUMS_HIGH, [MP_CB] = MD_BAND_DRUMS_HIGH };
     uint32_t len = 16, div = 2;
     for (uint32_t k = 0; k < MP_KEYS; k++)
         if (s->rhythm_keys >> k & 1u) {
@@ -123,7 +129,7 @@ static void drums(md_seq_pattern_t *p, const md_band_settings_t *s, md_band_repo
             /* (a sixteen-step key held with a twelve-step one: the machine's counter turns at twelve, the key's last
              * four steps are never reached: mp_engine.c's add_hit) */
             for (uint32_t i = 0; i < rh->n; i++)
-                if (MP_HITS[rh->first + i].pos100 < 100u * len)
+                if (MP_HITS[rh->first + i].pos100 < 100u * len && !(s->drums_off & PART[MP_HITS[rh->first + i].voice]))
                     place(p, &g, MP_HITS[rh->first + i].voice, MP_HITS[rh->first + i].pos100, r);
         }
     const mp_extra_t *ex = &MP_EXTRA[len == 16 ? 0 : div == 2 ? 1 : 2];

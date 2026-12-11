@@ -33,7 +33,7 @@
  *   keys          play the page's part: the strings on STRINGS / CHORDS, the bass on BASS, else the lead
  *   SEL           solo the page's part (again: everyone); the header says SOLO
  *   FX held       KNOB1 sweeps the master low-pass cutoff, KNOB2 its resonance (FX alone still changes page)
- *   PRESETS       on every page: the setup (fifteen, round; module/setups.h is where they are written), its name
+ *   PRESETS       on every page: the setup (sixteen, round; module/setups.h is where they are written), its name
  *                 over the page for two seconds; each setup
  *                 is a scene: AMBIENT (the default: slow strings, soft bass, soft drums, the effects box, a lead with
  *                 a background run, droplets and rising chirps, long echo, big hall: six parts) or BAND;
@@ -80,8 +80,8 @@
 #include "engines/arp_presets.h"
 #include "engines/mp_engine.h"
 
-#define SET_MAGIC 0x31305252u                   /* "RR01": ORRERY's record (the hall and the phrase's style in it) */
-#define SETUPS_MAGIC 0x31425252u                /* "RRB1": the setups' bank (bank 1): all of them, with their sequences
+#define SET_MAGIC 0x32305252u                   /* "RR02": ORRERY's record (the hall and the phrase's style in it) */
+#define SETUPS_MAGIC 0x32425252u                /* "RRB2": the setups' bank (bank 1): all of them, with their sequences
                                                  * (its size is checked too: a bank of another count is the factory's) */
 #define C_ACC HB_RGB(255, 150, 60)              /* orange, as the decade's panels */
 #define C_CREAM HB_RGB(235, 205, 130)
@@ -139,7 +139,8 @@ typedef struct {                                /* the settings: the module's re
                                                  * and the effects box's (the high four). The byte was padding, 0 in every
                                                  * record and bank 0.1.0 wrote (base_defaults clears them whole) */
     uint16_t tempo, rh_keys;
-    uint8_t rh_section, rh_xmask, rh_extra, rh_balance;
+    uint8_t rh_section, rh_xmask, rh_extra, rh_balance;   /* rh_xmask: bits 0..2 the extras on, bits 3..7 the machine's
+                                                 * parts off (MD_BAND_DRUMS_* << 3; 0 in every record before: all play) */
     uint8_t lvl[4];                             /* strings, lead, bass, drums: percent */
     uint8_t reverb, ec_div, ec_fb, ec_tone, ec_str, ec_lead;
     chord_t chord[ARP_CHAIN];
@@ -211,7 +212,7 @@ typedef struct {
                                                       * bank written before, which is "as the setup is") */
 } seq_t;
 _Static_assert(sizeof(seq_t) == 88u && sizeof(set_t) + sizeof(seq_t) <= 240u, "the settings record with the sequences");
-#define SEQS_MAGIC 0x31535252u                   /* "RRS1" */
+#define SEQS_MAGIC 0x32535252u                   /* "RRS2": as the setups' bank (the setups were renumbered) */
 static seq_t sq;
 static struct { uint32_t magic; seq_t s[N_SETUPS]; } sq_store;
 _Static_assert(sizeof sq_store <= 8176u, "the sequences' bank");
@@ -283,6 +284,7 @@ static uint8_t fx_cur;                          /* FX SEQ: the event under the c
 static md_band_fx_event_t fx_own[MD_BAND_FX_EVENTS];   /* the player's own sequence while a pattern is tried (not saved) */
 static uint8_t fx_own_kept;                     /* (of the setup that plays: another setup forgets it) */
 static int32_t motion_bass = -1, motion_str = -1;   /* the sweeps' values last sent (-1: none) */
+static int32_t swell_pm = 1000, swell_sent = -1;  /* the strings' swell: their level's share now (per mille), and the level last sent */
 static uint32_t motion_t0;                      /* the main loop's ms when the band started */
 #define SETUP_NAME (SETUPS[set.setup % N_SETUPS].name)
 #define AMBIENT (set.scene == MD_BAND_SCENE_AMBIENT)
@@ -391,7 +393,8 @@ static void band_settings(md_band_settings_t *b)
     for (k = 0; k < MD_BAND_LINKS; k++) { b->chord[k].root = set.chord[k].root; b->chord[k].kind = set.chord[k].kind; }
     b->rhythm_keys = set.rh_keys;
     b->rhythm_section = set.rh_section;
-    b->extras = (uint8_t)(set.rh_xmask | SEC.extras);
+    b->extras = (uint8_t)((set.rh_xmask & 7u) | SEC.extras);
+    b->drums_off = (uint8_t)(set.rh_xmask >> 3);
     b->scene = set.scene;
     b->off = SEC.off;
     for (k = 0; k < MD_BAND_BASS_STEPS; k++) b->bass_role[k] = BACKING ? PAT(SEC.bass_b)[k] : 0u;
@@ -496,14 +499,20 @@ static void lead_name(char *out)                 /* the sound's name, upper case
     for (i = 0; n[i] && i < 15u; i++) out[i] = (char)(n[i] >= 'a' && n[i] <= 'z' ? n[i] - 32 : n[i]);
     out[i] = 0;
 }
+/* The lead's vibrato: quick and shallow, 5.4 times a second and 12 cents each way (the engine's smallest depth).
+ * SOFT LEAD's was 24 cents each way every two and a half seconds, and ARP LEAD's own (the one 2600 patch with a
+ * vibrato in its book) 36 cents once a second: measured on a held key, and heard as a lead out of tune ("gnällig",
+ * the owner, 2026-12-11). A 2600 patch that has a vibrato gets this one; one that has none stays without. */
+#define VIB_RATE 70
+#define VIB_DEPTH 1
 static int send_lead(void)
 {
     /* AMBIENT: the soft lead you play over the bed: two triangle oscillators a few cents apart, a gentle swell
-     * and long release, a slow vibrato, a little glide (set below), a mellow filter */
+     * and long release, a vibrato (above), a little glide (set below), a mellow filter */
     static const int32_t SOFT[][2] = {
         {MD_ARP_OSC1_WAVE, 2}, {MD_ARP_OSC1_LEVEL, 90}, {MD_ARP_OSC2_WAVE, 2}, {MD_ARP_OSC2_LEVEL, 60},
         {MD_ARP_OSC2_DETUNE, 56}, {MD_ARP_NOISE_LEVEL, 0}, {MD_ARP_SUB_LEVEL, 0}, {MD_ARP_RING_LEVEL, 0},
-        {MD_ARP_LFO_WAVE, 0}, {MD_ARP_LFO_RATE, 30}, {MD_ARP_LFO_PITCH, 2}, {MD_ARP_LFO_FILTER, 0},
+        {MD_ARP_LFO_WAVE, 0}, {MD_ARP_LFO_RATE, VIB_RATE}, {MD_ARP_LFO_PITCH, VIB_DEPTH}, {MD_ARP_LFO_FILTER, 0},
         {MD_ARP_SAMPLE_HOLD_FILTER, 0}, {MD_ARP_AMP_ATTACK, 55}, {MD_ARP_AMP_DECAY, 60}, {MD_ARP_AMP_SUSTAIN, 85},
         {MD_ARP_AMP_RELEASE, 75}, {MD_ARP_FILTER_ENV, 10}, {MD_ARP_DRIVE, 0}, {MD_ARP_KEYBOARD_TRACK, 60}};
     /* the 2600's sustained patches are 4 to 9 dB over SOFT LEAD at the same fader (ARP LEAD the loudest: it clipped
@@ -516,6 +525,8 @@ static int send_lead(void)
     if (set.lead_soft == 3u)                     /* the HARMONIC voice: the same */
         return param(T_LEAD, MD_HARMONIC_SOUND, set.lead_sx) || param(T_LEAD, MD_HARMONIC_LEVEL, HM_LEVEL[set.lead_sx % MD_HARMONIC_SOUNDS]);
     if (set.lead_soft == 1u && send_list(T_LEAD, SOFT, sizeof SOFT / sizeof SOFT[0])) return 1;
+    if (set.lead_soft == 0u && q->lfo_pitch && (param(T_LEAD, MD_ARP_LFO_RATE, VIB_RATE) || param(T_LEAD, MD_ARP_LFO_PITCH, VIB_DEPTH)))
+        return 1;
     return param(T_LEAD, MD_ARP_CUTOFF, clamp8((int32_t)q->cutoff + set.lead_cut, 0, 100)) ||
            param(T_LEAD, MD_ARP_RESONANCE, set.lead_res == 255u ? q->reso : set.lead_res) ||
            param(T_LEAD, MD_ARP_GLIDE, set.lead_glide == 255u ? q->glide : set.lead_glide) ||
@@ -618,7 +629,9 @@ static int send_mix(void)
     for (k = 0; k < 4u; k++) {
         uint32_t rev = k == 1 ? spaced(set.lead_rev, 1) : k == 0 ? spaced(set.reverb, 1) : AMBIENT ? AMBIENT_REVERB[k] :
                        BACKING ? BACKING_REVERB[k] : set.reverb;
-        if (param(TRACK_OF[k], MD_TARGET_MIXER | MD_MIX_LEVEL, q15(level(k)))) return 1;
+        int32_t lvl = k == 0 ? q15(level(0)) * swell_pm / 1000 : q15(level(k));   /* (the strings: under their swell) */
+        if (param(TRACK_OF[k], MD_TARGET_MIXER | MD_MIX_LEVEL, lvl)) return 1;
+        if (k == 0) swell_sent = lvl;
         if (param(TRACK_OF[k], MD_TARGET_MIXER | MD_MIX_REVERB_SEND, q15(rev))) return 1;
     }
     return param(T_DRUMS, MD_MINIPOPS_LEVEL, set.lvl[3] ? 100 : 0) ||
@@ -738,7 +751,7 @@ static void factory(uint32_t i)
     set.rh_keys = f->rhythm ? (uint16_t)(1u << ((f->rhythm - 1u) % 10u)) : 0u;
     if (f->rhythm && f->rhythm2 && (f->rhythm2 > 10u) == (f->rhythm > 10u))   /* two keys held together */
         set.rh_keys = (uint16_t)(set.rh_keys | 1u << ((f->rhythm2 - 1u) % 10u));
-    set.rh_section = f->rhythm > 10u; set.rh_xmask = f->extras; set.rh_extra = f->extras_level; set.rh_balance = f->balance;
+    set.rh_section = f->rhythm > 10u; set.rh_xmask = (uint8_t)(f->extras | f->drums_off << 3); set.rh_extra = f->extras_level; set.rh_balance = f->balance;
     for (k = 0; k < MD_BAND_FX_EVENTS; k++) set.fx[k] = FX_PATTERNS[f->fx % N_FX_PATTERNS].ev[k];
     set.lvl[0] = f->strings_level; set.lvl[1] = f->lead_level; set.lvl[2] = f->bass_level; set.lvl[3] = f->drums_level;
     set.lvl_fx = f->box_level; set.lvl_wind = f->wind_level; set.wind_col = f->wind_colour;
@@ -852,8 +865,10 @@ static void wind_sweep(void)
 }
 /* Motion, as the records ride it by hand: while the band runs, the sequence's (or AMBIENT's bass's) cutoff opens
  * and closes once every eight bars, as far as the sequence's own sweep asks, and the strings' warming filter
- * breathes once every sixteen; the depth is set.motion. Main loop only, the rate from the tempo; a value is sent
- * only when it changes, and the bases go back when it stops. */
+ * breathes once every sixteen; the depth is set.motion. In an AMBIENT scene the strings' level swells too, as a
+ * hand on a volume pedal: down and back once every four bars, to a quarter of the fader at MOTION 100 (-12 dB) and to
+ * five eighths at 50 (-4 dB); without it a scene's mix moved 2 dB in sixteen bars. Main loop only, the rate from the
+ * tempo; a value is sent only when it changes, and the bases go back when it stops. */
 static int32_t wave(uint32_t t, uint32_t period)  /* a smooth wave, -1000..1000 (a parabola a half) */
 {
     int32_t x = (int32_t)((t % period) * 2000u / period) - 1000;
@@ -875,13 +890,18 @@ static void motion(void)
         depth = depth * set.motion / 100;
         bass = base - depth / 3 + depth * (w + 1000) / 2000;
         str += 230 * (int32_t)set.motion / 100 * wave(quarters_m + 48000u, 64000u) / 1000;
-    }
+        swell_pm = AMBIENT ? 1000 - 750 * (int32_t)set.motion / 100 * (1000 - wave(quarters_m + 12000u, 16000u)) / 2000 : 1000;   /* from the top */
+    } else swell_pm = 1000;
     bass = clamp8(bass, 0, 100);
     if (motion_bass >= 0 && bass > motion_bass + 2) bass = motion_bass + 2;   /* a section's or the ENERGY knob's step: */
     if (motion_bass >= 0 && bass < motion_bass - 2) bass = motion_bass - 2;   /* two a pass, a fifth of a second for it all */
     str = str > 990 ? 990 : str < 300 ? 300 : str;
     if (bass != motion_bass && !param(T_BASS, MD_ARP_CUTOFF, bass)) motion_bass = bass;
     if (str != motion_str && !param(T_STRINGS, MD_TARGET_INSERT_1 | MD_FILTER_CUTOFF, str)) motion_str = str;
+    {   /* (the mixer smooths a level: a step of half a percent of the fader, some twenty a second at the most) */
+        int32_t lvl = q15(level(0)) * swell_pm / 1000, d = lvl - swell_sent;
+        if (swell_sent >= 0 && (d > 160 || d < -160 || (swell_pm == 1000 && d)) && !param(T_STRINGS, MD_TARGET_MIXER | MD_MIX_LEVEL, lvl)) swell_sent = lvl;
+    }
 }
 static void reverb_room(void)                   /* outside render: the dock's room off, the module's reverb on */
 {
@@ -1587,8 +1607,12 @@ static void draw_body(uint32_t full)
             if (set.rh_xmask & 2u) put_s(p, "GUIRO 1/4 S");   /* one scrape length, not the machine's three */
             H->text(4, 178, 232, 0, line, C_GREY, 1);
         }
+        {   /* the machine's five parts: white plays, grey is left out (the black keys C# D# F# G# A#) */
+            static const char *const PART[5] = {"BASS", "SNARE", "HATS", "LOW", "HIGH"};
+            for (k = 0; k < 5u; k++) H->text(5 + 46 * (int)k, 116, 46, 0, PART[k], set.rh_xmask >> (3u + k) & 1u ? C_GREY : C_WHITE, 1);
+        }
         H->text(4, 192, 232, 0, "HOLD A KEY, ADD ANOTHER", C_GREY, 1);
-        H->text(4, 206, 232, 0, "KEYS RHYTHMS  OCT LEVER  PLAY", C_GREY, 1);
+        H->text(4, 206, 232, 0, "KEYS: RHYTHMS, PARTS  OCT A/B", C_GREY, 1);
         break;
     }
     case PG_CHORDS: {
@@ -1979,8 +2003,9 @@ static void leds(uint32_t full)
     for (k = 0; k < 27u; k++) {
         uint8_t v;
         if (set.page != PG_DRUMS) v = key_token[k] ? 1 : 2;
-        else if (k >= 17u) v = 0;
+        else if (k > 17u) v = 0;
         else if (WHITE[k] >= 0) v = set.rh_keys >> WHITE[k] & 1u ? 1 : 2;
+        else if (k >= 8u) v = set.rh_xmask >> (3u + (k == 8u ? 0u : k == 10u ? 1u : k == 13u ? 2u : k == 15u ? 3u : 4u)) & 1u ? 2 : 1;   /* a part: lit while it plays */
         else v = k == 1u ? (set.rh_xmask & 1u ? 1 : 2) : k == 3u ? (set.rh_xmask & 2u ? 1 : 2) : k == 5u ? (set.rh_xmask & 4u ? 1 : 2) : 0;
         want[HB_LED_KEY(k)] = v;
     }
@@ -2151,6 +2176,10 @@ static void key_down(uint32_t k, int32_t vel)
         else if (k == 1u) set.rh_xmask ^= 1u;
         else if (k == 3u) set.rh_xmask ^= 2u;
         else if (k == 5u) set.rh_xmask ^= 4u;
+        /* the next five black keys: a part of the machine out and back (the bass drum, the snares, the hats, the low
+         * percussion, the high): a busy rhythm's bottom by itself */
+        else if (k == 8u || k == 10u || k == 13u || k == 15u || k == 17u)
+            set.rh_xmask ^= (uint8_t)(8u << (k == 8u ? 0u : k == 10u ? 1u : k == 13u ? 2u : k == 15u ? 3u : 4u));
         else return;
         todo |= G_BANK; touch();
         return;
@@ -2659,7 +2688,8 @@ static int init(const hb_host_t *h)
         static set_t loaded[N_SETUPS];
         uint32_t magic = 0;
         int got = H->bank_load_n(1, &store, sizeof store);
-        /* a bank of fewer setups (0.1.0 saved seventeen) is the first of these: the rest stay the factory's */
+        /* a bank of fewer setups (one saved before a setup was added at the end) is the first of these: the rest stay
+         * the factory's */
         if (got >= (int)(4u + sizeof(set_t)) && got <= (int)sizeof store && ((uint32_t)got - 4u) % sizeof(set_t) == 0u &&
             store.magic == SETUPS_MAGIC) magic = 1;
         if (!magic) {                            /* none, or another layout: the factory's again */

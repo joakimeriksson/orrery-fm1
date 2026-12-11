@@ -264,3 +264,13 @@ OPEN WATER taken apart: nothing turned 61.6 % (five minutes: 62.9); sections 62.
 alone, four and six semitones every few seconds, 66.6. The same key-only run on ORRERY 2's build (d474a062): 65.9 %.
 So the scene's dearest block is a change of key, and was before; the 61.5 % of ORRERY 2's table did not find it.
 Not measured on the device.
+
+## 2026-12-11, sixteen scenes (docs/orrery-studio.md)
+
+module.dock crc 76b73f5e: code 206468 B, data 44, bss 205252 of 278528, RAM code 16324 of 16384, the file 228724 B.
+fm1-emu, two cores, a minute each (10304 blocks), six lead keys held: no overrun. DRIFT 50.2 %, PULSE 56.3, MAGNET
+56.1; LASER, NEON, DAWN, TEMPLE, ICE and BLANK 47.9 (the start's own worst block). The backings on the PLAY
+page with sections, key and macros turned: HIGH CLOUDS 52.1, OPEN WATER 66.8, EVENING HORIZON 51.8, NIGHT TRANSIT
+62.4, BLUE ATMOSPHERE 47.9, WIDE SKY (new) 47.9. PULSE with the box's sweeps through its phaser: 61.6 (not kept).
+Then AIRGLOW put back in HELIX's place (crc b158a33a: code 206484 B, the file 228740 B): 49.7 %, as it was.
+Not measured on the device.

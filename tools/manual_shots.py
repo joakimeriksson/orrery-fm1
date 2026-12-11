@@ -45,25 +45,25 @@ WRITE_A = write([0, 4, 7, 12, 7, 4, 0, None, 2, 5, 9, 14, 9, 5, 2, None], 3900)
 WRITE_B = write([12, None, 12, 11, 9, None, 7, None], 5500)
 SHOTS = {
     "strings": setup(0) + press(EDIT, 3600),
-    "strings-pad": setup(6) + press(EDIT, 3600),
+    "strings-pad": setup(13) + press(EDIT, 3600),
     "lead": setup(0) + press(GLO, 3600),
-    "lead-organ": setup(18) + press(GLO, 3600),
+    "lead-organ": setup(10) + press(GLO, 3600),
     "bass": setup(1) + press(ENV, 3600),
-    "drums": setup(1) + press(LFO, 3600) + ",3900:25,4000:23,4100:23^,4200:25^",   # Rock 1 held, Bossanova added
+    "drums": setup(1) + press(LFO, 3600) + ",3900:25,4000:23,4100:23^,4200:25^,4400:27,4500:27^",   # Rock 1 held, Bossanova added; the hats out
     "chords": setup(0) + press(SEQ, 3600) + press(PLAY, 3800),
     # the PLAY page of a backing (GLO from the LEAD page it starts on): running, INTENSITY up two clicks, the LIFT asked for and waiting for the bar line
-    "play": setup(20) + press(GLO, 3600) + press(PLAY, 3800) + ",4000:e2:2,5200:e0:1",
+    "play": setup(5) + press(GLO, 3600) + press(PLAY, 3800) + ",4000:e2:2,5200:e0:1",
     # a backing's bass line (SEQ twice): the cursor on step 5, running
-    "bassline": setup(20) + press(SEQ, 3600) + press(SEQ, 3800) + ",4000:e0:4" + press(PLAY, 4200),
+    "bassline": setup(5) + press(SEQ, 3600) + press(SEQ, 3800) + ",4000:e0:4" + press(PLAY, 4200),
     # a backing's sections (SEQ three times): the order written (INTRO, MAIN x4, LIFT x2, MAIN x2, OUTRO), running
-    "sections": setup(20) + press(SEQ, 3600) + press(SEQ, 3700) + press(SEQ, 3800) + ",3900:e1:1"
+    "sections": setup(5) + press(SEQ, 3600) + press(SEQ, 3700) + press(SEQ, 3800) + ",3900:e1:1"
                 + ",3950:e3:1,4000:e4:2,4050:e5:3,4100:e3:1,4150:e4:3,4200:e5:1,4250:e3:1,4300:e4:2,4350:e5:1,4400:e3:1,4450:e4:4"
                 + press(PLAY, 4600),
     "mix": setup(0) + press(FX, 3600),
-    "parts": setup(18) + press(FX, 3600) + press(FX, 3800),
+    "parts": setup(10) + press(FX, 3600) + press(FX, 3800),
     "fxseq": setup(0) + press(FX, 3600) + press(FX, 3800) + press(FX, 4000) + press(PLAY, 4200),
     "echo": setup(0) + press(FX, 3600) + press(FX, 3800) + press(FX, 4000) + press(FX, 4200),
-    "banner": setup(18),
+    "banner": setup(14),
     # the STEPS page: a sequence written with the keys (a rest by ARP), switched on, playing
     "steps": setup(1) + press(SEQ, 3600) + press(SEQ, 3800) + WRITE_A + ",5400:e5:1" + press(PLAY, 5600),
     # the SONG page: a second sequence written, then the song A B A B
