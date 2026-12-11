@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """A tutorial film of ORRERY, played by a script in fm1-emu: the whole panel with its sound and a line of text under
-it. A factory backing first, then a backing written from the empty scene.
+it. Two films: a factory backing and then a backing written from the empty scene (--film backing), or an ambient
+scene shaped and played over, with a dedication (--film ambient).
 
     python3 tools/tutorial_video.py [--harbor ../fm1-harbor-proc] [--out build/tutorial/orrery-tutorial.mp4] [--until MS]
 
@@ -17,11 +18,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ap = argparse.ArgumentParser()
 ap.add_argument("--harbor", type=Path, default=ROOT.parent / "fm1-harbor-proc")
-ap.add_argument("--out", type=Path, default=ROOT / "build" / "tutorial" / "orrery-tutorial.mp4")
+ap.add_argument("--out", type=Path, help="the film (build/tutorial/orrery-tutorial[-ambient][-3d].mp4)")
 ap.add_argument("--until", type=int, help="stop the film here (ms): a short take to look at")
+ap.add_argument("--film", choices=("backing", "ambient"), default="backing",
+                help="backing: a factory backing, then one written from the empty scene; ambient: scene 1's background shaped and played over")
 ap.add_argument("--view", choices=("flat", "3d"), default="flat", help="the emulator's flat panel, or its 3D model of the FM-1")
 ap.add_argument("--emu", type=Path, default=Path.home() / "work" / "fm1-emu", help="an fm1-emu checkout (--view 3d: its web/panel3d.js and fm1.glb)")
 a = ap.parse_args()
+a.out = a.out or ROOT / "build" / "tutorial" / ("orrery-tutorial" + ("-ambient" if a.film == "ambient" else "") + ("-3d" if a.view == "3d" else "") + ".mp4")
 harbor = a.harbor.resolve()
 sys.path.insert(0, str(harbor / "tools"))
 import hbmod  # noqa: E402
@@ -58,76 +62,124 @@ def tune(ms, notes):
     return ms
 
 
-# ---- 1: the list, a factory backing (HIGH CLOUDS: 120 BPM, a bar 2 s, a chord two bars)
-say(0.3, 5.8, "ORRERY on the FM-1: play a backing, then write one of your own")
-press(2000, HOME); ev.append((3000, f"e{PRESETS}:{ORRERY}")); press(4300, HOME)
-say(6.0, 10.3, "PRESETS picks a scene. Scenes 6 to 10 and 15 are backings: they play by themselves")
-turn(6400, PRESETS, 5, 330)
-say(10.5, 15.3, "PLAY starts it: strings, bass and the rhythm machine, four chords round")
-press(11000, PLAY)
-say(15.5, 23.3, "The keys are the lead. Play over it")
-tune(15000, [(E + 12, 1000), (A + 12, 1000), (G + 12, 500), (E + 12, 1500), (C + 12, 1000), (A + 12, 1000), (G + 12, 500), (E + 12, 1500)])
-say(23.5, 29.3, "GLO again is the PLAY page. Its four knobs build the backing up and bring it down")
-press(23600, GLO)
-turn(25000, KNOB1, 5)
-say(29.5, 36.3, "SELECT asks for a section: INTRO, MAIN, LIFT, OUTRO. It changes on the bar line")
-turn(29800, SELECT, 1)
-tune(31000, [(A + 12, 500), (C + 12, 500), (D + 12, 1000), (C + 12, 500), (A + 12, 500), (G + 12, 1000)])
-say(36.5, 39.3, "PLAY again stops it")
-press(36800, PLAY)
+if a.film == "backing":
+    # ---- 1: the list, a factory backing (HIGH CLOUDS: 120 BPM, a bar 2 s, a chord two bars)
+    say(0.3, 5.8, "ORRERY on the FM-1: play a backing, then write one of your own")
+    press(2000, HOME); ev.append((3000, f"e{PRESETS}:{ORRERY}")); press(4300, HOME)
+    say(6.0, 10.3, "PRESETS picks a scene. Scenes 6 to 10 and 15 are backings: they play by themselves")
+    turn(6400, PRESETS, 5, 330)
+    say(10.5, 15.3, "PLAY starts it: strings, bass and the rhythm machine, four chords round")
+    press(11000, PLAY)
+    say(15.5, 23.3, "The keys are the lead. Play over it")
+    tune(15000, [(E + 12, 1000), (A + 12, 1000), (G + 12, 500), (E + 12, 1500), (C + 12, 1000), (A + 12, 1000), (G + 12, 500), (E + 12, 1500)])
+    say(23.5, 29.3, "GLO again is the PLAY page. Its four knobs build the backing up and bring it down")
+    press(23600, GLO)
+    turn(25000, KNOB1, 5)
+    say(29.5, 36.3, "SELECT asks for a section: INTRO, MAIN, LIFT, OUTRO. It changes on the bar line")
+    turn(29800, SELECT, 1)
+    tune(31000, [(A + 12, 500), (C + 12, 500), (D + 12, 1000), (C + 12, 500), (A + 12, 500), (G + 12, 1000)])
+    say(36.5, 39.3, "PLAY again stops it")
+    press(36800, PLAY)
 
-# ---- 2: a backing of one's own, from BLANK, in the manner of the mid-seventies' records: C minor, the rhythm
-# machine's two keys held together, the 2600's lead. (126 BPM once the tempo is set: a bar 1.905 s, a chord two bars.)
-# Every note here is this script's own: no record's tune is written in.
-Eb, Ab, Bb = 10, 3, 5
-say(39.5, 44.8, "Scene 16, BLANK, is empty. A backing of your own takes four moves")
-ev.append((40000, f"e{PRESETS}:10"))
-say(45.0, 49.8, "1. Chords: SEQ, then REC. Hold the keys of a chord")
-press(45200, SEQ); press(46300, REC)
-chord(47600, (C, Eb, G + 12))
-say(50.0, 58.8, "SELECT moves to the next box. Four chords: C minor, G minor, F minor, G")
-turn(49300, SELECT, 1); chord(50200, (G, Bb, D))
-turn(51900, SELECT, 1); chord(52800, (F, Ab, C))
-turn(54500, SELECT, 1); chord(55400, (G, B, D))
-turn(57000, SELECT, -3, 200); press(58000, REC)
-say(59.0, 67.3, "2. Bass: SEQ again. Each key writes a step and moves on; ARP writes a rest")
-press(59300, SEQ)
-line = [C, None, C + 12, C, G + 12, None, C + 12, None, C, None, C + 12, C, G + 12, Eb, G + 12, C + 12]
-for n, k in enumerate(line):
-    if k is None: press(60800 + 380 * n, ARP, 120)
-    else: key(60800 + 380 * n, k, 200)
-say(67.5, 71.4, "3. Drums: LFO, and OCT+ for the lever's B side. Hold Slow Rock and add Rock 2: both play")
-press(67800, LFO); press(68600, 1)
-ev.extend(((69300, f"{14 + D}"), (70300, f"{14 + E}"), (70600, f"{14 + E}^"), (71100, f"{14 + D}^")))
-say(71.6, 73.8, "KNOB1 is the tempo: 126")
-turn(71700, KNOB1, 13, 130)
-say(74.0, 79.8, "4. PLAY. Your chords, bass and drums go round. All of it can be changed while it plays")
-BAR = 1905
-press(74000, PLAY)                                # the chords from here: Cm, Gm, Fm, G, 3.81 s each
-say(80.0, 91.8, "GLO: the lead. ALGORITHM picks its sound, here the 2600's")
-press(80200, GLO); turn(80700, ALGORITHM, 5, 150)
-Q = BAR // 4
-at = lambda chords: 74000 + chords * 2 * BAR
-tune(at(2) + Q, [(F + 12, Q), (Ab + 12, Q), (C + 12, 2 * Q), (Ab + 12, Q), (F + 12, Q)])                 # F minor
-tune(at(3), [(G + 12, Q), (B + 12, Q), (D + 12, 4 * Q)])                                                # G
-tune(at(4), [(C + 12, Q), (Eb + 12, Q), (G + 24, 2 * Q), (Eb + 12, Q), (C + 12, 3 * Q)])                  # C minor
-say(92.0, 99.8, "GLO again: the PLAY page. SELECT to the LIFT, INTENSITY up")
-press(92200, GLO)
-turn(93400, SELECT, 1); turn(95200, KNOB1, 5)
-tune(at(5), [(G + 12, Q), (Bb + 12, Q), (D + 12, 2 * Q), (Bb + 12, Q), (G + 12, 3 * Q)])                  # G minor
-tune(at(6), [(F + 12, Q), (Ab + 12, Q), (C + 12, 2 * Q), (F + 24, Q), (C + 12, 3 * Q)])                   # F minor
-say(100.0, 106.3, "SAVE keeps it. The header says NOT SAVED YET until you do")
-tune(at(7), [(G + 12, Q), (B + 12, Q), (D + 12, 2 * Q), (G + 24, 4 * Q)])                                # G
-press(102500, SAVE)
-say(106.5, 113.3, "SEQ a third time is SECTIONS: what each section plays, and their order")
-press(106800, SEQ); press(107500, SEQ); press(108200, SEQ)
-say(113.5, 122.0, "Any backing can be changed the same way. The manual: A backing of your own")
-press(113800, GLO); press(114400, GLO)
-turn(115200, SELECT, 1)                           # the OUTRO
-tune(at(11), [(D + 12, 2 * Q), (B + 12, 2 * Q), (G + 12, 4 * Q)])                                       # G
-tune(at(12), [(C + 12, 4 * Q)])                                                                         # and home
-press(at(12) + 4 * Q + 100, PLAY)
-TOTAL = a.until or 124000
+    # ---- 2: a backing of one's own, from BLANK, in the manner of the mid-seventies' records: C minor, the rhythm
+    # machine's two keys held together, the 2600's lead. (126 BPM once the tempo is set: a bar 1.905 s, a chord two bars.)
+    # Every note here is this script's own: no record's tune is written in.
+    Eb, Ab, Bb = 10, 3, 5
+    say(39.5, 44.8, "Scene 16, BLANK, is empty. A backing of your own takes four moves")
+    ev.append((40000, f"e{PRESETS}:10"))
+    say(45.0, 49.8, "1. Chords: SEQ, then REC. Hold the keys of a chord")
+    press(45200, SEQ); press(46300, REC)
+    chord(47600, (C, Eb, G + 12))
+    say(50.0, 58.8, "SELECT moves to the next box. Four chords: C minor, G minor, F minor, G")
+    turn(49300, SELECT, 1); chord(50200, (G, Bb, D))
+    turn(51900, SELECT, 1); chord(52800, (F, Ab, C))
+    turn(54500, SELECT, 1); chord(55400, (G, B, D))
+    turn(57000, SELECT, -3, 200); press(58000, REC)
+    say(59.0, 67.3, "2. Bass: SEQ again. Each key writes a step and moves on; ARP writes a rest")
+    press(59300, SEQ)
+    line = [C, None, C + 12, C, G + 12, None, C + 12, None, C, None, C + 12, C, G + 12, Eb, G + 12, C + 12]
+    for n, k in enumerate(line):
+        if k is None: press(60800 + 380 * n, ARP, 120)
+        else: key(60800 + 380 * n, k, 200)
+    say(67.5, 71.4, "3. Drums: LFO, and OCT+ for the lever's B side. Hold Slow Rock and add Rock 2: both play")
+    press(67800, LFO); press(68600, 1)
+    ev.extend(((69300, f"{14 + D}"), (70300, f"{14 + E}"), (70600, f"{14 + E}^"), (71100, f"{14 + D}^")))
+    say(71.6, 73.8, "KNOB1 is the tempo: 126")
+    turn(71700, KNOB1, 13, 130)
+    say(74.0, 79.8, "4. PLAY. Your chords, bass and drums go round. All of it can be changed while it plays")
+    BAR = 1905
+    press(74000, PLAY)                                # the chords from here: Cm, Gm, Fm, G, 3.81 s each
+    say(80.0, 91.8, "GLO: the lead. ALGORITHM picks its sound, here the 2600's")
+    press(80200, GLO); turn(80700, ALGORITHM, 5, 150)
+    Q = BAR // 4
+    at = lambda chords: 74000 + chords * 2 * BAR
+    tune(at(2) + Q, [(F + 12, Q), (Ab + 12, Q), (C + 12, 2 * Q), (Ab + 12, Q), (F + 12, Q)])                 # F minor
+    tune(at(3), [(G + 12, Q), (B + 12, Q), (D + 12, 4 * Q)])                                                # G
+    tune(at(4), [(C + 12, Q), (Eb + 12, Q), (G + 24, 2 * Q), (Eb + 12, Q), (C + 12, 3 * Q)])                  # C minor
+    say(92.0, 99.8, "GLO again: the PLAY page. SELECT to the LIFT, INTENSITY up")
+    press(92200, GLO)
+    turn(93400, SELECT, 1); turn(95200, KNOB1, 5)
+    tune(at(5), [(G + 12, Q), (Bb + 12, Q), (D + 12, 2 * Q), (Bb + 12, Q), (G + 12, 3 * Q)])                  # G minor
+    tune(at(6), [(F + 12, Q), (Ab + 12, Q), (C + 12, 2 * Q), (F + 24, Q), (C + 12, 3 * Q)])                   # F minor
+    say(100.0, 106.3, "SAVE keeps it. The header says NOT SAVED YET until you do")
+    tune(at(7), [(G + 12, Q), (B + 12, Q), (D + 12, 2 * Q), (G + 24, 4 * Q)])                                # G
+    press(102500, SAVE)
+    say(106.5, 113.3, "SEQ a third time is SECTIONS: what each section plays, and their order")
+    press(106800, SEQ); press(107500, SEQ); press(108200, SEQ)
+    say(113.5, 122.0, "Any backing can be changed the same way. The manual: A backing of your own")
+    press(113800, GLO); press(114400, GLO)
+    turn(115200, SELECT, 1)                           # the OUTRO
+    tune(at(11), [(D + 12, 2 * Q), (B + 12, 2 * Q), (G + 12, 4 * Q)])                                       # G
+    tune(at(12), [(C + 12, 4 * Q)])                                                                         # and home
+    press(at(12) + 4 * Q + 100, PLAY)
+    TOTAL = a.until or 124000
+
+else:
+    # ---- an ambient background shaped and played over: scene 1, DRIFT (75 BPM: a bar 3.2 s, a chord two bars; its
+    # chords from PLAY: Cm, Gm7, Abmaj7, Eb, Cm, Fm7, Abmaj7, Gsus4). Every note here is this script's own.
+    Eb, Ab, Bb = 10, 3, 5
+    CH = 6400
+    say(0.3, 6.0, "ORRERY on the FM-1: an ambient background\\Nfor fifty years of Oxygène, 1976 to 2026")
+    press(2000, HOME); ev.append((3000, f"e{PRESETS}:{ORRERY}")); press(4300, HOME)
+    say(6.2, 11.5, "Scene 1, DRIFT. PLAY, and it plays by itself: eight chords, slowly")
+    press(7000, PLAY)
+    at = lambda chord: 7000 + chord * CH
+    say(11.7, 20.0, "EDIT: the strings. KNOB4 is their phaser, the heart of this sound")
+    press(12000, EDIT); turn(14500, KNOB4, 5, 400)
+    say(20.2, 28.0, "FX twice: the background. KNOB1 is the wind, KNOB3 the effects box")
+    press(20500, FX); press(21300, FX); turn(22800, KNOB1, 4, 300); turn(25000, KNOB3, 3, 300)
+    say(28.2, 37.0, "The keys play the effects box here: a rise, a sparkle, a gust of wind")
+    key(29200, F, 300); key(31800, B, 300); key(34000, F + 1, 2200)
+    say(37.2, 45.0, "FX again: what the box plays by itself. ALGORITHM picks a pattern: the shore")
+    press(37500, FX); turn(39200, ALGORITHM, 7, 220)
+    say(45.2, 53.0, "FX once more: echo and hall. SELECT picks the hall, KNOB1 the echo's repeats")
+    press(45500, FX); turn(47500, SELECT, 3, 400); turn(49800, KNOB1, 2, 400)
+    say(53.2, 65.5, "GLO: the lead. Long notes over the strings")
+    press(53500, GLO)
+    tune(54600, [(G + 12, 1700), (D + 12, 1700)])                                # (Gsus4)
+    tune(at(8), [(C + 12, 1600), (Eb + 12, 1600), (G + 24, 3000)])               # C minor
+    say(65.7, 74.0, "SELECT: the run. One key plays a rise from itself")
+    turn(65000, SELECT, 1)
+    key(at(9) + 1500, G, 2000); key(at(9) + 4300, D, 1800)                       # G minor 7
+    key(at(10) + 200, C, 2000)                                                   # A flat major 7
+    turn(73600, SELECT, -1)
+    say(74.2, 84.0, "GLO again: the PLAY page. MOVEMENT is the slow sweeps, SPACE the echo and the hall")
+    press(74500, GLO); turn(76200, KNOB2, 4, 300); turn(79000, KNOB4, 4, 300)
+    say(84.2, 96.0, "SELECT asks for a section. The LIFT brings everything in, harder")
+    turn(84500, SELECT, 1)
+    tune(at(13), [(F + 12, 1600), (Ab + 12, 1600), (C + 12, 3000)])              # F minor 7
+    say(96.2, 106.0, "Hold FX and turn KNOB1: a filter closes over everything, and opens again")
+    # (a click is 15 of the filter's 990: forty-four take it down to a third, dark but not gone)
+    ev.append((97300, f"{FX}")); turn(98000, KNOB1, -44, 60); turn(101400, KNOB1, 44, 60); ev.append((104500, f"{FX}^"))
+    say(106.2, 113.0, "SAVE keeps the scene as you left it")
+    press(107000, SAVE)
+    say(113.2, 124.0, "SELECT to the OUTRO: the strings and the air alone")
+    turn(113500, SELECT, 1)
+    tune(at(17), [(D + 12, 1600), (Bb + 12, 1600), (G + 12, 3000)])              # G minor 7
+    tune(at(18), [(C + 12, 3600)])                                               # A flat major 7
+    say(124.2, 131.5, "For fifty years of Oxygène")
+    press(127000, PLAY)
+    TOTAL = a.until or 132000
 
 ev = sorted(e for e in ev if e[0] < TOTAL)
 keys = ",".join(f"{ms}:{what}" for ms, what in ev)

@@ -283,6 +283,7 @@ static uint8_t fx_cur;                          /* FX SEQ: the event under the c
 static md_band_fx_event_t fx_own[MD_BAND_FX_EVENTS];   /* the player's own sequence while a pattern is tried (not saved) */
 static uint8_t fx_own_kept;                     /* (of the setup that plays: another setup forgets it) */
 static int32_t motion_bass = -1, motion_str = -1;   /* the sweeps' values last sent (-1: none) */
+static int32_t swell_pm = 1000, swell_sent = -1;  /* the strings' swell: their level's share now (per mille), and the level last sent */
 static uint32_t motion_t0;                      /* the main loop's ms when the band started */
 #define SETUP_NAME (SETUPS[set.setup % N_SETUPS].name)
 #define AMBIENT (set.scene == MD_BAND_SCENE_AMBIENT)
@@ -626,7 +627,9 @@ static int send_mix(void)
     for (k = 0; k < 4u; k++) {
         uint32_t rev = k == 1 ? spaced(set.lead_rev, 1) : k == 0 ? spaced(set.reverb, 1) : AMBIENT ? AMBIENT_REVERB[k] :
                        BACKING ? BACKING_REVERB[k] : set.reverb;
-        if (param(TRACK_OF[k], MD_TARGET_MIXER | MD_MIX_LEVEL, q15(level(k)))) return 1;
+        int32_t lvl = k == 0 ? q15(level(0)) * swell_pm / 1000 : q15(level(k));   /* (the strings: under their swell) */
+        if (param(TRACK_OF[k], MD_TARGET_MIXER | MD_MIX_LEVEL, lvl)) return 1;
+        if (k == 0) swell_sent = lvl;
         if (param(TRACK_OF[k], MD_TARGET_MIXER | MD_MIX_REVERB_SEND, q15(rev))) return 1;
     }
     return param(T_DRUMS, MD_MINIPOPS_LEVEL, set.lvl[3] ? 100 : 0) ||
@@ -860,8 +863,10 @@ static void wind_sweep(void)
 }
 /* Motion, as the records ride it by hand: while the band runs, the sequence's (or AMBIENT's bass's) cutoff opens
  * and closes once every eight bars, as far as the sequence's own sweep asks, and the strings' warming filter
- * breathes once every sixteen; the depth is set.motion. Main loop only, the rate from the tempo; a value is sent
- * only when it changes, and the bases go back when it stops. */
+ * breathes once every sixteen; the depth is set.motion. In an AMBIENT scene the strings' level swells too, as a
+ * hand on a volume pedal: down and back once every four bars, to a quarter of the fader at MOTION 100 (-12 dB) and to
+ * five eighths at 50 (-4 dB); without it a scene's mix moved 2 dB in sixteen bars. Main loop only, the rate from the
+ * tempo; a value is sent only when it changes, and the bases go back when it stops. */
 static int32_t wave(uint32_t t, uint32_t period)  /* a smooth wave, -1000..1000 (a parabola a half) */
 {
     int32_t x = (int32_t)((t % period) * 2000u / period) - 1000;
@@ -883,13 +888,18 @@ static void motion(void)
         depth = depth * set.motion / 100;
         bass = base - depth / 3 + depth * (w + 1000) / 2000;
         str += 230 * (int32_t)set.motion / 100 * wave(quarters_m + 48000u, 64000u) / 1000;
-    }
+        swell_pm = AMBIENT ? 1000 - 750 * (int32_t)set.motion / 100 * (1000 - wave(quarters_m + 12000u, 16000u)) / 2000 : 1000;   /* from the top */
+    } else swell_pm = 1000;
     bass = clamp8(bass, 0, 100);
     if (motion_bass >= 0 && bass > motion_bass + 2) bass = motion_bass + 2;   /* a section's or the ENERGY knob's step: */
     if (motion_bass >= 0 && bass < motion_bass - 2) bass = motion_bass - 2;   /* two a pass, a fifth of a second for it all */
     str = str > 990 ? 990 : str < 300 ? 300 : str;
     if (bass != motion_bass && !param(T_BASS, MD_ARP_CUTOFF, bass)) motion_bass = bass;
     if (str != motion_str && !param(T_STRINGS, MD_TARGET_INSERT_1 | MD_FILTER_CUTOFF, str)) motion_str = str;
+    {   /* (the mixer smooths a level: a step of half a percent of the fader, some twenty a second at the most) */
+        int32_t lvl = q15(level(0)) * swell_pm / 1000, d = lvl - swell_sent;
+        if (swell_sent >= 0 && (d > 160 || d < -160 || (swell_pm == 1000 && d)) && !param(T_STRINGS, MD_TARGET_MIXER | MD_MIX_LEVEL, lvl)) swell_sent = lvl;
+    }
 }
 static void reverb_room(void)                   /* outside render: the dock's room off, the module's reverb on */
 {

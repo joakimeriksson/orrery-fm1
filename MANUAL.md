@@ -215,7 +215,7 @@ are made for it.
 | SELECT | the SECTION to go to: INTRO, MAIN, LIFT, OUTRO |
 | ALGORITHM | the KEY, a semitone a click (not in BAND scenes, whose bass line has its own key) |
 | KNOB1 | INTENSITY: the drums up or down, the bass half as far, the strings a little the other way |
-| KNOB2 | MOVEMENT: how far the slow filter sweeps go (the same value as MOTION on the MIX page) |
+| KNOB2 | MOVEMENT: how far the slow filter sweeps go, and in an AMBIENT scene how deep the strings swell (the same value as MOTION on the MIX page) |
 | KNOB3 | BRIGHTNESS: how open the bass's filter and the strings' filter are |
 | KNOB4 | SPACE: more or less reverb and echo on the strings and the lead |
 | SEL | the four knobs back to where the scene has them |
@@ -468,7 +468,7 @@ sequence always lands on a bar line.
 | --- | --- |
 | KNOB1..4 | the levels of the strings, the lead, the bass and the drums |
 | ALGORITHM | REVERB: how much of the strings (and a band's parts) goes to the hall |
-| SELECT | MOTION: how far the slow filter sweeps move the sound by themselves |
+| SELECT | MOTION: how far the slow filter sweeps move the sound by themselves. In an AMBIENT scene the strings' level also swells, down and back once every four bars: a little at 50, to a quarter of the fader at 100, not at all at 0 |
 
 If the screen says CLIPPING, lower the levels.
 
@@ -715,6 +715,6 @@ CASCADES, CITY, FROST, GONGS, SWEEPS.
 - **A length for each chord, or more than four chords, in a backing.** All four are one bar or all two. No
   inversions: the strings choose the voicing that moves least.
 - **Names for your own scenes**, or more scenes than the sixteen. Yours are the factory's, changed.
-- **Its own curves for the slow sweeps.** MOVEMENT is how far the two built-in sweeps go.
+- **Its own curves for the slow sweeps.** MOVEMENT is how far the two built-in sweeps and the strings' swell go; the swell's four bars cannot be changed.
 - **Follow a MIDI clock, or send notes.** fm1-dock gives a module neither.
 - **Editing the harmonic voice's or the Synthex's sounds.** You choose one; only its level changes.

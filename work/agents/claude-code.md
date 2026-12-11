@@ -819,3 +819,11 @@ to make a Oxigene or something "song" more or less ... a backing that is very si
   half seconds. Both are now 12 cents each way, 5.4 times a second (module/orrery.c: VIB_RATE, VIB_DEPTH; the
   2600's patch table in engines/ is not touched: the module sends the two values after the patch). ARP LEAD still
   reads 5 cents sharp on average: its second saw is 8 cents over the first, in the engine's patch. crc 92d69418.
+- The owner, with a link to the 1976 record's first part: "this variations in volume ... how can we get that?" I
+  cannot hear a link. Measured here instead: DRIFT's mix moved 2 to 3 dB in sixteen bars, its strings 4.7. Added: in
+  an AMBIENT scene the strings' level swells down and back once every four bars, as deep as MOTION says (to a
+  quarter of the fader at 100). Strings alone now 6.9 dB, the mix 3.8 at MOTION 50 and 5.6 at 100. Whether that is
+  the record's movement is for the owner's ears: two takes in build/tutorial. crc cfd608c0; DRIFT 50.4 % in fm1-emu.
+- Two films from tools/tutorial_video.py (--film backing | ambient, --view flat | 3d). The ambient one carries the
+  owner's dedication to the record's fifty years. No record's tune is in either: the owner asked for the laser
+  harp's own sequence, and I wrote phrases of my own in its place and said so.
