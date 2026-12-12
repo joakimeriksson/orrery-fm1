@@ -202,7 +202,8 @@ chords from held keys, a bass line, two rhythm keys, PLAY, the lead, the LIFT, S
 and ffmpeg; the film itself is not in the repository. With `--view 3d` (`uv run --with numpy --with playwright
 tools/tutorial_video.py --view 3d`, and Google Chrome) the same run is drawn on fm1-emu's 3D model of the FM-1.
 `--film ambient` is a second film, an ambient scene shaped and played over; `--film short --view 3d` a 45-second
-upright one (`build/tutorial/orrery-short.mp4`): scene 3 from its strings alone to its filter closing.
+upright one (`build/tutorial/orrery-short.mp4`): scene 3 from its strings alone to its filter closing. `--wide` lays the same
+45 seconds down, 1920x1080 (`orrery-short-wide.mp4`), for where an ordinary video is wanted.
 
 `tools/site.py` builds the page (`site/`, the manual and the films) into `build/site`, which is what the `gh-pages`
 branch holds.
