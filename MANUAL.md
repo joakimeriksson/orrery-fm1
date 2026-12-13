@@ -481,18 +481,12 @@ Any of the other backings (6 to 10, and 15) can be changed the same way: a facto
    as the filter and amplifier envelopes open. **OCT−**, **SAVE**. **PLAY**: two bars of wind, six of bass and drums, and at bar 9 the strings and the
    four chords. The tune is yours: C, G, E flat, G, C (twice), B flat, A, G, A, D, then A, G, F, C, twice.
 
-**Upload the Part IV scene over USB MIDI.** With the upload-enabled ORRERY module selected, stop the backing.
-From the ORRERY checkout, build the native renderer and generate the scene file.
+**Upload the Part IV scene over USB MIDI.** Download [oxygene-iv.orrery](https://github.com/joakimeriksson/orrery-fm1/releases/download/v2.1.0/oxygene-iv.orrery)
+for either the FM-1 or SMK-37. Connect the instrument over USB, select ORRERY 2.1 and stop playback.
+From the fm1-dock checkout, send the file using the path to your download.
 
 ```sh
-python3 tests/integration/part_iv_native.py
-python3 tools/part_iv.py build/oxygene-iv.orrery
-```
-
-From the fm1-dock checkout, send the file to the keyboard.
-
-```sh
-uv run --with python-rtmidi tools/dock.py send /path/to/orrery-fm1/build/oxygene-iv.orrery
+uv run --with python-rtmidi tools/dock.py send /path/to/oxygene-iv.orrery
 ```
 
 The upload opens a preview in slot **16 BLANK** on the LEAD page with **100 SWELL LEAD**. On the SMK-37,
