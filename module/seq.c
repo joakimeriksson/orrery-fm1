@@ -13,7 +13,7 @@ int md_seq_bank_validate(const md_seq_bank_t *b)
     for(uint32_t i=0;i<3;i++)if(b->global_owner[i]>=MD_TRACKS && b->global_owner[i]!=MD_AUTOMATION_UNOWNED)return MD_ERR_RANGE;
     for(uint32_t t=0;t<MD_TRACKS;t++)for(uint32_t p=0;p<MD_PATTERNS_PER_TRACK;p++){
         const md_seq_pattern_t *pat=&b->pattern[t][p];const md_pattern_meta_t *m=&pat->meta;
-        if(!m->length || m->length>64 || m->division>MD_DIV_BAR || m->swing<50 || m->swing>75 ||
+        if(!m->length || m->length>64 || m->division>MD_DIV_8TH_T || m->swing<50 || m->swing>75 ||
             m->transpose < -48 || m->transpose>48 || m->mode>MD_PATTERN_DRUM || m->reserved ||
             (m->flags && (m->flags!=MD_PATTERN_COMMON_TONES || m->mode!=MD_PATTERN_CHORD)) ||
             (m->mode==MD_PATTERN_DRUM && m->transpose))return MD_ERR_RANGE;

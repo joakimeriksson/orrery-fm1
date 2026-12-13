@@ -107,7 +107,7 @@ int md_transport_offset(const md_transport_t *t, md_position_t target, uint32_t 
 }
 uint32_t md_step_straight_units(uint8_t division)
 {
-    static const uint32_t lengths[]={1200u,2400u,4800u,9600u,19200u,38400u};
+    static const uint32_t lengths[]={1200u,2400u,4800u,9600u,19200u,38400u,3200u};
     return division<sizeof lengths/sizeof lengths[0]?lengths[division]:0;
 }
 uint32_t md_step_span_units(uint8_t division, uint8_t swing, uint8_t parity)

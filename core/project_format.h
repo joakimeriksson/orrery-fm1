@@ -32,7 +32,9 @@ _Static_assert(MD_PROJECT_BYTES == 8096u, "v1 wire budget changed: review schema
 _Static_assert(MD_PROJECT_BYTES <= MD_PROJECT_BANK_LIMIT, "project exceeds primary bank");
 
 enum { MD_PATTERN_MONO, MD_PATTERN_CHORD, MD_PATTERN_DRUM };
-enum { MD_DIV_32ND, MD_DIV_16TH, MD_DIV_8TH, MD_DIV_QUARTER, MD_DIV_HALF, MD_DIV_BAR };
+/* MD_DIV_8TH_T: an eighth triplet, a third of a quarter (a bar of twelve: 12/8 on a quarter of the clock's tempo);
+ * after BAR, so the values before it stay as they were */
+enum { MD_DIV_32ND, MD_DIV_16TH, MD_DIV_8TH, MD_DIV_QUARTER, MD_DIV_HALF, MD_DIV_BAR, MD_DIV_8TH_T };
 enum {
     MD_STEP_TIE = 1u << 0, MD_STEP_ACCENT = 1u << 1, MD_STEP_SLIDE = 1u << 2,
     MD_STEP_FLAGS = MD_STEP_TIE | MD_STEP_ACCENT | MD_STEP_SLIDE

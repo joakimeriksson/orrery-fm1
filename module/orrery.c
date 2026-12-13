@@ -149,7 +149,7 @@ typedef struct {                                /* the settings: the module's re
     uint8_t lvl_wind, lvl_fx, lead_rev;         /* PARTS page: the wind's level, the effects box's, the lead's reverb */
     uint8_t wind_col;                           /* PARTS page: the wind's colour, low to high */
     uint8_t lead_soft;                          /* the lead: 0 the 2600's lead_patch, 1 SOFT LEAD, 2 the Synthex's lead_sx,
-                                                 * 3 the HARMONIC voice's (lead_sx too) */
+                                                 * 3 the HARMONIC voice (lead_sx too), 4 SWELL LEAD */
     uint8_t setup;                              /* which of the setups this is */        
     uint8_t hall;                               /* ECHO + SELECT: the reverb's hall (HALLS) */
     uint8_t motion;                             /* MIX + SELECT: the slow filter sweeps' depth, percent */
@@ -222,26 +222,52 @@ _Static_assert(__builtin_offsetof(seq_t, step) == 0u, "the bass line is the reco
  * `on` says which the bytes are: ARR_MARK the arrangement; a backing's record or bank from before has 0 or 1 there
  * and gets the factory's (setups.h). Every byte not named is 0, and 0 always means "as the factory has it", so an
  * arrangement written by an earlier build reads as it was:
- *   step[0..1]   the bass's two patterns, A and B: a step a sixteenth as band.h has them (a role of the chord, or
- *                semitones over its root); step[2..3] are kept for a second voice's two (0)
- *   song[0]      the bass's gate: its notes' length, percent of a sixteenth, 10..100
- *   song[2]      bits 0..1 the bars a chord (0 the factory's, 1 or 2); bit 2 + i: pattern i is eight steps, not sixteen
- *   song[3]      bit 7: the order plays; bits 0..4 the bass's swing over 50 percent (0 .. 25)
+ *   step[0..3]   the bass's four patterns, A to D: a step as band.h has them (a role of the chord, or semitones over
+ *                its root; DOWN an octave under). C and D were kept for a second voice and are 0 in every arrangement
+ *                written before them
+ *   song[0]      the bass's gate: its notes' length, percent of a step, 10..100
+ *   song[1]      chord i's pattern, bits 2i .. 2i + 1: 0 A .. 3 D (0 in every arrangement before: all A)
+ *   song[2]      bits 0..1 the bars a chord (0 the factory's, 1 or 2); bit 2 + i: pattern i is eight steps, not
+ *                sixteen; bits 6, 7: pattern A, B is twelve eighth triplets (a bar of 12/8)
+ *   song[3]      bit 7: the order plays; bits 0..4 the bass's swing over 50 percent (0 .. 25); bits 5, 6: pattern C,
+ *                D is twelve
  *   song[4..11]  the four sections, two bytes each: bit 7 the player's own (else the factory's, setups.h), bits 0..3
- *                the layers that are out, bit 4 the bass plays pattern B, bit 6 the tambourine; then the energy
+ *                the layers that are out, bit 4 the bass plays pattern B (A and B change places), bit 5 the chords
+ *                hold on the first, bit 6 the tambourine; then the energy
  *   song[12..15], div[0..3]   the order: up to eight entries, each bit 7 set, bits 0..1 the section, bits 2..5 how
- *                many times round the chords less one; the first that is 0 ends it */
+ *                many times round the chords less one (a section that holds: how many chords); the first that is 0
+ *                ends it */
 #define ARR_MARK 2u
 #define PAT(i) (sq.step[(i) & 3u])
-#define PAT_LEN(i) (ARR_FLAGS >> (2u + ((i) & 3u)) & 1u ? 8u : 16u)
+#define PAT_LEN(i) pat_len(i)
 #define LINE_GATE (sq.song[0])
+#define CHORD_PATS (sq.song[1])
+#define CHORD_PAT(c) (CHORD_PATS >> (2u * ((c) & 3u)) & 3u)
 #define ARR_FLAGS (sq.song[2])
 #define ARR_MORE (sq.song[3])
+#define N_PATS 4u
 #define SWING (50u + (ARR_MORE & 31u))
 #define ARR_SEC(i) (&sq.song[4u + 2u * ((i) % N_SECTIONS)])
 #define ORDER_SLOTS 8u
 _Static_assert(MD_BAND_BASS_STEPS == MD_BAND_SEQ_STEPS, "the bass line is a sequence's sixteen bytes");
 #define SONG_ON (!BACKING && sq.on == 1u && sq.song[0] >= 1u && sq.song[0] <= MD_BAND_SEQS)
+static uint8_t *twelve_byte(uint32_t i, uint8_t *bit)   /* where pattern i's "twelve" is kept */
+{
+    i &= 3u;
+    *bit = (uint8_t)(i < 2u ? 0x40u << i : 0x20u << (i - 2u));
+    return i < 2u ? &ARR_FLAGS : &ARR_MORE;
+}
+static uint32_t pat_len(uint32_t i)              /* a bass pattern's steps: 8 or 16 sixteenths, or 12 eighth triplets */
+{
+    uint8_t bit, *t = twelve_byte(i, &bit);
+    return ARR_FLAGS >> (2u + (i & 3u)) & 1u ? 8u : *t & bit ? 12u : 16u;
+}
+static void pat_len_set(uint32_t i, uint32_t n)
+{
+    uint8_t bit, *t = twelve_byte(i, &bit);
+    ARR_FLAGS = (uint8_t)(n == 8u ? ARR_FLAGS | 4u << (i & 3u) : ARR_FLAGS & ~(4u << (i & 3u)));
+    *t = (uint8_t)(n == 12u ? *t | bit : *t & ~bit);
+}
 static void seq_write(uint32_t key);
 static char *put_key(char *p, uint32_t key);     /* a key's name: C4 is 60 */
 static uint32_t seq_playing(uint32_t *slot_out);
@@ -260,13 +286,10 @@ static void seq_sanitize(seq_t *q, uint32_t setup)   /* the sequences of that se
         }
         for (k = 0; k < MD_BAND_SEQS * MD_BAND_SEQ_STEPS; k++) if (!md_band_role_valid(q->step[0][k])) q->step[0][k] = 0;
         if (q->song[0] < 10u || q->song[0] > 100u) q->song[0] = f->gate;
-        q->song[1] = 0;
         if ((q->song[2] & 3u) == 3u) q->song[2] &= (uint8_t)~3u;
-        q->song[2] &= 0x0fu; q->song[3] &= 0x9fu;
-        if ((q->song[3] & 31u) > 25u) q->song[3] &= 0x80u;
+        if ((q->song[3] & 31u) > 25u) q->song[3] &= 0xe0u;
         for (k = 0; k < N_SECTIONS; k++) {
             int8_t e = (int8_t)q->song[5u + 2u * k];
-            q->song[4u + 2u * k] &= 0xdfu;
             if (e < -60 || e > 60) q->song[5u + 2u * k] = 0;
         }
         for (k = 0; k < ORDER_SLOTS; k++) {
@@ -300,23 +323,33 @@ static int8_t key_next;                         /* semitones the chords move at 
 static uint8_t section_from = 0xffu;
 static int8_t key_from;
 static uint32_t land_bar;
-typedef struct { uint8_t off; int8_t energy; uint8_t extras, bass_b, own; } sec_t;
+typedef struct { uint8_t off; int8_t energy; uint8_t extras, bass_b, own, hold; } sec_t;
 static sec_t sec_of(uint32_t i)                 /* a section: the factory's, or the player's own of a backing */
 {
     const section_t *f = &(SETUPS[set.setup % N_SETUPS].sections ? SETUPS[set.setup % N_SETUPS].sections : SECTIONS)[i % N_SECTIONS];
-    sec_t s = {f->off, f->energy, f->extras, 0, 0};
+    sec_t s = {f->off, f->energy, f->extras, 0, 0, f->hold};
     if (BACKING && (ARR_SEC(i)[0] & 0x80u)) {
         uint8_t a = ARR_SEC(i)[0];
-        s = (sec_t){(uint8_t)(a & 15u), (int8_t)ARR_SEC(i)[1], (uint8_t)(a & 0x40u ? X_TAMBOURINE : 0u), (uint8_t)(a >> 4 & 1u), 1};
+        s = (sec_t){(uint8_t)(a & 15u), (int8_t)ARR_SEC(i)[1], (uint8_t)(a & 0x40u ? X_TAMBOURINE : 0u), (uint8_t)(a >> 4 & 1u), 1,
+                    (uint8_t)(a >> 5 & 1u)};
     }
+    if (!BACKING) s.hold = 0;
     return s;
 }
 static void sec_put(uint32_t i, sec_t s)
 {
-    ARR_SEC(i)[0] = (uint8_t)(0x80u | (s.off & 15u) | (s.bass_b ? 0x10u : 0u) | (s.extras & X_TAMBOURINE ? 0x40u : 0u));
+    ARR_SEC(i)[0] = (uint8_t)(0x80u | (s.off & 15u) | (s.bass_b ? 0x10u : 0u) | (s.hold ? 0x20u : 0u) | (s.extras & X_TAMBOURINE ? 0x40u : 0u));
     ARR_SEC(i)[1] = (uint8_t)s.energy;
 }
 #define SEC (sec_of(section))
+/* the pattern chord c's bass plays: the chord's own (CHORDS, KNOB4), A and B changed over in a section that plays B;
+ * in a section that holds, every chord is the first */
+static uint32_t pat_of(uint32_t c)
+{
+    sec_t e = SEC;
+    uint32_t v = CHORD_PAT(e.hold ? 0u : c);
+    return e.bass_b && v < 2u ? v ^ 1u : v;
+}
 static uint8_t *order_at(uint32_t k) { return k < 4u ? &sq.song[12u + k] : &sq.div[(k - 4u) & 3u]; }
 #define ORDER_ON (BACKING && (ARR_MORE & 0x80u) && (*order_at(0) & 0x80u))
 static uint8_t order_hold;                      /* a section asked for by hand: the order waits for the next PLAY */
@@ -391,15 +424,18 @@ static void band_settings(md_band_settings_t *b)
     b->bass_seq = set.bass_seq;
     b->chord_octave = set.str_oct;
     for (k = 0; k < MD_BAND_LINKS; k++) { b->chord[k].root = set.chord[k].root; b->chord[k].kind = set.chord[k].kind; }
+    if (BACKING && SEC.hold)                    /* the chords wait on the first (its line too: pat_of) */
+        for (k = 1; k < MD_BAND_BACKING_CHORDS; k++) b->chord[k] = b->chord[0];
     b->rhythm_keys = set.rh_keys;
     b->rhythm_section = set.rh_section;
     b->extras = (uint8_t)((set.rh_xmask & 7u) | SEC.extras);
     b->drums_off = (uint8_t)(set.rh_xmask >> 3);
     b->scene = set.scene;
     b->off = SEC.off;
-    for (k = 0; k < MD_BAND_BASS_STEPS; k++) b->bass_role[k] = BACKING ? PAT(SEC.bass_b)[k] : 0u;
+    for (k = 0; k < MD_BAND_BACKING_CHORDS * MD_BAND_BASS_STEPS; k++)
+        b->bass_role[k / MD_BAND_BASS_STEPS][k % MD_BAND_BASS_STEPS] = BACKING ? PAT(pat_of(k / MD_BAND_BASS_STEPS))[k % MD_BAND_BASS_STEPS] : 0u;
+    for (k = 0; k < MD_BAND_BACKING_CHORDS; k++) b->bass_steps[k] = BACKING ? (uint8_t)PAT_LEN(pat_of(k)) : 16u;
     b->bass_gate = BACKING ? LINE_GATE : 50u;
-    b->bass_steps = BACKING ? (uint8_t)PAT_LEN(SEC.bass_b) : 16u;
     b->bass_swing = BACKING ? (uint8_t)SWING : 50u;
     b->chord_bars = (uint8_t)chord_bars();
     b->amb_arp = set.amb_arp;
@@ -425,11 +461,10 @@ static int send_bank(uint32_t at_bar)          /* at_bar: for the next bar line 
     chain = c;
     return 0;
 }
-static int send_sound(uint8_t track, uint32_t patch)
+static int send_sound(uint8_t track, const uint8_t *settings)
 {
-    const md_preset_t *p = &MD_ARP2600.presets[patch % MD_ARP2600.preset_count];
     if (md_session_pending(&S) & 2u) return 1;  /* one sound in flight */
-    return md_session_stage_sound(&S, track, MD_ARP_SETTINGS_VERSION, p->settings, p->settings_bytes) != MD_OK;
+    return md_session_stage_sound(&S, track, MD_ARP_SETTINGS_VERSION, settings, MD_ARP_SETTINGS_BYTES) != MD_OK;
 }
 static int send_list(uint8_t track, const int32_t (*list)[2], uint32_t n)
 {
@@ -442,10 +477,24 @@ static int send_list(uint8_t track, const int32_t (*list)[2], uint32_t n)
  * places 0.1.0 gave the others stay). A Synthex sound binds the lead track to the Synthex (its alternate
  * instrument), a HARMONIC one to that voice (its third); the others bind it back to the 2600. */
 #define SOFT_BASE 3u                             /* ARP LEAD under SOFT LEAD */
-#define LEAD_BASE (set.lead_soft == 1u ? SOFT_BASE : set.lead_patch % ARP_N_PATCHES)
+#define LEAD_SWELL_KIND 4u
+#define LEAD_BASE (set.lead_soft == 1u || set.lead_soft == LEAD_SWELL_KIND ? SOFT_BASE : set.lead_patch % ARP_N_PATCHES)
 #define SX_FIRST (2u + ARP_N_PATCHES)            /* the Synthex patches after the 2600's */
 #define HM_FIRST (SX_FIRST + MD_SYNTHEX_PATCHES - 1u)   /* the HARMONIC sounds after those */
-#define N_LEAD_SOUNDS (HM_FIRST + MD_HARMONIC_SOUNDS)
+#define LEAD_SWELL (HM_FIRST + MD_HARMONIC_SOUNDS)
+#define N_LEAD_SOUNDS (LEAD_SWELL + 1u)
+#define SWELL_CUTOFF 34
+static const uint8_t SWELL_SETTINGS[MD_ARP_SETTINGS_BYTES] = {
+    /* Two saws, oscillator 2 two cents sharp. Noise, ring, sync and sub are off. */
+    ARP_SAW, 2, 50, 82, ARP_SAW, 2, 52, 70, 0, 0, 0, 0,
+    SWELL_CUTOFF, 16, 36, 46, 0, 0, 23, 0,   /* filter, modulation, drive, glide */
+    49, 61, 70, 72, 47, 64, 92, 61,         /* filter ADSR, amp ADSR */
+    ARP_LFO_TRI, 70, 1, 0, 55, 0, 0, 0       /* LFO, volume, reserved, accent, envelope pitch */
+};
+static const uint8_t *lead_settings(void)
+{
+    return set.lead_soft == LEAD_SWELL_KIND ? SWELL_SETTINGS : MD_ARP2600.presets[LEAD_BASE].settings;
+}
 /* the Synthex's own level: its patches are loud, and not equally: the struck and the soft ones (a held G4 measured,
  * tools scratch sx.c) come up to where the brass and the laser harp sit at 40. The engine taken at dock b3180ee
  * decodes the factory panel records as corrected against the recordings; the laser harp and the three that moved
@@ -471,6 +520,7 @@ static const uint8_t HM_LEVEL[MD_HARMONIC_SOUNDS] = {100, 90, 100, 57, 87, 60, 9
 static uint32_t lead_pos(void)
 {
     if (set.lead_soft == 1u) return 0;
+    if (set.lead_soft == LEAD_SWELL_KIND) return LEAD_SWELL;
     if (set.lead_soft == 3u) return HM_FIRST + set.lead_sx % MD_HARMONIC_SOUNDS;
     if (set.lead_soft == 2u)
         return set.lead_sx == sx_ring ? 1u : SX_FIRST + (set.lead_sx < sx_ring ? set.lead_sx : set.lead_sx - 1u);
@@ -483,6 +533,7 @@ static void lead_set(uint32_t p)                /* 0 SOFT LEAD, 1 LASER HARP, 2.
     else if (p == 1) { set.lead_soft = 2; set.lead_sx = (uint8_t)sx_ring; }
     else if (p < SX_FIRST) { set.lead_soft = 0; set.lead_patch = (uint8_t)(p - 2u); set.lead_res = set.lead_glide = 255; }
     else if (p < HM_FIRST) { set.lead_soft = 2; p -= SX_FIRST; set.lead_sx = (uint8_t)(p < sx_ring ? p : p + 1u); }
+    else if (p == LEAD_SWELL) { set.lead_soft = LEAD_SWELL_KIND; set.lead_res = 16; set.lead_glide = 0; set.lead_cut = 0; }
     else { set.lead_soft = 3; set.lead_sx = (uint8_t)(p - HM_FIRST); }
 }
 static void lead_select(int32_t pos)
@@ -492,7 +543,8 @@ static void lead_select(int32_t pos)
 }
 static void lead_name(char *out)                 /* the sound's name, upper case (the Synthex's are mixed) */
 {
-    const char *n = set.lead_soft == 1u ? "SOFT LEAD" : set.lead_soft == 0u ? ARP_PATCHES[set.lead_patch % ARP_N_PATCHES].name :
+    const char *n = set.lead_soft == LEAD_SWELL_KIND ? "SWELL LEAD" : set.lead_soft == 1u ? "SOFT LEAD" :
+                    set.lead_soft == 0u ? ARP_PATCHES[set.lead_patch % ARP_N_PATCHES].name :
                     set.lead_soft == 3u ? md_harmonic_name(set.lead_sx) :
                     set.lead_sx == sx_ring ? "LASER HARP" : md_synthex_name(set.lead_sx);
     uint32_t i;
@@ -524,6 +576,9 @@ static int send_lead(void)
         return param(T_LEAD, MD_SYNTHEX_PATCH, set.lead_sx) || param(T_LEAD, MD_SYNTHEX_LEVEL, sx_level(set.lead_sx));
     if (set.lead_soft == 3u)                     /* the HARMONIC voice: the same */
         return param(T_LEAD, MD_HARMONIC_SOUND, set.lead_sx) || param(T_LEAD, MD_HARMONIC_LEVEL, HM_LEVEL[set.lead_sx % MD_HARMONIC_SOUNDS]);
+    if (set.lead_soft == LEAD_SWELL_KIND)
+        return param(T_LEAD, MD_ARP_CUTOFF, clamp8(SWELL_CUTOFF + set.lead_cut, 0, 100)) ||
+               param(T_LEAD, MD_ARP_RESONANCE, set.lead_res) || param(T_LEAD, MD_ARP_GLIDE, set.lead_glide);
     if (set.lead_soft == 1u && send_list(T_LEAD, SOFT, sizeof SOFT / sizeof SOFT[0])) return 1;
     if (set.lead_soft == 0u && q->lfo_pitch && (param(T_LEAD, MD_ARP_LFO_RATE, VIB_RATE) || param(T_LEAD, MD_ARP_LFO_PITCH, VIB_DEPTH)))
         return 1;
@@ -580,10 +635,22 @@ static int send_bass(void)
 static const int32_t BOX[][2] = {{MD_FX_RECIPE, MD_FX_PING}, {MD_FX_DECAY_MS, 800}, {MD_FX_SWEEP_SEMITONES, 7},
     {MD_FX_SWEEP_MS, 40}, {MD_FX_TONE, 48}, {MD_FX_RESONANCE, 60}, {MD_FX_MOD_DEPTH, 0}, {MD_FX_LEVEL, 95},
     {MD_FX_SPREAD, 70}};                         /* (each sound a place of its own, the long ones travelling) */
+static int fx_triplets(void)
+{
+    return BACKING && set.fx[0].how == MD_BAND_FX_TRIPLETS;
+}
+static int send_box(void)
+{
+    static const int32_t PULSE[][2] = {{MD_FX_RECIPE, MD_FX_ZAP}, {MD_FX_DECAY_MS, 120},
+        {MD_FX_SWEEP_SEMITONES, 0}, {MD_FX_SWEEP_MS, 40}, {MD_FX_TONE, 26}, {MD_FX_RESONANCE, 60},
+        {MD_FX_MOD_DEPTH, 1}, {MD_FX_LEVEL, 95}, {MD_FX_SPREAD, 28}};
+    if (fx_triplets()) return send_list(T_FX, PULSE, sizeof PULSE / sizeof PULSE[0]);
+    return send_list(T_FX, BOX, sizeof BOX / sizeof BOX[0]);
+}
 static int send_fx(void)                         /* the effects box's base sound and the wind's colour */
 {
     wind_sent = -1;
-    return send_list(T_FX, BOX, sizeof BOX / sizeof BOX[0]) || param(T_FX, MD_FX_WIND_COLOUR, set.wind_col);
+    return send_box() || param(T_FX, MD_FX_WIND_COLOUR, set.wind_col);
 }
 static uint8_t pct(uint32_t v127) { return (uint8_t)((v127 * 100u + 63u) / 127u); }
 static int32_t of_pct(uint32_t v) { return (int32_t)((v * 127u + 50u) / 100u); }
@@ -621,6 +688,7 @@ static int send_drums(void)
 static int send_mix(void)
 {
     static const uint8_t TRACK_OF[4] = {T_STRINGS, T_LEAD, T_BASS, T_DRUMS};   /* set.lvl's order */
+    int pulse = fx_triplets() && !(SEC.off & MD_BAND_LAYER_BASS);
     uint32_t k;
     /* AMBIENT: the reverb send per part: strings at the MIX page's amount, the lead at the PARTS page's,
      * the bass and drums light, the effects box deep */
@@ -636,7 +704,8 @@ static int send_mix(void)
     }
     return param(T_DRUMS, MD_MINIPOPS_LEVEL, set.lvl[3] ? 100 : 0) ||
            param(T_FX, MD_TARGET_MIXER | MD_MIX_LEVEL, q15(backing_level(set.lvl_fx))) ||
-           param(T_FX, MD_TARGET_MIXER | MD_MIX_REVERB_SEND, q15(65));
+           param(T_FX, MD_TARGET_MIXER | MD_MIX_PAN, pulse ? q15(55) : 0) ||
+           param(T_FX, MD_TARGET_MIXER | MD_MIX_REVERB_SEND, q15(pulse ? 28u : 65u));
 }
 static int send_echo(void)
 {
@@ -645,7 +714,7 @@ static int send_echo(void)
     if (fb > 75 && fb > (int32_t)set.ec_fb) fb = set.ec_fb > 75u ? (int32_t)set.ec_fb : 75;   /* SPACE never past 75 */
     return param(T_STRINGS, MD_TARGET_MIXER | MD_MIX_ECHO_SEND, on && set.ec_str ? q15(spaced(set.ec_str, 2)) : 0) ||
            param(T_LEAD, MD_TARGET_MIXER | MD_MIX_ECHO_SEND, on && set.ec_lead ? q15(spaced(set.ec_lead, 2)) : 0) ||
-           param(T_FX, MD_TARGET_MIXER | MD_MIX_ECHO_SEND, on ? q15(78) : 0) ||     /* the effects box, deep */
+           param(T_FX, MD_TARGET_MIXER | MD_MIX_ECHO_SEND, on ? q15(fx_triplets() ? 12u : 78u) : 0) ||
            (on && param(T_STRINGS, MD_TARGET_ECHO | MD_ECHO_SYNC, set.ec_div)) ||
            param(T_STRINGS, MD_TARGET_ECHO | MD_ECHO_FEEDBACK, clamp8(fb, 0, 100)) ||
            param(T_STRINGS, MD_TARGET_ECHO | MD_ECHO_TONE, set.ec_tone);
@@ -670,9 +739,11 @@ static void pump(void)                          /* main loop: send what changed,
     if ((todo & G_TEMPO) && !command(MD_CMD_TEMPO, 0, 0, (uint32_t)set.tempo * 256u)) todo &= ~G_TEMPO;
     if ((todo & G_BANK) && !send_bank(0)) todo &= ~(G_BANK | G_BANK_BAR);   /* (an edit by hand: at once, with what waited) */
     if ((todo & G_BANK_BAR) && !(todo & G_BANK) && !send_bank(1)) todo &= ~G_BANK_BAR;
-    if ((todo & G_LEAD_SOUND) && (set.lead_soft >= 2u || !send_sound(T_LEAD, LEAD_BASE)))
+    if ((todo & G_LEAD_SOUND) && (set.lead_soft == 2u || set.lead_soft == 3u || !send_sound(T_LEAD, lead_settings())))
         todo = (todo & ~G_LEAD_SOUND) | G_LEAD;     /* (the Synthex and HARMONIC take their sound as a parameter) */
-    if ((todo & G_BASS_SOUND) && !(todo & G_LEAD_SOUND) && !send_sound(T_BASS, set.bass_patch)) todo = (todo & ~G_BASS_SOUND) | G_BASS;
+    if ((todo & G_BASS_SOUND) && !(todo & G_LEAD_SOUND) &&
+        !send_sound(T_BASS, MD_ARP2600.presets[set.bass_patch % ARP_N_PATCHES].settings))
+        todo = (todo & ~G_BASS_SOUND) | G_BASS;
     /* the groups of parameters: while the band plays, one a pass. Each is five to a dozen events that the audio
      * takes at the head of one block; a section's change with a knob or two turned at the same moment put three or
      * four groups in the same block (fm1-emu: its worst block 3.7 points over the scene's own) */
@@ -767,7 +838,11 @@ static void sanitize(void)                       /* a record or a bank from flas
     if (BACKING && SETUPS[set.setup].scene != MD_BAND_SCENE_BACKING) set.scene = SETUPS[set.setup].scene;   /* (it has no bass line) */
     if (SETUPS[set.setup].scene == MD_BAND_SCENE_BACKING) set.scene = MD_BAND_SCENE_BACKING;   /* (its sequences are an arrangement) */
     if (set.amb_arp > 1u) set.amb_arp = 1;
-    if (set.lead_soft > 3u) set.lead_soft = 1;
+    if (set.lead_soft > LEAD_SWELL_KIND) set.lead_soft = 1;
+    if (set.lead_soft == LEAD_SWELL_KIND) {
+        if (set.lead_res > 100u) set.lead_res = 16;
+        if (set.lead_glide > 100u) set.lead_glide = 0;
+    }
     if (PH_LEAD > 10u) set.phaser = (uint8_t)((set.phaser & 0xf0u) | 10u);
     if (PH_BOX > 10u) set.phaser = (uint8_t)((set.phaser & 0x0fu) | 0xa0u);
     if (set.lead_soft == 3u && set.lead_sx >= MD_HARMONIC_SOUNDS) set.lead_sx = 0;
@@ -776,7 +851,7 @@ static void sanitize(void)                       /* a record or a bank from flas
     for (uint32_t k = 0; k < MD_BAND_FX_EVENTS; k++) {
         md_band_fx_event_t *e = &set.fx[k];
         if (e->sound >= N_FX_SOUNDS || e->at >= MD_BAND_FX_SPAN || e->degree >= MD_BAND_FX_DEGREES || e->chance > 100u ||
-            e->how >= MD_BAND_FX_HOWS)
+            (e->how >= MD_BAND_FX_HOWS && !(k == 0 && !e->sound && fx_triplets())))
             *e = (md_band_fx_event_t){0, 0, 0, 0, 0};
     }
     if (set.run >= N_RUNS) set.run = 0;
@@ -933,7 +1008,11 @@ static void schedule_links(void)                /* main loop: the next link as a
             if (to >= 0) (void)command(MD_CMD_LAUNCH, t, (uint8_t)to, 0);
             continue;
         }
-        if ((t == T_FX || t == T_LEAD) && !AMBIENT) continue;   /* BAND's box is one pattern, its lead empty */
+        if (t == T_FX && !AMBIENT && !fx_triplets()) {
+            if (snap.pattern[t] && !snap.queued[t]) (void)command(MD_CMD_LAUNCH, t, 0, 0);
+            continue;
+        }
+        if (t == T_LEAD && !AMBIENT) continue;
         if (t == T_STRINGS && BACKING) continue;                 /* BACKING's chords are one pattern that turns alone */
         int next = md_band_next_link(&chain, bar, snap.pattern[t], snap.queued[t], snap.requested[t]);
         if (next >= 0) (void)command(MD_CMD_LAUNCH, t, (uint8_t)next, 0);
@@ -980,7 +1059,7 @@ static void fx_hit_decay(uint32_t recipe, uint32_t pitch, uint32_t vel, uint32_t
     c.event.data.hit.voice = (uint16_t)recipe;
     c.event.data.hit.velocity = (uint8_t)(vel > 0u && vel < 128u ? vel : 100u);
     (void)md_session_submit(&S, &c);
-    (void)send_list(T_FX, BOX, sizeof BOX / sizeof BOX[0]);
+    (void)send_box();
     (void)param(T_FX, MD_FX_BASE_PITCH, 72);
 }
 /* the scale's pitch classes (bits from the root): the playing chord's, else the latched cursor's, else minor on the
@@ -1175,7 +1254,8 @@ static uint32_t fx_event_key(uint32_t degree)
 static int fx_pattern_now(void)                 /* the factory pattern the sequence is, -1: the player's own */
 {
     uint32_t p, k;
-    for (p = 0; p < N_FX_PATTERNS; p++) {
+    if (fx_triplets()) return FXP_TRIPLETS;
+    for (p = 0; p < FXP_TRIPLETS; p++) {
         for (k = 0; k < MD_BAND_FX_EVENTS; k++) {
             const md_band_fx_event_t *a = &set.fx[k], *b = &FX_PATTERNS[p].ev[k];
             if (a->sound != b->sound || (a->sound && (a->at != b->at || a->degree != b->degree || a->chance != b->chance || a->how != b->how))) break;
@@ -1194,13 +1274,15 @@ static void fx_audition(void)                   /* the event under the cursor, a
 static void fx_pattern_to(int32_t d)            /* ALGORITHM: the patterns, then YOURS (the sequence as it was edited) */
 {
     int now = fx_pattern_now();
-    int32_t v, top = (int32_t)N_FX_PATTERNS - 1;
+    int32_t v, top = BACKING ? FXP_TRIPLETS : FXP_TRIPLETS - 1;
+    int32_t last_factory = top;
     uint32_t k;
     if (now < 0) { for (k = 0; k < MD_BAND_FX_EVENTS; k++) fx_own[k] = set.fx[k]; fx_own_kept = 1; }
     if (fx_own_kept) top++;
     v = (now < 0 ? top : now) + d;
     v = v < 0 ? 0 : v > top ? top : v;
-    for (k = 0; k < MD_BAND_FX_EVENTS; k++) set.fx[k] = v < (int32_t)N_FX_PATTERNS ? FX_PATTERNS[v].ev[k] : fx_own[k];
+    for (k = 0; k < MD_BAND_FX_EVENTS; k++) set.fx[k] = v <= last_factory ? FX_PATTERNS[v].ev[k] : fx_own[k];
+    if ((now == FXP_TRIPLETS) != (v == FXP_TRIPLETS && BACKING)) todo |= G_FX | G_MIX | G_ECHO;
     todo |= G_BANK;
 }
 static uint32_t fx_bar(void)                    /* the bar of the sequence that plays, 0xff stopped */
@@ -1208,21 +1290,36 @@ static uint32_t fx_bar(void)                    /* the bar of the sequence that 
     return running ? (snap.position.quarter / 4u) % (FX_SPAN / 8u) : 0xffu;
 }
 
-/* ---- a BACKING's bass patterns (the STEPS page; sq_cur: A or B). A step is a tone of whatever chord plays, so its
- * notes have no names of their own: they are shown, written and heard on one chord, the one that plays now; stopped,
- * the one under the CHORDS page's cursor (of the four), else the first that is set. 0xff: no chord is set. */
-#define LCUR (sq_cur & 1u)
+/* ---- a BACKING's bass patterns (the STEPS page; sq_cur: A to D). A step is a tone of whatever chord plays, so its
+ * notes have no names of their own: they are shown, written and heard on one chord: the one that plays now, if it
+ * plays this pattern; else, from the CHORDS page's cursor on (of the four), the first that plays this pattern, else
+ * the first that is set. 0xff: no chord is set. */
+#define LCUR (sq_cur & 3u)
+static int8_t line_held = -1;                    /* the key that wrote the last step, while it is held (ARP: a tie) */
+static uint32_t chord_now(void)                  /* the backing's chord that plays now (a held section's: the first) */
+{
+    return !running || cur_link >= MD_BAND_BACKING_CHORDS ? 0xffu : SEC.hold ? 0u : cur_link;
+}
 static uint32_t line_chord(void)
 {
-    uint32_t k, c = running && cur_link < MD_BAND_BACKING_CHORDS ? cur_link : set.cursor < MD_BAND_BACKING_CHORDS ? set.cursor : 0u;
+    uint32_t k, c = set.cursor < MD_BAND_BACKING_CHORDS ? set.cursor : 0u, now = chord_now();
+    if (now < MD_BAND_BACKING_CHORDS && pat_of(now) == LCUR && set.chord[now].kind != CH_NONE && set.chord[now].kind < N_KINDS) return now;
+    for (k = 0; k < MD_BAND_BACKING_CHORDS; k++, c = (c + 1u) % MD_BAND_BACKING_CHORDS)
+        if (set.chord[c].kind != CH_NONE && set.chord[c].kind < N_KINDS && pat_of(c) == LCUR) return c;
     for (k = 0; k < MD_BAND_BACKING_CHORDS; k++, c = (c + 1u) % MD_BAND_BACKING_CHORDS)
         if (set.chord[c].kind != CH_NONE && set.chord[c].kind < N_KINDS) return c;
     return 0xffu;
 }
+static uint32_t line_step_at(uint32_t len)       /* the step of a pattern that long that the bar is at now */
+{
+    uint32_t q = snap.position.quarter % 4u, u = snap.position.unit;
+    return (len == 12u ? q * 3u + u / (MD_UNITS_PER_QUARTER / 3u) : q * 4u + u / (MD_UNITS_PER_QUARTER / 4u)) % len;
+}
 static uint32_t line_playing(void)               /* the step of the pattern on the page that plays, 16: none */
 {
-    if (!snap.running || SEC.bass_b != LCUR) return MD_BAND_BASS_STEPS;
-    return ((snap.position.quarter % 4u) * 4u + snap.position.unit / (MD_UNITS_PER_QUARTER / 4u)) % PAT_LEN(LCUR);
+    uint32_t now = chord_now();
+    if (!snap.running || now >= MD_BAND_BACKING_CHORDS || pat_of(now) != LCUR) return MD_BAND_BASS_STEPS;
+    return line_step_at(PAT_LEN(LCUR));
 }
 static void arr_edit(void)                       /* before a change to the arrangement: what OCT- brings back */
 {
@@ -1262,40 +1359,50 @@ static void line_write(uint32_t step)            /* a step (0: a rest) at the cu
     todo |= G_BANK;
     touch();
 }
-static void line_copy(void)                      /* OCT+: the other pattern into this one, its length too */
+static void line_copy(void)                      /* OCT+: A into this one (into A: B), its length too */
 {
-    uint32_t k, to = LCUR, from = LCUR ^ 1u;
+    uint32_t k, to = LCUR, from = LCUR ? 0u : 1u;
     arr_edit();
     for (k = 0; k < MD_BAND_BASS_STEPS; k++) PAT(to)[k] = PAT(from)[k];
-    ARR_FLAGS = (uint8_t)((ARR_FLAGS & ~(4u << to)) | (PAT_LEN(from) == 8u ? 4u << to : 0u));
+    pat_len_set(to, PAT_LEN(from));
     sq_step = (uint8_t)(sq_step % PAT_LEN(to));
     arr_changed();
 }
+static uint32_t line_tie(void)                   /* ARP with the key still down: the step before, held on */
+{
+    uint32_t len = PAT_LEN(LCUR);
+    uint8_t before = PAT(LCUR)[(sq_step + len - 1u) % len];
+    return before & MD_BAND_ROLE_MASK ? (uint32_t)(before & (MD_BAND_ROLE_MASK | MD_BAND_ROLE_DOWN)) | MD_BAND_ROLE_TIE : 0u;
+}
 /* A key writes its note: the first key of the chord's root on the keyboard is the root, the keys from there the two
- * octaves over it (the ones under it are the same notes an octave up; the OCT buttons are not the octave's here). A
- * tone of the chord is kept as its role, so it follows the chords; any other as its semitones over the root.
- * Stopped, the bass plays it as the line will. */
+ * octaves over it, the ones to its left the octave under it (the OCT buttons are not the octave's here). A tone of the
+ * chord is kept as its role, so it follows the chords; any other as its semitones over the root (an octave down for
+ * the ones under it). Stopped, the bass plays it as the line will. */
 static void line_key(int32_t k, int32_t vel)     /* k 0 .. 26 the panel's keys; -5 .. -1 and 27 .. 31 an SMK-37's outer ones */
 {
     uint32_t c = line_chord(), step;
     md_note_token_t *slot = k >= 0 && k < 27 ? &key_token[k] : &outer_token[k < 0 ? k + 5 : k - 22];
     int32_t rel;
+    uint32_t down = 0;
     int key;
     if (c == 0xffu || k < -5 || k > 31) return;
     rel = k - (int32_t)((set.chord[c].root % 12u + 12u - (29u + 12u * set.oct) % 12u) % 12u);   /* from the keyboard's first key of the root */
+    if (rel < 0) down = MD_BAND_ROLE_DOWN;       /* left of it: under the root */
     while (rel < 0) rel += 12;
     while (rel > 23) rel -= 12;
-    step = md_band_role_of(set.chord[c].kind, (uint32_t)rel);
+    step = md_band_role_of(set.chord[c].kind, (uint32_t)rel) | down;
     key = md_band_bass_key(set.chord[c].root, set.chord[c].kind, step);
     if (line_rec && running) {                   /* REC: where the bar is now, to the nearest step (line_record) */
         uint32_t len = PAT_LEN(LCUR), unit = (snap.position.quarter % 4u) * MD_UNITS_PER_QUARTER + snap.position.unit;
+        uint32_t span = len == 12u ? MD_UNITS_PER_QUARTER / 3u : MD_UNITS_PER_QUARTER / 4u;
         arr_edit();
-        PAT(LCUR)[((unit + MD_UNITS_PER_QUARTER / 8u) / (MD_UNITS_PER_QUARTER / 4u)) % len] = (uint8_t)step;
+        PAT(LCUR)[((unit + span / 2u) / span) % len] = (uint8_t)step;
         todo |= G_BANK;
         touch();
         return;
     }
     line_write(step);
+    if (k >= 0 && k < 27) line_held = (int8_t)k;
     if (running || key < 0) return;              /* (running: the line plays it when it comes round) */
     if (*slot) (void)md_session_note_off(&S, k >= 0 && k < 27 ? key_track[k] : T_BASS, MD_SOURCE_PANEL, *slot);
     *slot = 0;
@@ -1309,18 +1416,21 @@ static int32_t outer_key(uint32_t note)
     int32_t k = (int32_t)note - (int32_t)(29u + 12u * set.oct);
     return smk && ((k >= -5 && k < 0) || (k >= 27 && k <= 31)) ? k : 99;
 }
-/* KNOB1 the note (a semitone a click, under the root a rest), KNOB2 the step's mark (none, TIE, ACCENT, both),
- * KNOB3 the gate of the bass's notes, KNOB4 the pattern's length (8 or 16: the steps past eight are kept) */
+/* KNOB1 the note (a semitone a click; one under the root a rest, then the octave under it), KNOB2 the step's mark
+ * (none, TIE, ACCENT, both), KNOB3 the gate of the bass's notes, KNOB4 the pattern's length (8, 12 eighth triplets,
+ * or 16: the steps past the length are kept) */
 static void line_knob(uint32_t k, int32_t d)
 {
     uint8_t *v = &PAT(LCUR)[sq_step % PAT_LEN(LCUR)];
     uint32_t c = line_chord();
     if (k == 0 && c == 0xffu) return;
     arr_edit();
-    if (k == 0) {
-        int32_t to = md_band_role_interval(set.chord[c].kind, *v) + d;
-        to = to < -1 ? -1 : to > 23 ? 23 : to;
-        *v = to < 0 ? 0u : (uint8_t)(md_band_role_of(set.chord[c].kind, (uint32_t)to) | (*v & (MD_BAND_ROLE_TIE | MD_BAND_ROLE_ACCENT)));
+    if (k == 0) {                                /* the places: -13 .. -2 the octave under the root, -1 a rest, 0 .. 23 */
+        int32_t iv = md_band_role_interval(set.chord[c].kind, *v), at = iv < 0 ? -1 : iv - (*v & MD_BAND_ROLE_DOWN ? 12 : 0);
+        int32_t to = (at < 0 && iv >= 0 ? at - 1 : at) + d;
+        to = to < -13 ? -13 : to > 23 ? 23 : to;
+        *v = to == -1 ? 0u : (uint8_t)((to < 0 ? md_band_role_of(set.chord[c].kind, (uint32_t)(to + 13)) | MD_BAND_ROLE_DOWN
+                                                : md_band_role_of(set.chord[c].kind, (uint32_t)to)) | (*v & (MD_BAND_ROLE_TIE | MD_BAND_ROLE_ACCENT)));
     }
     else if (k == 1) {
         int32_t m = (*v & MD_BAND_ROLE_TIE ? 1 : 0) + (*v & MD_BAND_ROLE_ACCENT ? 2 : 0) + d;
@@ -1328,8 +1438,10 @@ static void line_knob(uint32_t k, int32_t d)
         if (*v & MD_BAND_ROLE_MASK) *v = (uint8_t)((*v & MD_BAND_ROLE_MASK) | (m & 1 ? MD_BAND_ROLE_TIE : 0u) | (m & 2 ? MD_BAND_ROLE_ACCENT : 0u));
     }
     else if (k == 2) LINE_GATE = clamp8((int32_t)LINE_GATE + 5 * d, 10, 100);
-    else {
-        ARR_FLAGS = (uint8_t)(d < 0 ? ARR_FLAGS | 4u << LCUR : ARR_FLAGS & ~(4u << LCUR));
+    else {                                       /* 8, 12, 16 */
+        int32_t at = PAT_LEN(LCUR) == 8u ? 0 : PAT_LEN(LCUR) == 12u ? 1 : 2;
+        at = at + d < 0 ? 0 : at + d > 2 ? 2 : at + d;
+        pat_len_set(LCUR, at == 0 ? 8u : at == 1 ? 12u : 16u);
         sq_step = (uint8_t)(sq_step % PAT_LEN(LCUR));
     }
     todo |= G_BANK;
@@ -1337,14 +1449,19 @@ static void line_knob(uint32_t k, int32_t d)
 
 /* ---- a BACKING's sections and their order (the SECTIONS page) */
 /* the order's section for a bar from the start (-1: there is no order), and its entry */
+static uint32_t entry_bars(uint8_t o)            /* an order entry's bars: times round the chords; a held section's: chords */
+{
+    uint32_t loop = chain.total_bars ? chain.total_bars : 8u;
+    return ((o >> 2 & 15u) + 1u) * (sec_of(o & 3u).hold ? chord_bars() : loop);
+}
 static int order_at_bar(uint32_t bar, uint32_t *slot)
 {
-    uint32_t loop = chain.total_bars ? chain.total_bars : 8u, n = 0, total = 0, k;
-    while (n < ORDER_SLOTS && (*order_at(n) & 0x80u)) total += ((*order_at(n++) >> 2 & 15u) + 1u) * loop;
+    uint32_t n = 0, total = 0, k;
+    while (n < ORDER_SLOTS && (*order_at(n) & 0x80u)) total += entry_bars(*order_at(n++));
     if (!n) return -1;
     bar %= total;
     for (k = 0; k + 1u < n; k++) {
-        uint32_t len = ((*order_at(k) >> 2 & 15u) + 1u) * loop;
+        uint32_t len = entry_bars(*order_at(k));
         if (bar < len) break;
         bar -= len;
     }
@@ -1352,15 +1469,16 @@ static int order_at_bar(uint32_t bar, uint32_t *slot)
     return (int)(*order_at(k) & 3u);
 }
 /* the white keys: STRINGS, BASS, DRUMS, AIR in or out of the section under the cursor, then the bass's pattern (A or
- * B), nothing, and the tambourine */
+ * B), HOLD (the chords wait on the first), and the tambourine */
 static void sections_key(uint32_t k)
 {
     sec_t e = sec_of(sec_cur);
     int32_t w = k < 27u ? WHITE[k] : -1;
-    if (w < 0 || w == 5 || w > 6) return;
+    if (w < 0 || w > 6) return;
     arr_edit();
     if (w < 4) e.off ^= (uint8_t)(1u << w);
     else if (w == 4) e.bass_b = !e.bass_b;
+    else if (w == 5) e.hold = !e.hold;
     else e.extras ^= X_TAMBOURINE;
     sec_put(sec_cur, e);
     arr_changed();
@@ -1479,7 +1597,8 @@ static void draw_head(void)
     H->text(4, 2, 150, 0, t, C_ACC, 0);
     p = put_u(t, set.tempo); put_s(p, running ? " RUN" : " BPM");
     H->text(150, 2, 86, 0, t, running ? C_ACC : C_GREY, 2);
-    H->text(4, 24, 120, 0, !BACKING ? PAGE_NAME[set.page] : set.page == PG_STEPS ? LCUR ? "BASS B" : "BASS A" :
+    static const char *const LINE_NAME[N_PATS] = {"BASS A", "BASS B", "BASS C", "BASS D"};
+    H->text(4, 24, 120, 0, !BACKING ? PAGE_NAME[set.page] : set.page == PG_STEPS ? LINE_NAME[LCUR] :
             set.page == PG_SONG ? "SECTIONS" : PAGE_NAME[set.page], C_CREAM, 0);
     if (room_forced) H->text(124, 24, 112, 0, "GLOBAL ROOM", C_GREY, 1);   /* the host's room we cannot turn off */
     else if (solo_track < MD_TRACKS) {
@@ -1565,11 +1684,12 @@ static void draw_body(uint32_t full)
         if (BACKING) {                           /* its line: the roles, a bar of sixteenths (accents and ties not shown;
                                                   * + a note that is no tone of the chord) */
             static const char ROLE[8] = "-R3578--";
+            uint32_t now = chord_now(), pt = pat_of(now < MD_BAND_BACKING_CHORDS ? now : 0u), len = PAT_LEN(pt);
             p = line;
-            for (k = 0; k < MD_BAND_BASS_STEPS; k++) {
-                if (k && !(k % 4u)) *p++ = ' ';
-                if (k >= PAT_LEN(SEC.bass_b)) break;
-                *p++ = (PAT(SEC.bass_b)[k] & MD_BAND_ROLE_MASK) >= MD_BAND_ROLE_SEMI ? '+' : ROLE[PAT(SEC.bass_b)[k] & 7u];
+            for (k = 0; k < MD_BAND_BASS_STEPS; k++) {   /* (in beats: four sixteenths or three triplets) */
+                if (k && !(k % (len == 12u ? 3u : 4u))) *p++ = ' ';
+                if (k >= len) break;
+                *p++ = (PAT(pt)[k] & MD_BAND_ROLE_MASK) >= MD_BAND_ROLE_SEMI ? '+' : ROLE[PAT(pt)[k] & 7u];
             }
             *p = 0;
         } else {
@@ -1616,11 +1736,17 @@ static void draw_body(uint32_t full)
         break;
     }
     case PG_CHORDS: {
+        static const char *const K_CHORD_B[4] = {"ROOT", "KIND", "OCTAVE", "BASS"};
         const chord_t *c = &set.chord[set.cursor];
         put_s(v[0], NOTE_NAME[c->root % 12u]); put_s(v[1], KIND_NAME[c->kind % N_KINDS]); put_u(v[2], set.str_oct); put_u(v[3], set.lvl[0]);
         bar[0] = (uint8_t)(c->root * 100u / 11u); bar[1] = (uint8_t)(c->kind * 100u / (N_KINDS - 1u)); bar[2] = (uint8_t)(set.str_oct * 25u); bar[3] = set.lvl[0];
         lit[0] = lit[1] = c->kind != CH_NONE;
-        draw_knobs(K_CHORD, vals, bar, lit);
+        if (BACKING) {                           /* the bass's pattern on this chord (the four: A..D) */
+            uint32_t pt = set.cursor < MD_BAND_BACKING_CHORDS ? CHORD_PAT(set.cursor) : 0u;
+            v[3][0] = set.cursor < MD_BAND_BACKING_CHORDS ? (char)('A' + pt) : '-'; v[3][1] = 0;
+            bar[3] = (uint8_t)(pt * 33u); lit[3] = pt != 0u;
+        }
+        draw_knobs(BACKING ? K_CHORD_B : K_CHORD, vals, bar, lit);
         for (k = 0; k < ARP_CHAIN; k++) {       /* the eight links: root and kind, the cursor and the one playing */
             int32_t x = 4 + (int32_t)k * 29;
             const chord_t *d = &set.chord[k];
@@ -1654,6 +1780,15 @@ static void draw_body(uint32_t full)
         break;
     }
     case PG_FXSEQ: {
+        if (fx_triplets()) {
+            H->fill(0, 48, 240, 184, C_BLACK);
+            H->text(4, 78, 232, 0, "TRIPLETS", C_CREAM, 0);
+            H->text(4, 108, 232, 0, "PULSE FOLLOWS CHORD ROOT", C_GREY, 1);
+            H->text(4, 128, 232, 0, "WITH OCTAVE ACCENTS", C_GREY, 1);
+            H->text(4, 187, 232, 0, "ALGO PATTERN: TRIPLETS", C_CREAM, 0);
+            H->text(4, 200, 232, 0, "PARTS: FX BOX LEVEL", C_GREY, 1);
+            break;
+        }
         static const char *const K_SEQ[4] = {"WHEN", "SOUND", "NOTE", "CHANCE"};
         static const uint16_t FX_COL[N_FX_SOUNDS] = {C_DIM, C_BLUE, C_WHITE, C_CREAM, C_ACC, C_GREY,
             HB_RGB(235, 70, 60), HB_RGB(150, 200, 255), HB_RGB(255, 240, 200), HB_RGB(120, 200, 110), HB_RGB(200, 120, 220),
@@ -1704,11 +1839,16 @@ static void draw_body(uint32_t full)
             if (key >= 0) put_key(v[0], (uint32_t)key);
             else put_s(v[0], role ? "-" : "REST");
             put_s(v[1], MARK[mark]); put_u(v[2], LINE_GATE); put_u(v[3], len);
-            bar[0] = (uint8_t)(iv > 0 ? iv * 100 / 23 : 0); bar[1] = (uint8_t)(mark * 33u); bar[2] = LINE_GATE; bar[3] = len == 8u ? 50 : 100;
+            if (iv >= 0 && (now & MD_BAND_ROLE_DOWN)) iv -= 12;
+            bar[0] = (uint8_t)((iv < 0 ? 0 : iv) * 100 / 23); bar[1] = (uint8_t)(mark * 33u); bar[2] = LINE_GATE;
+            bar[3] = len == 8u ? 33 : len == 12u ? 66 : 100;
             lit[0] = role != 0; lit[1] = role != 0 && mark != 0;
             draw_knobs(K_LINE, vals, bar, lit);
-            for (k = 0; k < MD_BAND_BASS_STEPS; k++) {   /* sixteen sixteenths (the ones past an eight-step pattern's end dim) */
-                int32_t x = 4 + (int32_t)(k % 8u) * 29, y = 131 + (int32_t)(k / 8u) * 20;
+            for (k = 0; k < MD_BAND_BASS_STEPS; k++) {   /* sixteen sixteenths (the ones past an eight-step pattern's end
+                                                  * dim); twelve triplets: two beats a row, their threes apart */
+                int32_t x = len == 12u ? 4 + (int32_t)(k % 6u) * 29 + (k % 6u >= 3u ? 14 : 0) : 4 + (int32_t)(k % 8u) * 29;
+                int32_t y = 131 + (int32_t)(k / (len == 12u ? 6u : 8u)) * 20;
+                if (len == 12u && k >= 12u) break;
                 uint32_t s8 = q[k], before = q[(k + len - 1u) % len];
                 int at = md_band_bass_key(root, kind, s8), was = md_band_bass_key(root, kind, before);
                 char t3[8];
@@ -1722,14 +1862,19 @@ static void draw_body(uint32_t full)
             p = put_s(line, "STEP "); p = put_u(p, sq_step % len + 1u); p = put_s(p, ": ");
             if (!role) put_s(p, "REST");
             else if (c >= MD_BAND_BACKING_CHORDS) put_s(p, "NO CHORD SET");
-            else {
+            else if (now & MD_BAND_ROLE_DOWN) {    /* under the root */
+                if (role >= MD_BAND_ROLE_SEMI) { p = put_s(p, "-"); p = put_u(p, 12u - (role - MD_BAND_ROLE_SEMI) % 12u); }
+                else p = put_s(p, role == MD_BAND_ROLE_ROOT ? "OCTAVE" : ROLE_NAME[role % MD_BAND_ROLES]);
+                p = put_s(p, " UNDER "); p = put_s(p, NOTE_NAME[root % 12u]); p = put_s(p, " "); put_s(p, KIND_NAME[kind % N_KINDS]);
+            } else {
                 if (role >= MD_BAND_ROLE_SEMI) { p = put_s(p, "+"); p = put_u(p, role - MD_BAND_ROLE_SEMI); p = put_s(p, " OVER "); }
                 else { p = put_s(p, ROLE_NAME[role % MD_BAND_ROLES]); p = put_s(p, " OF "); }
                 p = put_s(p, NOTE_NAME[root % 12u]); p = put_s(p, " "); put_s(p, KIND_NAME[kind % N_KINDS]);
             }
             H->text(4, 174, 232, 0, line, C_WHITE, 1);
             H->text(4, 190, 232, 0, line_rec ? running ? "REC: PLAY IT IN" : "REC: PRESS PLAY" : "KEYS A NOTE   ARP A REST", line_rec ? C_ACC : C_CREAM, 1);
-            H->text(4, 206, 232, 0, LCUR ? "ALGO A/B  OCT- UNDO  + COPY A" : "ALGO A/B  OCT- UNDO  + COPY B", C_GREY, 1);
+            H->text(4, 206, 232, 0, LCUR ? "ALGO A-D  OCT- UNDO  + COPY A" : "ALGO A-D  OCT- UNDO  + COPY B", C_GREY, 1);
+            H->text(4, 220, 232, 0, "A KEY HELD + ARP: HELD ON", C_GREY, 1);
             break;
         }
         static const char *const K_STEPS[4] = {"NOTE", "TIE", "STEP", "SONG"}, *const DIV_NAME[3] = {"1/16", "1/8", "1/4"};
@@ -1779,7 +1924,8 @@ static void draw_body(uint32_t full)
                 H->text(x, 131, 56, 0, SECTION_NAME[k], k == section ? C_ACC : sec_of(k).own ? C_WHITE : C_GREY, 1);
             }
             for (k = 0; k < 4u; k++) H->text(4 + (int32_t)k * 59, 150, 56, 0, LAYER[k], e.off >> k & 1u ? C_DIM : C_WHITE, 1);
-            p = put_s(line, "BASS "); p = put_s(p, e.bass_b ? "B" : "A"); p = put_s(p, "   TAMBOURINE "); put_s(p, e.extras & X_TAMBOURINE ? "ON" : "OFF");
+            p = put_s(line, "BASS "); p = put_s(p, e.bass_b ? "B" : "A"); p = put_s(p, e.hold ? "  HOLD" : "  MOVE");
+            p = put_s(p, "  TAMB "); put_s(p, e.extras & X_TAMBOURINE ? "ON" : "OFF");
             H->text(4, 166, 232, 0, line, C_CREAM, 1);
             for (k = 0; k < ORDER_SLOTS; k++) {  /* the order: I M L O and how many times; past its end grey */
                 int32_t x = 4 + (int32_t)k * 29;
@@ -1790,7 +1936,7 @@ static void draw_body(uint32_t full)
                 box(x, 182, k == ord_cur ? C_BLUE : k == slot ? C_ACC : C_DIM);
             }
             H->text(4, 204, 232, 0, ARR_MORE & 0x80u ? "ALGO ORDER: ON   SEL FACTORY" : "ALGO ORDER: OFF  SEL FACTORY", ARR_MORE & 0x80u ? C_ACC : C_GREY, 1);
-            H->text(4, 220, 232, 0, "KEYS: 4 LAYERS, BASS, TAMB", C_GREY, 1);
+            H->text(4, 220, 232, 0, "KEYS: 4 LAYERS,BASS,HOLD,TAMB", C_GREY, 1);
             break;
         }
         static const char *const K_SONG[4] = {"SEQ", "", "", "SONG"};
@@ -1869,7 +2015,7 @@ static void draw_body(uint32_t full)
 static uint32_t playing_chord(void)              /* the chord sounding: AMBIENT's eight two-bar chords, BAND's link */
 {
     if (!running) return 0xffu;
-    return AMBIENT ? (snap.position.quarter / 8u) % 8u : cur_link;
+    return AMBIENT ? (snap.position.quarter / 8u) % 8u : BACKING ? chord_now() : cur_link;
 }
 /* The effect sequence's gestures: an event whose HOW is not ONCE is played here, when the sequence comes to its
  * eighth (the pattern holds only the single hits): several hits of its sound from its note, through the setup's
@@ -2187,6 +2333,7 @@ static void key_down(uint32_t k, int32_t vel)
     if (set.page == PG_PARTS) { fx_key(k, note, vel); return; }
     if (set.page == PG_FXSEQ) {                 /* the key's note, to the nearest step of the scale, for the event under
                                                  * the cursor (a free slot becomes a droplet); heard at once */
+        if (fx_triplets()) return;
         md_band_fx_event_t *e = &set.fx[fx_cur % MD_BAND_FX_EVENTS];
         uint32_t d, best = 0, far = 999u;
         for (d = 0; d < MD_BAND_FX_DEGREES; d++) {
@@ -2226,6 +2373,7 @@ static void key_up(uint32_t k)
 {
     /* the token and part from key-down, whatever the page now; a refused off becomes a source flush */
     if (k < 27u) latch_keys &= ~(1u << k);
+    if ((int32_t)k == line_held) line_held = -1;
     if (k == 1u && gust_key) { gust_key = 0; wind_gust = 0; }
     if (k < 27u && WHITE[k] >= 0) rh_held &= (uint16_t)~(1u << WHITE[k]);
     if (k < 27u) run_key_up(&key_token[k]);
@@ -2335,6 +2483,14 @@ static void knob(uint32_t k, int32_t d)         /* KNOB1..4 on the page */
         if (k == 0) { c->root = (uint8_t)(((int32_t)c->root + d) % 12 + 12) % 12; if (c->kind == CH_NONE) c->kind = CH_MIN; }
         else if (k == 1) c->kind = clamp8((int32_t)c->kind + d, 0, N_KINDS - 1);
         else if (k == 2) set.str_oct = clamp8(set.str_oct + d, 0, 4);
+        else if (BACKING) {                      /* a backing: the bass's pattern on this chord, A..D */
+            uint32_t at = set.cursor % MD_BAND_BACKING_CHORDS, to = clamp8((int32_t)CHORD_PAT(at) + d, 0, N_PATS - 1);
+            if (set.cursor >= MD_BAND_BACKING_CHORDS) break;
+            arr_edit();
+            CHORD_PATS = (uint8_t)((CHORD_PATS & ~(3u << 2u * at)) | to << 2u * at);
+            arr_changed();
+            break;
+        }
         else { set.lvl[0] = clamp8(set.lvl[0] + 5 * d, 0, 100); todo |= G_MIX; break; }
         if (cur_link == set.cursor) cur_link = 0xffu;   /* (the chord sounding changed: again) */
         todo |= G_BANK;
@@ -2355,6 +2511,7 @@ static void knob(uint32_t k, int32_t d)         /* KNOB1..4 on the page */
         todo |= G_MIX;
         break;
     case PG_FXSEQ: {
+        if (fx_triplets()) return;
         md_band_fx_event_t *e = &set.fx[fx_cur % MD_BAND_FX_EVENTS];
         if (k == 0) e->at = clamp8((int32_t)(e->at % FX_SPAN) + d, 0, (int32_t)FX_SPAN - 1);
         else if (k == 1) {
@@ -2405,7 +2562,11 @@ static void algo(int32_t d)                     /* ALGORITHM on the page */
 {
     switch (set.page) {
     case PG_STRINGS: str_voice(clamp8((int32_t)set.str_reg + d, 0, STR_VOICES - 1)); todo |= G_SCENE | G_STRINGS; break;
-    case PG_LEAD: lead_select((int32_t)lead_pos() + d); break;
+    case PG_LEAD: {
+        int32_t pos = ((int32_t)lead_pos() + d % (int32_t)N_LEAD_SOUNDS) % (int32_t)N_LEAD_SOUNDS;
+        lead_select(pos < 0 ? pos + (int32_t)N_LEAD_SOUNDS : pos);
+        break;
+    }
     case PG_BASS: set.bass_patch = clamp8((int32_t)set.bass_patch + d, 0, ARP_N_PATCHES - 1); todo |= G_BASS_SOUND; break;
     case PG_DRUMS: {                            /* one rhythm of the twenty */
         uint32_t k;
@@ -2432,8 +2593,8 @@ static void algo(int32_t d)                     /* ALGORITHM on the page */
         return;                                  /* (nothing of the setup changed yet) */
     case PG_PARTS: set.lead_rev = clamp8(set.lead_rev + 5 * d, 0, 100); todo |= G_MIX; break;
     case PG_FXSEQ: fx_pattern_to(d); break;
-    case PG_STEPS:                               /* the sequence, A..D; a backing's bass pattern, A or B */
-        sq_cur = clamp8((int32_t)sq_cur + d, 0, BACKING ? 1 : MD_BAND_SEQS - 1);
+    case PG_STEPS:                               /* the sequence, A..D; a backing's bass pattern, A..D */
+        sq_cur = clamp8((int32_t)sq_cur + d, 0, BACKING ? N_PATS - 1 : MD_BAND_SEQS - 1);
         if (BACKING) sq_step = (uint8_t)(sq_step % PAT_LEN(LCUR));
         break;
     case PG_SONG:
@@ -2496,7 +2657,8 @@ static void ui(uint32_t ev, int32_t arg)
                 todo |= G_BANK;                  /* (ONCE is in the pattern, the others are not) */
                 fx_audition();
                 touch();
-            } else if (set.page == PG_STEPS && BACKING) line_write(0);
+            } else if (set.page == PG_STEPS && BACKING) line_write(line_held >= 0 ? line_tie() : 0u);   /* a rest; with the
+                                                 * key that wrote the step before still down: that note held on */
             else if (set.page == PG_STEPS) seq_write(0);   /* a rest, and on */
             else notes_off();
             break;
@@ -2554,7 +2716,7 @@ static void ui(uint32_t ev, int32_t arg)
                 set.tempo = ARP_SEQS[set.bass_seq].tempo; todo |= G_BANK | G_TEMPO; touch();
             }
             else if (set.page == PG_PARTS) { set.fx_speed = (int8_t)((int32_t)clamp8(set.fx_speed + 4 + arg, 0, 8) - 4); touch(); }
-            else if (set.page == PG_FXSEQ && arg) {   /* the event under the cursor, heard as it is chosen */
+            else if (set.page == PG_FXSEQ && arg && !fx_triplets()) {   /* the event under the cursor, heard as it is chosen */
                 fx_cur = clamp8((int32_t)fx_cur + arg, 0, MD_BAND_FX_EVENTS - 1);
                 fx_audition();
             }
@@ -2744,7 +2906,7 @@ static int init(const hb_host_t *h)
     }
     /* the presets before the session, which reads them as its parameter bases */
     if (md_sound_apply(&inst[T_BASS], MD_ARP_SETTINGS_VERSION, MD_ARP2600.presets[set.bass_patch % ARP_N_PATCHES].settings, MD_ARP_SETTINGS_BYTES) ||
-        md_sound_apply(&inst[T_LEAD], MD_ARP_SETTINGS_VERSION, MD_ARP2600.presets[LEAD_BASE].settings, MD_ARP_SETTINGS_BYTES) ||
+        md_sound_apply(&inst[T_LEAD], MD_ARP_SETTINGS_VERSION, lead_settings(), MD_ARP_SETTINGS_BYTES) ||
         md_effect_param(&reverb_fx, MD_REVERB_ALGORITHM, MD_REVERB_HALL) || md_effect_param(&reverb_fx, MD_REVERB_SIZE, 70) ||
         md_effect_param(&reverb_fx, MD_REVERB_DAMPING, 50) ||
         /* the strings' warming filter: a gentle low-pass near 3.5 kHz (AMBIENT; bypassed in BAND) */

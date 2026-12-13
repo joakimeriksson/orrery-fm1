@@ -95,7 +95,7 @@ int main(int argc, char **argv)
 {
     static hb_host_t host;
     static int32_t block[2 * 64];
-    static struct { uint32_t ms; char e[24]; } script[256];
+    static struct { uint32_t ms; char e[24]; } script[1024];
     uint32_t n_script = 0, at = 0, setup, seconds, k, started = 0;
     int part;
     int16_t *pcm;
@@ -107,7 +107,7 @@ int main(int argc, char **argv)
     for (k = 1; k < (uint32_t)argc; k++) if (!strcmp(argv[k], "-v")) verbose = 1; else if (!strcmp(argv[k], "-vv")) verbose = 2;
     if (argc > 5 && argv[5][0] != '-') {
         char *s = argv[5], *tok;
-        for (tok = strtok(s, ","); tok && n_script < 256u; tok = strtok(0, ",")) {
+        for (tok = strtok(s, ","); tok && n_script < 1024u; tok = strtok(0, ",")) {
             char *c = strchr(tok, ':');
             if (!c) continue;
             script[n_script].ms = (uint32_t)atoi(tok);

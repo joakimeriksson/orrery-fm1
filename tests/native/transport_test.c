@@ -113,10 +113,10 @@ static int capture(uint16_t tempo, uint32_t partition, uint32_t straight, uint8_
 static int sample_events_divisions_and_swing(void)
 {
     const uint32_t parts[]={1,17,64,255,256,0};
-    const uint32_t expected_base[]={1200,2400,4800,9600,19200,38400};
+    const uint32_t expected_base[]={1200,2400,4800,9600,19200,38400,3200};   /* (the last: an eighth triplet) */
     const uint8_t swings[]={50,51,67,75};
     uint16_t tempo=137u*256u+64u;uint32_t times[12];
-    for (uint8_t d=0;d<6;d++) {
+    for (uint8_t d=0;d<7;d++) {
         CHECK(md_step_straight_units(d)==expected_base[d]);
         for (uint32_t s=0;s<4;s++) {
             uint32_t even=md_step_span_units(d,swings[s],0),odd=md_step_span_units(d,swings[s],1);
@@ -148,7 +148,7 @@ static int invalid_input_is_nonmutating(void)
     CHECK(md_transport_set_tempo(&t,39u*256u)==MD_ERR_RANGE && !memcmp(&t,&before,sizeof t));
     CHECK(md_transport_start(&t,(md_position_t){.unit=9600})==MD_ERR_RANGE && !memcmp(&t,&before,sizeof t));
     CHECK(md_transport_advance(&t,257)==MD_ERR_RANGE && !memcmp(&t,&before,sizeof t));
-    CHECK(md_step_straight_units(6)==0 && !md_step_span_units(0,49,0) && !md_step_span_units(0,76,0));
+    CHECK(md_step_straight_units(7)==0 && !md_step_span_units(0,49,0) && !md_step_span_units(0,76,0));
     CHECK(!md_step_span_units(0,50,2));return 0;
 }
 int main(void)

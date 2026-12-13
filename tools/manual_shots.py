@@ -46,8 +46,8 @@ WRITE_B = write([12, None, 12, 11, 9, None, 7, None], 5500)
 SHOTS = {
     "strings": setup(0) + press(EDIT, 3600),
     "strings-pad": setup(13) + press(EDIT, 3600),
-    "lead": setup(0) + press(GLO, 3600),
-    "lead-organ": setup(10) + press(GLO, 3600),
+    "lead": setup(0),
+    "lead-organ": setup(0) + ",3600:e1:-1,3800:e1:-1",
     "bass": setup(1) + press(ENV, 3600),
     "drums": setup(1) + press(LFO, 3600) + ",3900:25,4000:23,4100:23^,4200:25^,4400:27,4500:27^",   # Rock 1 held, Bossanova added; the hats out
     "chords": setup(0) + press(SEQ, 3600) + press(PLAY, 3800),

@@ -186,6 +186,11 @@ static int trigger(md_electronic_fx_state_t *s,const md_electronic_fx_settings_t
         .ping_damp=16+(int32_t)((100u-m->resonance)*(100u-m->resonance)*(100u-m->resonance)*65u/1000u),
         .recipe=recipe,.tone=m->tone,.resonance=m->resonance,
         .mod_depth=m->mod_depth,.active=1,.held=token!=MD_TOKEN_NONE};
+    /* ZAP retains its standard waveform at zero. Positive values set an octave gain and soften the third harmonic. */
+    if(recipe==MD_FX_ZAP){
+        v->makeup=m->mod_depth ? 512+56*(int32_t)m->mod_depth : 2048;
+        v->roll_target=m->mod_depth ? 192 : 1024;
+    }
     if(recipe>=MD_FX_WHISTLE){   /* shaped: the swell for the sweep's time (nine tenths of the length at most), then the fall */
         uint32_t span=(uint32_t)m->decay_ms*(MD_SAMPLE_RATE/100u)/10u,rise=(uint32_t)m->sweep_ms*(MD_SAMPLE_RATE/100u)/10u;
         if(rise>span-span/10u)rise=span-span/10u;
@@ -322,7 +327,9 @@ MD_INLINE int32_t voice_sample(md_electronic_fx_voice_t *v)
     }else if(v->recipe==MD_FX_CHIRP){
         sample=(carrier*2+sine(v->phase*2u))/3;
     }else if(v->recipe==MD_FX_ZAP && increment<0x2aaaaaaau){   /* bright: two more partials while they fit */
-        sample=(carrier*3+sine(v->phase*2u)*2+sine(v->phase*3u))/5;
+        int32_t octave=(sine(v->phase*2u)*v->makeup)>>10;
+        int32_t third=(sine(v->phase*3u)*v->roll_target)>>10;
+        sample=(carrier*3+octave+third)/5;
     }
     int32_t tone_k=327+(int32_t)v->tone*262;
     v->tone_low+= (int32_t)(((int64_t)(sample-v->tone_low)*tone_k)>>15);

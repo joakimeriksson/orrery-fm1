@@ -256,7 +256,7 @@ static int slide_without_predecessor_and_length_edit(void)
 }
 static int validation_failures_and_silent_catchup_bound(void)
 {
-    fixture_t f;defaults(&f);f.bank.pattern[0][0].meta.division=6;CHECK(md_seq_bank_validate(&f.bank)==MD_ERR_RANGE);
+    fixture_t f;defaults(&f);f.bank.pattern[0][0].meta.division=7;CHECK(md_seq_bank_validate(&f.bank)==MD_ERR_RANGE);
     defaults(&f);f.bank.lock_count=1;f.bank.locks[0]=(md_lock_t){.step=0,.target=MD_TARGET_ECHO|1,.value=30};
     CHECK(md_seq_bank_validate(&f.bank)==MD_ERR_RANGE);f.bank.global_owner[0]=0;CHECK(md_seq_bank_validate(&f.bank)==MD_OK);
     defaults(&f);f.bank.pattern[0][0].step[0].flags=MD_STEP_TIE;CHECK(md_seq_bank_validate(&f.bank)==MD_ERR_RANGE);
