@@ -1,6 +1,9 @@
 # ORRERY
 
-Its page, with three short films and the manual: <https://joakimeriksson.github.io/orrery-fm1/>.
+[ORRERY site](https://joakimeriksson.github.io/orrery-fm1/) ·
+[Announcement](https://www.youtube.com/watch?v=o0If9RiL3A4) ·
+[Build a backing track](https://www.youtube.com/watch?v=9HcuXG0jKj8) ·
+[Shape an ambient scene](https://www.youtube.com/watch?v=0Dn1P_5uPTU)
 
 **[The manual](MANUAL.md)**: every page with its picture, and where to change each sound and effect.
 
@@ -204,7 +207,7 @@ tools/tutorial_video.py --view 3d`, and Google Chrome) the same run is drawn on 
 `--film ambient` is a second film, an ambient scene shaped and played over; `--film short --view 3d` a 45-second
 upright one (`build/tutorial/orrery-short.mp4`): scene 3 from its strings alone to its filter closing.
 
-`tools/site.py` builds the page (`site/`, the manual and the films) into `build/site`, which is what the `gh-pages`
+`tools/site.py` builds the page (`site/`, the manual and the YouTube embeds) into `build/site`, which is what the `gh-pages`
 branch holds.
 
 ## Licence
