@@ -26,7 +26,7 @@ PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ORRERY: the manual</title>
-<meta name="description" content="The manual of ORRERY 2.0, a band in one module for fm1-dock on the FM-1 and the SMK-37.">
+<meta name="description" content="The manual of ORRERY 2.1, a band in one module for fm1-dock on the FM-1 and the SMK-37.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Michroma&display=swap" rel="stylesheet">
@@ -36,7 +36,7 @@ PAGE = """<!doctype html>
 <body>
 <div class="wrap">
 <nav class="top"><a class="name" href="./">ORRERY</a><a href="./#hear">Hear it</a><a href="./#install">Install it</a>
-<a href="https://github.com/joakimeriksson/orrery-fm1/releases/tag/v2.0.0">Download 2.0</a></nav>
+<a href="https://github.com/joakimeriksson/orrery-fm1/releases/tag/v2.1.0">Download 2.1</a></nav>
 <article class="manual">
 {{manual}}
 </article>
