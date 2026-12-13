@@ -183,16 +183,16 @@ MIX.
 
 | Control | |
 | --- | --- |
-| ALGORITHM | the sound: one of a hundred, numbered on the screen (0/99 SOFT LEAD) |
+| ALGORITHM | the sound, numbered 0 to 100. The list wraps in both directions |
 | SELECT | the run: OFF, or a rise of notes from each key you press |
 | KNOB1 | CUTOFF: darker or brighter than the sound's own |
 | KNOB2 | RESO: the filter's resonance |
 | KNOB3 | GLIDE: how slowly it slides from note to note |
 | KNOB4 | LEVEL |
 
-The hundred sounds are four instruments in one list (all named in [the lists](#the-lead-sounds)):
+The sounds are grouped by instrument (all named in [the lists](#the-lead-sounds)):
 
-- **0 SOFT LEAD** and **2 .. 11**: the ARP 2600. CUTOFF, RESO and GLIDE work on these.
+- **0 SOFT LEAD**, **2 .. 11**, and **100 SWELL LEAD** use the ARP 2600. CUTOFF, RESO and GLIDE work on these.
 - **1 LASER HARP** and **12 .. 90**: the Synthex's own sounds. They take only LEVEL: the other three knobs do nothing.
 - **91 .. 99**: the harmonic voice (plucks, bells, pipes, a combo organ). Also LEVEL only.
 
@@ -310,7 +310,7 @@ The row of boxes is the scene's chords. The one playing is lit while the scene r
 | KNOB1 | ROOT: its note |
 | KNOB2 | KIND: none, MIN, MAJ, MIN7, MAJ7, SUS2, SUS4, 5TH, MIN9, ADD9 |
 | KNOB3 | OCTAVE: the strings' octave, 0 .. 4 |
-| KNOB4 | STRINGS: their level |
+| KNOB4 | STRINGS: their level. In a BACKING scene: BASS, the pattern this chord's bass plays, A to D (the strings' level is on FX's MIX page) |
 | REC | LATCH: while it is lit, the keys set the chosen chord. One key is its root (a minor chord if there was none). Hold a chord's keys and it is read whole |
 
 An AMBIENT scene plays all eight, two bars each. A BAND scene plays as many as its bass sequence has links (two or
@@ -356,12 +356,15 @@ play both.
 
 ![A backing's bass page](docs/manual/bassline.png)
 
-A BACKING scene's bass plays a pattern of sixteen steps (a bar) or eight (half a bar), round and round, on whatever
-chord is sounding. There are two patterns, **A** and **B**; the factory's line is A, and B is empty until you write
-or copy into it. Which one plays is the section's choice (MAIN plays A unless you say otherwise).
+A BACKING scene's bass plays a pattern of sixteen steps (a bar of sixteenths), twelve (a bar of eighth triplets:
+12/8) or eight (half a bar), round and round, on whatever chord is sounding. There are four patterns, **A** to
+**D**; the factory's line is A, and the others are empty until you write or copy into them. Each chord plays the
+one its BASS on the CHORDS page names (A unless you say otherwise), so a figure can be written for one chord and
+another for the next. A section can swap A and B (its fifth white key).
 
 **To write one:** press the keys. Each key writes its note at the blue box and moves on to the next step; **ARP**
-writes a rest. You can do it while the scene plays: a step you write is heard the next time the pattern comes to
+writes a rest. **Hold a key and press ARP**: the step after it is the same note held on (a tie, shown as =);
+ARP again while the key is still down, another. You can do it while the scene plays: a step you write is heard the next time the pattern comes to
 it, and nothing else stops. With the scene stopped, each key you press is heard on the bass.
 
 **To play it in:** press **REC** (it lights), then PLAY. Now a key is written where the bar is at that moment, to
@@ -374,21 +377,22 @@ A MIN9) is kept as so many semitones over the root, and moves with the root. The
 `5TH OF A MIN9`, or `+2 OVER A MIN9`.
 
 **Which key is which.** Counting from the left of the keyboard, the first key of the chord's root is the root, at
-the bass's own pitch. The keys to its right go up two octaves from there. The keys to its left are the same notes
-as the keys an octave to their right.
+the bass's own pitch. The keys to its right go up two octaves from there. The keys to its left are under the root:
+the B flat and the G left of C are the B flat and the G under it (`5TH UNDER C MIN`, `-2 UNDER C MIN`), and they
+move with the chord as the notes over it do.
 
 | Control | |
 | --- | --- |
 | the keys | write a note at the cursor and move on (with REC lit and the scene playing: where the bar is) |
 | ARP | write a rest and move on |
 | SELECT | move the cursor to a step |
-| ALGORITHM | the pattern: A or B. The page's name says which |
-| KNOB1 | NOTE: the step's note, a semitone a click. One click under the root is a rest |
+| ALGORITHM | the pattern: A to D. The page's name says which; it shows a chord that plays it |
+| KNOB1 | NOTE: the step's note, a semitone a click. One click under the root is a rest; further down, the octave under the root |
 | KNOB2 | MARK: nothing, TIE (joined to the step before: the same note is held on, shown as =; another is slid to), ACCENT (played harder, shown in cream), or BOTH |
-| KNOB3 | GATE: how long the bass's notes last, 10 to 100 percent of a step. One value for both patterns |
-| KNOB4 | STEPS: 16 or 8. An eight-step pattern plays twice a bar; its other eight steps are kept, dimmed |
+| KNOB3 | GATE: how long the bass's notes last, 10 to 100 percent of a step. One value for all four patterns |
+| KNOB4 | STEPS: 8, 12 or 16. Twelve are eighth triplets, laid out on the page a beat (three) at a time; SWING is for sixteen. An eight-step pattern plays twice a bar; steps past the length are kept, dimmed |
 | OCT− | take the last change back. Changes made within two seconds of each other go back together. Again: forward |
-| OCT+ | copy the other pattern into this one |
+| OCT+ | copy A into this pattern (on A: B), with its length |
 | REC | play it in (above) |
 | SEL | solo the bass; again brings everyone back |
 
@@ -409,7 +413,8 @@ keys from the left switch its parts in and out:
 | White key | |
 | --- | --- |
 | 1 .. 4 | STRINGS, BASS, DRUMS, AIR (the wind and the effects box): in or out |
-| 5 | the bass's pattern: A or B |
+| 5 | the bass's pattern: as the chords say, or A and B swapped |
+| 6 | HOLD: the section stays on the first chord, with its pattern, instead of going round the four |
 | 7 | the tambourine: on or off |
 
 KNOB1 is the section's **ENERGY**, -60 to +60: the drums' and the bass's level and how open the bass is, on top of
@@ -419,7 +424,8 @@ factory's. What you change in the section that is playing is heard at once.
 **The order.** A row of up to eight entries, each a section and how many times it goes round the chords:
 `I1 M4 L2 M2 O1` is INTRO once, MAIN four times, LIFT twice, MAIN twice, OUTRO once, and then from the start
 again. KNOB2 moves along the entries, KNOB3 sets an entry's section (or "-": the first "-" ends the order), KNOB4
-how many times, 1 to 16. **ALGORITHM** switches the order on and off. On, PLAY starts with its first entry and the
+how many times, 1 to 16. A held section counts in chords' lengths, not rounds: with two bars a chord, `I1 M3` holding
+both is two bars of INTRO and six of MAIN, and the LIFT after them starts on the first chord. **ALGORITHM** switches the order on and off. On, PLAY starts with its first entry and the
 sections change by themselves on the bar line; the orange box is the entry playing. Ask for a section by hand
 (the PLAY page, an SMK-37's pads or < and >) and the order waits until the next PLAY.
 
@@ -448,6 +454,32 @@ Scene 16, BLANK, has nothing in it. From there, without stopping to think about 
 7. **SAVE**.
 
 Any of the other backings (6 to 10, and 15) can be changed the same way: a factory scene is where you start from.
+
+**An example in 12/8: the opening of Oxygène IV (1976).** The following steps recreate the opening from BLANK.
+`tools/part_iv.py` contains the panel sequence used by the native playback test.
+
+1. **SEQ**, **REC**: C minor (C, E flat, G), SELECT, C minor again, SELECT, G minor, SELECT, F. **REC**. KNOB3 one
+   click up: the strings an octave higher.
+2. Still on CHORDS: KNOB4 (BASS) of F to **C**, of G minor to **B**. The C minors keep A.
+3. **SEQ**: the bass. KNOB4 one click down: **12** steps. Pattern A, over C minor: C held for two (C, then ARP with
+   it still down), C, B flat held for two, C held for three, G, B flat held for two, G. The B flat and the G are
+   the keys left of the first C. KNOB3 (GATE) to 75.
+4. **ALGORITHM** to B, 12 steps: D held, D, C held, D held for three, D, C held, B flat: the G minor over its D.
+   **ALGORITHM** to C, 12 steps, over F: the F an octave up held, F, E flat held, C held for three, F, E flat held, C.
+5. **LFO**, **OCT+** (lever B), then **D** for **SLOW ROCK**. Its cowbell plays on beats 2 and 4. Turn on
+   tambourine (**F sharp**) and quijada (**B flat**), set BALANCE to **60** and EXTRAS to **30**, and bring
+   the drums' LEVEL to **75**. KNOB1: tempo **126** (a beat is the 12/8's dotted quarter). **ENV**: TWIN SAWS for the bass.
+6. **EDIT** opens STRINGS. Turn up the phaser and set ATTACK to **91**. Press **FX** to open MIX and set
+   STRINGS to **55**. Press **FX** again to open PARTS. Set WIND to **20**, COLOUR to **35**, and FX BOX
+   to **40**. Hold **FX** and turn **KNOB4** to bring the box's phaser to **2**.
+   Press **FX** again and select **TRIPLETS**. It repeats C4 in triplets with the bass in MAIN and follows the
+   chord roots in LIFT. The opening two bars have only the wind.
+7. **SEQ** to SECTIONS. INTRO: the strings out, **HOLD** (the sixth white key), leaving the effects layer. MAIN: the
+   strings out, HOLD: the bass and drums. LIFT: turn the section's extra tambourine off and set ENERGY to 0.
+   The order is `I1 M3 L16`, ALGORITHM on.
+8. **GLO**. Turn ALGORITHM one click left from SOFT LEAD to **100 SWELL LEAD**. Its two slightly detuned saws swell
+   as the filter and amplifier envelopes open. **OCT−**, **SAVE**. **PLAY**: two bars of wind, six of bass and drums, and at bar 9 the strings and the
+   four chords. The tune is yours: C, G, E flat, G, C (twice), B flat, A, G, A, D, then A, G, F, C, twice.
 
 ## Song (SEQ three times)
 
@@ -513,6 +545,9 @@ line across the screen is the time; each mark is an event, higher for a higher n
 
 The quick way: **ALGORITHM** picks a ready pattern (DROPLETS, RAIN, BIRDS, STORM ... all in [the lists](#the-effect-patterns)).
 It says YOURS once you change an event.
+
+In BACKING scenes, **TRIPLETS** pulses on the chord's root in the C4 octave, emphasizing the octave above it on
+triplet steps 3, 5, 7, 10 and 12. It enters with the bass layer and follows chord changes. Set its level on PARTS.
 
 To edit an event:
 
@@ -627,6 +662,7 @@ ORRERY does not follow a MIDI clock and sends no MIDI: fm1-dock gives a module n
 | 2 .. 11 | WARM BASS, PLUCK SEQ, GLASS PLUCK, ARP LEAD, LASER SYNC, S&H SPACE, PERCUSSIVE, SEQ BASS, SUB BASS, TWIN SAWS | ARP 2600 |
 | 12 .. 90 | the Synthex's factory sounds, below | Synthex |
 | 91 .. 99 | HARMONIC PLUCK, HOLLOW PLUCK, GLASS BELLS, PIPES, BRIGHT REED, SOFT FLUTE, OCTAVE CHIME, NASAL LEAD, COMBO ORGAN | harmonic voice |
+| 100 | SWELL LEAD | ARP 2600 |
 
 The Synthex's (the screen shows the first fifteen letters, in capitals):
 
@@ -714,11 +750,13 @@ CASCADES, CITY, FROST, GONGS, SWEEPS.
 - **Record what you play.** Notes go in a step at a time.
 - **The bass's SWEEP knob** and **the strings' COLOR switch** are shown but do nothing yet.
 - **A factory reset** of a saved scene.
-- **More than a bar of bass pattern in a backing**, more than two patterns, or a length for each note: a pattern is
-  eight or sixteen steps, and one GATE serves both.
+- **More than a bar of bass pattern in a backing**, more than four patterns, or a length for each note: a pattern
+  is eight, twelve or sixteen steps, held notes are ties, and one GATE serves all four. A chord's two bars play its
+  pattern twice: a fill in its second bar cannot be written.
 - **A second sequenced voice in a backing** (an arpeggio beside the bass). The lead is live only there: sequences
   and a song of the lead's are for AMBIENT and BAND scenes, because a backing keeps its arrangement in their place.
-- **A length for each chord, or more than four chords, in a backing.** All four are one bar or all two. No
+- **A length for each chord, or more than four chords, in a backing.** All four are one bar or all two (a held
+  section is the way to stay on one chord longer). No
   inversions: the strings choose the voicing that moves least.
 - **Names for your own scenes**, or more scenes than the sixteen. Yours are the factory's, changed.
 - **Its own curves for the slow sweeps.** MOVEMENT is how far the two built-in sweeps and the strings' swell go; the swell's four bars cannot be changed.

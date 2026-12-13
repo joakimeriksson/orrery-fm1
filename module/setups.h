@@ -58,7 +58,7 @@ enum { b_ = MD_BAND_ROLE_REST, bR = MD_BAND_ROLE_ROOT, b3 = MD_BAND_ROLE_THIRD, 
  * the tambourine. */
 enum { SEC_INTRO, SEC_MAIN, SEC_LIFT, SEC_OUTRO, N_SECTIONS };
 enum { L_STRINGS = MD_BAND_LAYER_STRINGS, L_BASS = MD_BAND_LAYER_BASS, L_DRUMS = MD_BAND_LAYER_DRUMS, L_AIR = MD_BAND_LAYER_AIR };
-typedef struct { uint8_t off; int8_t energy; uint8_t extras; } section_t;
+typedef struct { uint8_t off; int8_t energy; uint8_t extras, hold; } section_t;   /* hold: the chords wait on the first */
 static const section_t SECTIONS[N_SECTIONS] = {{L_BASS | L_DRUMS, -15, 0}, {0, 0, 0}, {0, 25, X_TAMBOURINE}, {L_BASS | L_DRUMS, -10, 0}};
 /* a setup without a pulse: no bass until the LIFT, the OUTRO the strings alone */
 static const section_t SECTIONS_NO_PULSE[N_SECTIONS] = {{L_BASS | L_DRUMS, -10, 0}, {L_BASS | L_DRUMS, 0, 0}, {L_DRUMS, 15, 0},
@@ -89,7 +89,7 @@ enum { H_ONCE = MD_BAND_FX_ONCE, H_UP = MD_BAND_FX_UP, H_DOWN = MD_BAND_FX_DOWN,
 #define RUN(bar, eighth, sound, how, degree, chance) {(uint8_t)(((bar) - 1) * 8 + (eighth) - 1), sound, degree, chance, how}
 enum { FXP_EMPTY, FXP_DROPLETS, FXP_SPARSE, FXP_RAIN, FXP_BELLS, FXP_BUBBLES, FXP_SIGNALS, FXP_CAVERN, FXP_SHORE, FXP_STORM,
        FXP_BIRDS, FXP_COMPUTER, FXP_LASERS, FXP_SPACE, FXP_SCALES, FXP_CASCADES, FXP_CITY, FXP_FROST, FXP_GONGS, FXP_SWEEPS,
-       N_FX_PATTERNS };
+       FXP_TRIPLETS, N_FX_PATTERNS };
 typedef struct { const char *name; md_band_fx_event_t ev[MD_BAND_FX_EVENTS]; } fx_pattern_t;
 static const fx_pattern_t FX_PATTERNS[N_FX_PATTERNS] = {
     [FXP_EMPTY] = {"EMPTY", {{0, 0, 0, 0, 0}}},
@@ -204,6 +204,7 @@ static const fx_pattern_t FX_PATTERNS[N_FX_PATTERNS] = {
         EV(1, 1, FX_WHOOSH, 3, 90), EV(3, 5, FX_TWITTER, 12, 60), EV(5, 1, FX_WHOOSH, 6, 80), EV(6, 5, FX_BUBBLE, 3, 60),
         EV(6, 7, FX_BUBBLE, 5, 60), EV(8, 3, FX_TWITTER, 11, 50), EV(9, 1, FX_WHOOSH, 2, 90), EV(11, 5, FX_TWITTER, 13, 60),
         EV(13, 1, FX_WHOOSH, 7, 80), EV(14, 3, FX_BUBBLE, 2, 60), EV(14, 5, FX_BUBBLE, 4, 60), EV(16, 5, FX_WHOOSH, 4, 70)}},
+    [FXP_TRIPLETS] = {"TRIPLETS", {{.how = MD_BAND_FX_TRIPLETS}}},
 };
 #undef EV
 #undef RUN

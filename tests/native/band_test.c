@@ -341,7 +341,7 @@ static void backing_settings(md_band_settings_t *set)
     memset(set, 0, sizeof *set);
     set->scene = MD_BAND_SCENE_BACKING; set->chord_octave = 1; set->chord_bars = 2; set->bass_gate = 55;
     for (uint32_t k = 0; k < 4; k++) set->chord[k] = CH[k];
-    memcpy(set->bass_role, LINE, sizeof LINE);
+    for (uint32_t k = 0; k < 4; k++) memcpy(set->bass_role[k], LINE, sizeof LINE);
     set->rhythm_keys = 1u << 6;                  /* Rock 1 */
 }
 static uint32_t sixteenth_frame(uint32_t n, uint32_t bpm)   /* ideal sample of a sixteenth, rounded up */
@@ -396,7 +396,11 @@ static int backing(void)
         CHECK(md_band_role_valid(step) && md_band_role_interval(kind, step) == (int)semi);
     }
     CHECK(md_band_role_valid(0) && md_band_role_valid(R8) && !md_band_role_valid(6) && !md_band_role_valid(7) && md_band_role_valid(8) && md_band_role_valid(31));
-    CHECK(!md_band_role_valid(0x20u | RO) && md_band_role_valid(AC | MD_BAND_ROLE_TIE | 31u) && !md_band_role_valid(256));
+    CHECK(md_band_role_valid(MD_BAND_ROLE_DOWN | RO) && !md_band_role_valid(MD_BAND_ROLE_DOWN) && md_band_role_valid(AC | MD_BAND_ROLE_TIE | 31u) && !md_band_role_valid(256));
+    /* DOWN: an octave under, the root and a passing note alike (C minor: B flat 1 and G 1 under C 2) */
+    CHECK(md_band_bass_key(0, MD_BAND_CHORD_MIN, RO) == 36 && md_band_bass_key(0, MD_BAND_CHORD_MIN, R5 | MD_BAND_ROLE_DOWN) == 31);
+    CHECK(md_band_bass_key(0, MD_BAND_CHORD_MIN, (MD_BAND_ROLE_SEMI + 10u) | MD_BAND_ROLE_DOWN) == 34);
+    CHECK(md_band_role_interval(MD_BAND_CHORD_MIN, R5 | MD_BAND_ROLE_DOWN) == 7);   /* (the interval is the role's; the key goes down) */
     {   /* in a line: the second over each chord's root, whatever its kind */
         static md_seq_bank_t b2;
         md_band_chain_t c2;
@@ -404,8 +408,10 @@ static int backing(void)
         md_band_settings_t passing;
         static const uint8_t ROOT2[4] = {33, 29, 38, 40};
         backing_settings(&passing);
-        passing.bass_role[3] = MD_BAND_ROLE_SEMI + 2u;
-        passing.bass_role[4] = (MD_BAND_ROLE_SEMI + 2u) | MD_BAND_ROLE_TIE;
+        for (uint32_t p = 0; p < 4; p++) {
+            passing.bass_role[p][3] = MD_BAND_ROLE_SEMI + 2u;
+            passing.bass_role[p][4] = (MD_BAND_ROLE_SEMI + 2u) | MD_BAND_ROLE_TIE;
+        }
         CHECK(md_band_build(&passing, &b2, &c2, &r2) == MD_OK);
         for (uint32_t p = 0; p < 4; p++) {
             CHECK(b2.pattern[MD_BAND_BASS][p].step[3].payload == (uint16_t)(ROOT2[p] + 2));
@@ -502,13 +508,85 @@ static int backing(void)
     for (uint32_t k = 0; k < 16; k++) CHECK(!bank.pattern[MD_BAND_BASS][2].step[k].gate && bank.pattern[MD_BAND_BASS][3].step[k].gate);
     /* a drone: the root held through the bar, struck once */
     backing_settings(&set);
-    for (uint32_t k = 1; k < 16; k++) set.bass_role[k] = RO | MD_BAND_ROLE_TIE;
-    set.bass_role[0] = RO;
+    for (uint32_t k = 1; k < 16; k++) set.bass_role[0][k] = RO | MD_BAND_ROLE_TIE;
+    set.bass_role[0][0] = RO;
     CHECK(md_band_build(&set, &bank, &chain, &report) == MD_OK);
     CHECK(!(bank.pattern[MD_BAND_BASS][0].step[0].flags & MD_STEP_TIE) && bank.pattern[MD_BAND_BASS][0].step[0].gate == 55);
     for (uint32_t k = 1; k < 16; k++) CHECK(bank.pattern[MD_BAND_BASS][0].step[k].flags == MD_STEP_TIE && bank.pattern[MD_BAND_BASS][0].step[k].gate == 100);
-    set.bass_role[5] = R5 | MD_BAND_ROLE_TIE;   /* tied to another key: slid to */
+    set.bass_role[0][5] = R5 | MD_BAND_ROLE_TIE;   /* tied to another key: slid to */
     CHECK(md_band_build(&set, &bank, &chain, &report) == MD_OK && bank.pattern[MD_BAND_BASS][0].step[5].flags == MD_STEP_SLIDE);
+    return 0;
+}
+/* A line of its own on each chord, and twelve eighth triplets a bar: the bass of 12/8 (C minor, C minor, G minor over
+ * its fifth, F: each with its figure), every attack on its triplet's sample, the long notes held over the next step. */
+static int triplet_lines(void)
+{
+    const uint32_t bpm = 126;
+    enum { T = MD_BAND_ROLE_TIE, D = MD_BAND_ROLE_DOWN, S = MD_BAND_ROLE_SEMI };
+    static const uint8_t CM[12] = {RO, RO | T, RO, (S + 10) | D, (S + 10) | D | T, RO, RO | T, RO | T, R5 | D, (S + 10) | D, (S + 10) | D | T, R5 | D};
+    static const uint8_t GM[12] = {R5, R5 | T, R5, S + 5, (S + 5) | T, R5, R5 | T, R5 | T, R5, S + 5, (S + 5) | T, R3};
+    static const uint8_t FM[12] = {R8, R8 | T, R8, S + 10, (S + 10) | T, R5, R5 | T, R5 | T, R8, S + 10, (S + 10) | T, R5};
+    static const uint8_t KEYS[4][12] = {{36, 0, 36, 34, 0, 36, 0, 0, 31, 34, 0, 31}, {36, 0, 36, 34, 0, 36, 0, 0, 31, 34, 0, 31},
+                                        {38, 0, 38, 36, 0, 38, 0, 0, 38, 36, 0, 34}, {41, 0, 41, 39, 0, 36, 0, 0, 41, 39, 0, 36}};
+    md_band_settings_t set;
+    backing_settings(&set);
+    set.chord[0] = set.chord[1] = (md_band_chord_t){0, MD_BAND_CHORD_MIN};
+    set.chord[2] = (md_band_chord_t){7, MD_BAND_CHORD_MIN}; set.chord[3] = (md_band_chord_t){5, MD_BAND_CHORD_MAJ};
+    memcpy(set.bass_role[0], CM, 12); memcpy(set.bass_role[1], CM, 12); memcpy(set.bass_role[2], GM, 12); memcpy(set.bass_role[3], FM, 12);
+    for (uint32_t p = 0; p < 4; p++) set.bass_steps[p] = 12;
+    set.bass_swing = 67;                         /* (a triplet line has no swing: it is in threes already) */
+    set.rhythm_keys = 1u << 5 | 1u << 6; set.rhythm_section = 1;   /* Slow Rock + Rock 2 */
+    CHECK(!start(&set, bpm));
+    CHECK(!report.drum_moved);                   /* the rhythm in three on the triplet grid: as the machine plays it */
+    for (uint32_t p = 0; p < 4; p++) {
+        const md_seq_pattern_t *bs = &bank.pattern[MD_BAND_BASS][p];
+        CHECK(bs->meta.length == 12 && bs->meta.division == MD_DIV_8TH_T && bs->meta.swing == 50);
+        for (uint32_t k = 0; k < 12; k++) {
+            CHECK(bs->step[k].payload == (KEYS[p][k] ? KEYS[p][k] : bs->step[(k + 11u) % 12u].payload));
+            CHECK(KEYS[p][k] ? !(bs->step[k].flags & MD_STEP_TIE) : bs->step[k].flags == MD_STEP_TIE);
+        }
+    }
+    CHECK(bank.pattern[MD_BAND_DRUMS][0].meta.division == MD_DIV_8TH_T && bank.pattern[MD_BAND_DRUMS][0].meta.length == 12);
+    CHECK(!run_backing(bar_frame(8, bpm) + 512u));
+    {   /* the attacks: seven a bar, each on its eighth triplet's sample (a third of a beat: 9600 / 3 units) */
+        uint32_t n = 0;
+        for (uint32_t i = 0; i < prox[0].count; i++) {
+            const entry_t *e = &prox[0].log[i];
+            if (e->kind != MD_EVENT_NOTE_ON) continue;
+            uint32_t bar = n / 7u, j = n % 7u, k = 0, seen = 0;
+            for (k = 0; k < 12u; k++) if (KEYS[bar / 2u % 4u][k] && seen++ == j) break;
+            uint64_t num = (uint64_t)(bar * 12u + k) * 60u * MD_SAMPLE_RATE;
+            CHECK(e->frame == (uint32_t)((num + 3u * bpm - 1u) / (3u * bpm)));
+            CHECK(e->key == KEYS[bar / 2u % 4u][k]);
+            if (++n == 56u) break;
+        }
+        printf("  12/8: %u attacks over eight bars on four chords' own lines, each on its triplet\n", n);
+        CHECK(n == 56u);
+    }
+    set.fx[0].how = MD_BAND_FX_TRIPLETS;
+    CHECK(md_band_build(&set, &bank, &chain, &report) == MD_OK);
+    static const uint16_t PULSE_KEYS[4] = {60, 60, 67, 65};
+    static const uint8_t OCTAVE_STEPS[5] = {2, 4, 6, 9, 11};
+    CHECK(bank.lock_count == 20);
+    for (uint32_t p = 0; p < 4; p++) {
+        const md_seq_pattern_t *fx = &bank.pattern[MD_BAND_FX][p];
+        CHECK(fx->meta.length == 12 && fx->meta.division == MD_DIV_8TH_T);
+        for (uint32_t k = 0; k < 12; k++)
+            CHECK(fx->step[k].payload == PULSE_KEYS[p] && fx->step[k].gate && fx->step[k].probability == 100);
+        for (uint32_t k = 0; k < 5; k++) {
+            const md_lock_t *lock = &bank.locks[p * 5u + k];
+            uint32_t step = (MD_BAND_FX * MD_PATTERNS_PER_TRACK + p) * MD_STEPS_PER_PATTERN + OCTAVE_STEPS[k];
+            CHECK(lock->step == step && lock->target == MD_FX_MOD_DEPTH && lock->value == 72);
+        }
+    }
+    set.off = MD_BAND_LAYER_BASS;
+    CHECK(md_band_build(&set, &bank, &chain, &report) == MD_OK);
+    CHECK(!bank.lock_count);
+    for (uint32_t p = 0; p < 4; p++) {
+        const md_seq_pattern_t *fx = &bank.pattern[MD_BAND_FX][p];
+        CHECK(fx->meta.length == 12 && fx->meta.division == MD_DIV_8TH_T);
+        for (uint32_t k = 0; k < 12; k++) CHECK(!fx->step[k].gate);
+    }
     return 0;
 }
 /* A layer that is off is silent and in time: its patterns keep their lengths. Bass and drums brought back by a bank
@@ -729,6 +807,7 @@ int main(void)
     RUN(voicings_and_phrases);
     RUN(own_sequences);
     RUN(backing);
+    RUN(triplet_lines);
     RUN(layers);
     RUN(bass_and_chords);
     RUN(drums);

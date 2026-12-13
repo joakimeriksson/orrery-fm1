@@ -71,8 +71,9 @@ static void chord(md_seq_pattern_t *p, const md_band_chord_t *c, uint8_t octave,
         if (k) t->flags = MD_STEP_TIE;  /* held across the link's bars: one attack */
     }
 }
-/* Mini Pops rebuild() (mp_engine.c) onto the v1 grid: an eighth-note machine step is two sixteenths,
- * a triplet-eighth step 8/3 thirty-seconds. Off-grid source times move to the nearest grid step. */
+/* Mini Pops rebuild() (mp_engine.c) onto the v1 grid: an eighth-note machine step is two sixteenths, a
+ * triplet-eighth step one eighth triplet (MD_DIV_8TH_T: as the machine plays it). Off-grid source times move to the
+ * nearest grid step. */
 typedef struct { uint32_t num, den; uint8_t division; } grid_t;
 static void place(md_seq_pattern_t *p, const grid_t *g, uint32_t voice, uint32_t pos100, md_band_report_t *r)
 {
@@ -82,8 +83,8 @@ static void place(md_seq_pattern_t *p, const grid_t *g, uint32_t voice, uint32_t
     uint32_t diff = exact > scaled ? exact - scaled : scaled - exact;
     if (diff) {
         r->drum_moved++;
-        /* in quarters: one grid step is 1/4 (sixteenth) or 1/8 (thirty-second) of a quarter */
-        uint32_t quarter_steps = g->division == MD_DIV_16TH ? 4u : 8u;
+        /* in quarters: one grid step is 1/4 (sixteenth), 1/3 (eighth triplet) or 1/8 (thirty-second) of a quarter */
+        uint32_t quarter_steps = g->division == MD_DIV_16TH ? 4u : g->division == MD_DIV_8TH_T ? 3u : 8u;
         uint32_t unit = 100u * g->den * quarter_steps;
         uint32_t permille = (diff * 1000u + unit - 1u) / unit;   /* rounded up: never understate */
         if (permille > r->drum_error_permille) r->drum_error_permille = (uint16_t)permille;
@@ -113,14 +114,14 @@ static void drums(md_seq_pattern_t *p, const md_band_settings_t *s, md_band_repo
         }
     /* div 2: machine step = eighth = 2 sixteenths, or 4 thirty-seconds when a key has hits off the
      * sixteenth grid (the late triplet eighths of Swing and Latin Swing: the finer grid halves their
-     * error and 16 x 4 still fits 64 steps); div 3: triplet eighth = 8/3 thirty-seconds */
+     * error and 16 x 4 still fits 64 steps); div 3: triplet eighth = one eighth triplet, exact */
     uint32_t fine = 0;
     for (uint32_t k = 0; k < MP_KEYS; k++)
         if (s->rhythm_keys >> k & 1u) {
             const mp_rhythm_t *rh = mp_rhythm(s->rhythm_section, k);
             for (uint32_t i = 0; i < rh->n; i++) fine |= MP_HITS[rh->first + i].pos100 % 50u != 0u;
         }
-    grid_t g = div == 3 ? (grid_t){8u, 3u, MD_DIV_32ND} : fine ? (grid_t){4u, 1u, MD_DIV_32ND} : (grid_t){2u, 1u, MD_DIV_16TH};
+    grid_t g = div == 3 ? (grid_t){1u, 1u, MD_DIV_8TH_T} : fine ? (grid_t){4u, 1u, MD_DIV_32ND} : (grid_t){2u, 1u, MD_DIV_16TH};
     uint32_t length = (len * g.num + g.den / 2u) / g.den;
     empty(p, MD_PATTERN_DRUM, (uint8_t)length, g.division);
     for (uint32_t k = 0; k < MP_KEYS; k++)
@@ -312,7 +313,7 @@ int md_band_role_interval(uint32_t kind, uint32_t role)
 int md_band_bass_key(uint32_t root, uint32_t kind, uint32_t role)
 {
     int iv = md_band_role_interval(kind, role);
-    return iv < 0 ? -1 : 29 + (int)((root % 12u + 7u) % 12u) + iv;   /* the root between F1 and E2 */
+    return iv < 0 ? -1 : 29 + (int)((root % 12u + 7u) % 12u) + iv - (role & MD_BAND_ROLE_DOWN ? 12 : 0);   /* the root between F1 and E2 */
 }
 uint8_t md_band_role_of(uint32_t kind, uint32_t semitones)
 {
@@ -326,7 +327,7 @@ uint8_t md_band_role_of(uint32_t kind, uint32_t semitones)
 int md_band_role_valid(uint32_t step)
 {
     uint32_t v = step & MD_BAND_ROLE_MASK;
-    return step < 256u && !(step & 0x20u) && (v < MD_BAND_ROLES || v >= MD_BAND_ROLE_SEMI);
+    return step < 256u && (v < MD_BAND_ROLES || v >= MD_BAND_ROLE_SEMI) && (v || !(step & MD_BAND_ROLE_DOWN));
 }
 static void backing(const md_band_settings_t *s, md_seq_bank_t *b, md_band_chain_t *c, md_band_report_t *r)
 {
@@ -345,11 +346,12 @@ static void backing(const md_band_settings_t *s, md_seq_bank_t *b, md_band_chain
             ch->step[k] = (md_step_t){.payload = voiced(root, root - (s->chord[i].root % 12u + 7u) % 12u, CHORD_QUALITY[s->chord[i].kind]),
                                       .velocity = 80, .gate = 100, .probability = 100};
         }
-        uint32_t steps = s->bass_steps == 8u ? 8u : MD_BAND_BASS_STEPS;
-        empty(bs, MD_PATTERN_MONO, (uint8_t)steps, MD_DIV_16TH);
-        if (s->bass_swing > 50u && s->bass_swing <= 75u) bs->meta.swing = s->bass_swing;
+        uint32_t steps = s->bass_steps[p] == 8u || s->bass_steps[p] == 12u ? s->bass_steps[p] : MD_BAND_BASS_STEPS;
+        const uint8_t *line = s->bass_role[p];
+        empty(bs, MD_PATTERN_MONO, (uint8_t)steps, steps == 12u ? MD_DIV_8TH_T : MD_DIV_16TH);   /* (twelve: a bar of 12/8) */
+        if (steps != 12u && s->bass_swing > 50u && s->bass_swing <= 75u) bs->meta.swing = s->bass_swing;
         for (uint32_t k = 0; k < steps; k++) {
-            uint8_t v = s->bass_role[k], before = s->bass_role[(k + steps - 1u) % steps];
+            uint8_t v = line[k], before = line[(k + steps - 1u) % steps];
             int key = md_band_bass_key(s->chord[p].root, kind, v), was = md_band_bass_key(s->chord[p].root, kind, before);
             md_step_t *t = &bs->step[k];
             if (key < 0) continue;
@@ -363,7 +365,26 @@ static void backing(const md_band_settings_t *s, md_seq_bank_t *b, md_band_chain
         if (p == 0) drums(&b->pattern[MD_BAND_DRUMS][0], s, r);
         else b->pattern[MD_BAND_DRUMS][p] = b->pattern[MD_BAND_DRUMS][0];
     }
-    {   /* the effect sequence as BAND's: one eight-bar pattern under the chords */
+    if (s->fx[0].how == MD_BAND_FX_TRIPLETS) {
+        /* Share the bass's bar launches and section entrances. A bass rest between notes
+         * leaves the pulse going, while a section with the bass layer off leaves only the wind. */
+        const uint16_t octave_steps = (1u << 2) | (1u << 4) | (1u << 6) | (1u << 9) | (1u << 11);
+        for (uint32_t p = 0; p < MD_PATTERNS_PER_TRACK; p++) {
+            md_seq_pattern_t *fx = &b->pattern[MD_BAND_FX][p];
+            empty(fx, MD_PATTERN_MONO, 12, MD_DIV_8TH_T);
+            if ((s->off & MD_BAND_LAYER_BASS) || s->chord[p].kind == MD_BAND_CHORD_NONE) continue;
+            uint16_t note = (uint16_t)(60u + s->chord[p].root % 12u);
+            for (uint32_t k = 0; k < 12u; k++) {
+                uint32_t octave = octave_steps >> k & 1u;
+                fx->step[k] = (md_step_t){.payload = note, .velocity = (uint8_t)(octave ? 110 : 90),
+                                          .gate = 40, .probability = 100};
+                if (octave)
+                    b->locks[b->lock_count++] = (md_lock_t){
+                        .step = (uint16_t)((MD_BAND_FX * MD_PATTERNS_PER_TRACK + p) * MD_STEPS_PER_PATTERN + k),
+                        .target = MD_FX_MOD_DEPTH, .value = 72};
+            }
+        }
+    } else {   /* the effect sequence as BAND's: one eight-bar pattern under the chords */
         md_seq_pattern_t *fx = &b->pattern[MD_BAND_FX][0];
         uint8_t lock[64] = {0};
         empty(fx, MD_PATTERN_MONO, 64, MD_DIV_8TH);

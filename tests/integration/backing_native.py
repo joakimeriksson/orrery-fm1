@@ -154,14 +154,15 @@ def bass_line():
             _, text, _ = play(0, 2, -1, "", {"ORRERY_RECORD": str(d / "old")}, verbose=True)
             check(boxes(text) == factory and last_text(text, 122, 78) == "55", f"a record from before ({name}): the factory's line and gate")
         wild = bytearray(b)
-        wild[SET + 2], wild[SET + 3], wild[SET + 4], wild[GATE], wild[SET + 20] = 6, 0x21, 0x47, 250, 99
+        wild[SET + 2], wild[SET + 3], wild[SET + 4], wild[GATE], wild[SET + 20] = 6, 0x20, 0x47, 250, 99   # (0x20: DOWN with no note)
         (d / "wild").write_bytes(wild)
         _, text, _ = play(0, 2, -1, "", {"ORRERY_RECORD": str(d / "wild"), "ORRERY_RECORD_OUT": str(d / "back")}, verbose=True)
         check(boxes(text)[:5] == ["A1", "B1", "-", "-", "-"] and last_text(text, 122, 78) == "55",
               f"steps that are none in a record are rests, a gate out of range the factory's {boxes(text)[:5]}")
-        # the keyboard an octave down gives the same notes: the first key of the root is the root
+        # the keyboard an octave down gives the same notes: the first key of the root is the root; a key left of it is
+        # under the root
         _, text, _ = play(5, 3, -1, to_page + ",500:b0,600:k4,650:k4^,700:k16,750:k16^,800:k0,850:k0^", verbose=True)
-        check(boxes(text)[:3] == ["A1", "A2", "F2"], f"OCT- changes nothing: the first A, the A over it, the F under it as the sixth {boxes(text)[:3]}")
+        check(boxes(text)[:3] == ["A1", "A2", "F1"], f"OCT- changes nothing: the first A, the A over it, the F left of it under it {boxes(text)[:3]}")
         # NOTE by the knob: a semitone a click, a tone of the chord by its name, under the root a rest
         _, text, _ = play(5, 3, -1, to_page + ",600:e2:3,2000:e0:0", verbose=True)
         a = last_text(text, 4, 174)
@@ -231,7 +232,7 @@ def smk37():
     # the outer keys on the bass line's page: the C under the first key (the third of A MIN9), the G# over the last
     to_page = "400:b11,450:b11"
     _, text, _ = play(5, 3, -1, to_page + ",600:m903C64,650:m803C00,700:m905C64,750:m805C00", SMK, verbose=True)
-    check(boxes(text)[:3] == ["C2", "G#3", "G2"], f"an SMK-37's outer keys write steps: {boxes(text)[:3]}")
+    check(boxes(text)[:3] == ["C1", "G#3", "G2"], f"an SMK-37's outer keys write steps (the one under the root under it): {boxes(text)[:3]}")
     bass, _, _ = play(5, 6, 0, to_page + ",2200:m903C64,2700:m803C00", SMK)
     check(max(bass[225:265]) > 500 and max(bass[500:]) < 10, f"and are heard on the bass while held ({max(bass[225:265]):.0f}; {max(bass[500:]):.0f} two seconds after)")
     _, text, _ = play(5, 3, -1, to_page + ",600:m903C64,650:m803C00", verbose=True)
@@ -247,7 +248,7 @@ def studio():
     print("two bass patterns, their length, copy and undo (setup 6, stopped)")
     _, text, _ = play(5, 3, -1, to_steps + ",600:e1:1,2200:e0:0", verbose=True)
     check(last_text(text, 4, 24) == "BASS B" and boxes(text) == ["-"] * 16, "ALGORITHM: pattern B, empty")
-    _, text, _ = play(5, 3, -1, to_steps + f",600:e1:1,700:{OCT_UP},800:e5:-1,900:e0:9,2200:e0:0", verbose=True)
+    _, text, _ = play(5, 3, -1, to_steps + f",600:e1:1,700:{OCT_UP},800:e5:-2,900:e0:9,2200:e0:0", verbose=True)   # (16, 12, 8)
     check(boxes(text) == factory and last_text(text, 181, 78) == "8" and last_text(text, 4, 174).startswith("STEP 2:"),
           f"OCT+ copies A into it; STEPS 8: the cursor goes round the eight ({last_text(text, 4, 174)})")
     _, text, _ = play(5, 5, -1, to_steps + f",600:k6,650:k6^,700:k6,750:k6^,3000:{OCT_DN},4200:e0:0", verbose=True)
@@ -383,7 +384,8 @@ def main():
     for part, name in ((0, "bass"), (3, "drums")):
         rms, _, _ = play(5, 14, part, script)
         runs = sounding(rms, 40)
-        ok = len(runs) == 2 and runs[0][0] <= 520 and 4300 <= runs[0][1] <= 4900 and 8490 <= runs[1][0] <= 8510
+        # (Slow Rock's last triplet is where the machine plays it, 3.67 beats in: its ring ends a little after 4900)
+        ok = len(runs) == 2 and runs[0][0] <= 520 and 4300 <= runs[0][1] <= 4950 and 8490 <= runs[1][0] <= 8510
         check(ok, f"{name}: sounding {runs} (out from the line at 4500, back on the one at 8500)")
     rms, text, _ = play(5, 14, 2, script, verbose=True)
     runs = sounding(rms, 40)

@@ -50,6 +50,8 @@ typedef struct { uint8_t root, kind; } md_band_chord_t;   /* root 0..11, kind MD
  *           fx_gestures), so md_band_build leaves the event out
  * Two events on one eighth: the first in the list plays. An event on a step of AMBIENT's run takes the step. */
 enum { MD_BAND_FX_ONCE, MD_BAND_FX_UP, MD_BAND_FX_DOWN, MD_BAND_FX_ARC, MD_BAND_FX_SPARKLE, MD_BAND_FX_HOWS };
+/* The first event's how value can select the backing's generated triplet pulse. */
+#define MD_BAND_FX_TRIPLETS MD_BAND_FX_HOWS
 #define MD_BAND_FX_EVENTS 16u
 #define MD_BAND_FX_DEGREES 15u
 #define MD_BAND_FX_SPAN 128u
@@ -65,14 +67,18 @@ typedef struct { uint8_t at, sound, degree, chance, how; } md_band_fx_event_t;
  * seventh of a minor chord, a suspended one or a fifth is the minor seventh, of a major triad or an ADD9 the sixth
  * (a triad says nothing of its seventh, and the sixth is in the key of both).
  * A step that is no tone of the chord (a passing note a player wrote) is kept as semitones over the root, 0 .. 23:
- * it moves with the root and is the same on every kind of chord (MD_BAND_ROLE_SEMI + the semitones). */
+ * it moves with the root and is the same on every kind of chord (MD_BAND_ROLE_SEMI + the semitones).
+ * MD_BAND_ROLE_DOWN puts either an octave lower: a line that falls under its root (C, B flat, G under C minor).
+ * Each chord plays a line of its own (bass_role[k]: the module gives one of its four patterns to each), of eight
+ * sixteenths (half a bar, twice), twelve eighth triplets (a bar of 12/8: the swing of a rhythm in three) or sixteen. */
 enum { MD_BAND_SCENE_BAND, MD_BAND_SCENE_AMBIENT, MD_BAND_SCENE_BACKING, MD_BAND_SCENES };
 #define MD_BAND_BACKING_CHORDS 4u
 #define MD_BAND_BASS_STEPS 16u
 enum { MD_BAND_ROLE_REST, MD_BAND_ROLE_ROOT, MD_BAND_ROLE_THIRD, MD_BAND_ROLE_FIFTH, MD_BAND_ROLE_SEVENTH, MD_BAND_ROLE_OCTAVE,
        MD_BAND_ROLES };
 #define MD_BAND_ROLE_SEMI 8u                       /* 8 .. 31: that many semitones over the root, less 8 */
-#define MD_BAND_ROLE_MASK 31u                      /* (0x20 is not used: 0) */
+#define MD_BAND_ROLE_MASK 31u
+#define MD_BAND_ROLE_DOWN 0x20u                    /* an octave lower */
 #define MD_BAND_ROLE_TIE 0x40u                     /* held on from the step before (another key: slid to) */
 #define MD_BAND_ROLE_ACCENT 0x80u
 /* The layers a scene of any kind can play without (md_band_settings_t.off): a layer that is off keeps its place in
@@ -102,10 +108,12 @@ typedef struct {
     uint8_t seq[MD_BAND_SEQS][MD_BAND_SEQ_STEPS];
     md_band_fx_event_t fx[MD_BAND_FX_EVENTS];   /* the effect sequence (every scene) */
     uint8_t off;                       /* MD_BAND_LAYER_* bits: the layers that are silent (0: all play) */
-    uint8_t bass_role[MD_BAND_BASS_STEPS];   /* BACKING: the bass line, a role a sixteenth with its TIE and ACCENT bits */
-    uint8_t bass_gate;                 /* BACKING: a bass note's length, percent of a sixteenth, 10..100 (else 50) */
-    uint8_t bass_steps;                /* BACKING: the line's length, 8 (half a bar, twice a bar) or 16 (else 16) */
-    uint8_t bass_swing;                /* BACKING: the line's swing, 50 (straight) .. 75 percent (else 50) */
+    uint8_t bass_role[MD_BAND_BACKING_CHORDS][MD_BAND_BASS_STEPS];   /* BACKING: chord k's bass line, a role a step with
+                                        * its TIE, ACCENT and DOWN bits */
+    uint8_t bass_gate;                 /* BACKING: a bass note's length, percent of a step, 10..100 (else 50) */
+    uint8_t bass_steps[MD_BAND_BACKING_CHORDS];   /* BACKING: chord k's line: 8 sixteenths (half a bar, twice a bar),
+                                        * 12 eighth triplets (a bar) or 16 sixteenths (else 16) */
+    uint8_t bass_swing;                /* BACKING: a line of sixteenths' swing, 50 (straight) .. 75 percent (else 50) */
     uint8_t chord_bars;                /* BACKING: bars a chord, 1 or 2 (else 2) */
 } md_band_settings_t;
 

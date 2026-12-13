@@ -46,7 +46,7 @@ typedef struct {
     uint32_t lin,up_k,down_k;
     uint32_t step_len,step_on,step_count;      /* TWITTER, BLEEPS: a step's samples, its sounding part, what is left */
     int32_t step_q16,glide,glide_k,gate;       /* the step's pitch, the chirp's rise, the gate (smoothed) */
-    int32_t svf_g,makeup,roll,roll_target;     /* the noise recipes' filter, THUNDER's level and its rolling */
+    int32_t svf_g,makeup,roll,roll_target;     /* noise filter and roll; ZAP uses makeup and roll_target for harmonics */
     int32_t pan,pan_move,gain_l,gain_r;        /* the place (0 left .. 32768 right), its travel, the two gains (Q15) */
     uint16_t gain_q15,peak_q15;                /* (peak: where the swell ends, of the length) */
     uint8_t recipe,tone,resonance,mod_depth,active,held,releasing,shaped,rising,rest;
