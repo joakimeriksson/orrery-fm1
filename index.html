@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ORRERY: a band in one module for the FM-1</title>
-<meta name="description" content="ORRERY 2.0 for fm1-dock on the FM-1 and the SMK-37: a string ensemble, a lead, a bass, a rhythm machine, an effects box, an echo and a hall, playing together. Sixteen scenes, and backings you write on the device.">
-<meta property="og:title" content="ORRERY 2.0: a band in one module for the FM-1">
+<meta name="description" content="ORRERY 2.1 for fm1-dock on the FM-1 and the SMK-37: a string ensemble, a lead, a bass, a rhythm machine, an effects box, an echo and a hall, playing together. Sixteen scenes, and backings you write on the device.">
+<meta property="og:title" content="ORRERY 2.1: a band in one module for the FM-1">
 <meta property="og:description" content="The sound of 1976, fifty years on. Sixteen scenes to play a lead over, and backings you write on the device.">
 <meta property="og:image" content="media/orrery-short.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,12 +20,13 @@
 <header class="head">
   <div>
     <h1>ORRERY</h1>
-    <p class="version">2.0, the sound of 1976, fifty years on</p>
+    <p class="version">2.1, the sound of 1976, fifty years on</p>
     <p class="what">A band in one module for the FM-1 and the SMK-37. Press PLAY and the strings, the bass, the rhythm machine and the effects go round by themselves. The keys are yours.</p>
     <div class="ways">
-      <a class="get" href="https://github.com/joakimeriksson/orrery-fm1/releases/download/v2.0.0/orrery-2.0.0.dock">Download ORRERY 2.0<small>224 KiB, for fm1-dock</small></a>
+      <a class="get" href="https://github.com/joakimeriksson/orrery-fm1/releases/download/v2.1.0/orrery-2.1.0.dock">Download ORRERY 2.1<small>232 KiB, for fm1-dock</small></a>
       <a href="manual.html">Read the manual</a>
       <a href="#install">How to install it</a>
+      <a href="#part-iv">Part IV scene download</a>
     </div>
   </div>
   <!-- the orrery: every part on its own ring round the one clock they share; the lead's is the player's -->
@@ -158,21 +159,32 @@
   </table>
 </section>
 
+<section id="part-iv">
+  <h2>Part IV play-along scene</h2>
+  <p>Load the backing on an FM-1 or SMK-37 running ORRERY 2.1. The strings, bass, drums and triplet pulse are set up for you. Play the lead on the keys.</p>
+  <p><a class="get" href="https://github.com/joakimeriksson/orrery-fm1/releases/download/v2.1.0/oxygene-iv.orrery">Download the Part IV scene<small>oxygene-iv.orrery</small></a></p>
+  <ol class="steps">
+    <li>Connect the instrument over USB, select ORRERY and stop playback.</li>
+    <li>From a copy of the <a href="https://github.com/joakimeriksson/fm1-dock">fm1-dock repository</a>, send the download with <code>uv run --with python-rtmidi tools/dock.py send /path/to/oxygene-iv.orrery</code>. Use the path to your downloaded file.</li>
+    <li>Press PLAY on the FM-1 or SEQ PLAY on the SMK-37. Press SAVE only if you want to keep the scene in slot 16 and replace any arrangement saved there.</li>
+  </ol>
+</section>
+
 <section id="install">
   <h2>Install it</h2>
   <p>ORRERY is a module for <a href="https://joakimeriksson.github.io/fm1-dock/">fm1-dock</a>, the firmware that holds many synths on one FM-1. You need fm1-dock 0.8 or later with its second core on.</p>
   <ol class="steps">
     <li>If an older ORRERY is on the unit, delete it first. Deploying over a module that is there has crashed the dock.</li>
-    <li>Add <code>orrery-2.0.0.dock</code> from fm1-dock's page (your own module, over USB), or run <code>tools/dock.py deploy orrery-2.0.0.dock</code> from an fm1-dock checkout.</li>
+    <li>Add <code>orrery-2.1.0.dock</code> from fm1-dock's page (your own module, over USB), or run <code>tools/dock.py deploy orrery-2.1.0.dock</code> from an fm1-dock checkout.</li>
     <li>Hold HOME for fm1-dock's list, turn PRESETS to ORRERY and press HOME again. Then PRESETS picks a scene, and PLAY starts it.</li>
   </ol>
-  <p class="stands">Where it stands: its tests pass, every scene plays a minute in the emulator without an overrun, and it runs on an FM-1 with fm1-dock 1.1.0. What a block costs on a device while it plays has not been measured yet, and nothing has been tried on a real SMK-37. What an earlier ORRERY saved is not read by this one.</p>
+  <p class="stands">The SMK-37 pad clock requires fm1-dock 1.1.3 or later. See the release notes for the firmware changes and the manual for the live controls.</p>
 </section>
 
 </main>
 <footer>
   <div class="wrap">
-    <p><a href="manual.html">The manual</a>, <a href="https://github.com/joakimeriksson/orrery-fm1/releases/tag/v2.0.0">the release notes</a> and <a href="https://github.com/joakimeriksson/orrery-fm1">the source</a> (GPL-3.0-only).</p>
+    <p><a href="manual.html">The manual</a>, <a href="https://github.com/joakimeriksson/orrery-fm1/releases/tag/v2.1.0">the release notes</a> and <a href="https://github.com/joakimeriksson/orrery-fm1">the source</a> (GPL-3.0-only).</p>
     <p>By Joakim Eriksson. The string ensemble, the 2600 and the rhythm machine are fm1-dock's engines; the pads' engine is ported from Caravel. Who made what is in the repository's LICENSING.md. The instruments' names belong to their makers and are used to say what is modelled. Every note and sound here is ORRERY's own; it is not affiliated with or endorsed by the artist who inspired it.</p>
   </div>
 </footer>

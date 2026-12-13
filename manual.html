@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ORRERY: the manual</title>
-<meta name="description" content="The manual of ORRERY 2.0, a band in one module for fm1-dock on the FM-1 and the SMK-37.">
+<meta name="description" content="The manual of ORRERY 2.1, a band in one module for fm1-dock on the FM-1 and the SMK-37.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Michroma&display=swap" rel="stylesheet">
@@ -14,7 +14,7 @@
 <body>
 <div class="wrap">
 <nav class="top"><a class="name" href="./">ORRERY</a><a href="./#hear">Hear it</a><a href="./#install">Install it</a>
-<a href="https://github.com/joakimeriksson/orrery-fm1/releases/tag/v2.0.0">Download 2.0</a></nav>
+<a href="https://github.com/joakimeriksson/orrery-fm1/releases/tag/v2.1.0">Download 2.1</a></nav>
 <article class="manual">
 <h1 id="orrery-the-manual">ORRERY: the manual</h1>
 <p>ORRERY is a small band in one module: strings, a lead, a bass, drums and a box of background effects, with an echo
@@ -483,7 +483,7 @@ MIX.</p>
 <tbody>
 <tr>
 <td>ALGORITHM</td>
-<td>the sound: one of a hundred, numbered on the screen (0/99 SOFT LEAD)</td>
+<td>the sound, numbered 0 to 100. The list wraps in both directions</td>
 </tr>
 <tr>
 <td>SELECT</td>
@@ -507,9 +507,9 @@ MIX.</p>
 </tr>
 </tbody>
 </table>
-<p>The hundred sounds are four instruments in one list (all named in <a href="#the-lead-sounds">the lists</a>):</p>
+<p>The sounds are grouped by instrument (all named in <a href="#the-lead-sounds">the lists</a>):</p>
 <ul>
-<li><strong>0 SOFT LEAD</strong> and <strong>2 .. 11</strong>: the ARP 2600. CUTOFF, RESO and GLIDE work on these.</li>
+<li><strong>0 SOFT LEAD</strong>, <strong>2 .. 11</strong>, and <strong>100 SWELL LEAD</strong> use the ARP 2600. CUTOFF, RESO and GLIDE work on these.</li>
 <li><strong>1 LASER HARP</strong> and <strong>12 .. 90</strong>: the Synthex's own sounds. They take only LEVEL: the other three knobs do nothing.</li>
 <li><strong>91 .. 99</strong>: the harmonic voice (plucks, bells, pipes, a combo organ). Also LEVEL only.</li>
 </ul>
@@ -733,7 +733,7 @@ and Rock 2 held together this way (lever B, keys 6 and 7); lever A on the same t
 </tr>
 <tr>
 <td>KNOB4</td>
-<td>STRINGS: their level</td>
+<td>STRINGS: their level. In a BACKING scene: BASS, the pattern this chord's bass plays, A to D (the strings' level is on FX's MIX page)</td>
 </tr>
 <tr>
 <td>REC</td>
@@ -804,11 +804,14 @@ note at a time (the ARP 2600's) is shared between the sequence and your keys; th
 play both.</p>
 <h2 id="the-bass-of-a-backing-seq-twice">The bass of a backing (SEQ twice)</h2>
 <p><img alt="A backing's bass page" src="docs/manual/bassline.png" /></p>
-<p>A BACKING scene's bass plays a pattern of sixteen steps (a bar) or eight (half a bar), round and round, on whatever
-chord is sounding. There are two patterns, <strong>A</strong> and <strong>B</strong>; the factory's line is A, and B is empty until you write
-or copy into it. Which one plays is the section's choice (MAIN plays A unless you say otherwise).</p>
+<p>A BACKING scene's bass plays a pattern of sixteen steps (a bar of sixteenths), twelve (a bar of eighth triplets:
+12/8) or eight (half a bar), round and round, on whatever chord is sounding. There are four patterns, <strong>A</strong> to
+<strong>D</strong>; the factory's line is A, and the others are empty until you write or copy into them. Each chord plays the
+one its BASS on the CHORDS page names (A unless you say otherwise), so a figure can be written for one chord and
+another for the next. A section can swap A and B (its fifth white key).</p>
 <p><strong>To write one:</strong> press the keys. Each key writes its note at the blue box and moves on to the next step; <strong>ARP</strong>
-writes a rest. You can do it while the scene plays: a step you write is heard the next time the pattern comes to
+writes a rest. <strong>Hold a key and press ARP</strong>: the step after it is the same note held on (a tie, shown as =);
+ARP again while the key is still down, another. You can do it while the scene plays: a step you write is heard the next time the pattern comes to
 it, and nothing else stops. With the scene stopped, each key you press is heard on the bass.</p>
 <p><strong>To play it in:</strong> press <strong>REC</strong> (it lights), then PLAY. Now a key is written where the bar is at that moment, to
 the nearest step, and the cursor stays where it was. What was on the other steps stays. REC again ends it.</p>
@@ -818,8 +821,9 @@ over A MIN9 and it is kept as the fifth, so it is a C when F MAJ7 plays. A note 
 A MIN9) is kept as so many semitones over the root, and moves with the root. The line under the boxes says which:
 <code>5TH OF A MIN9</code>, or <code>+2 OVER A MIN9</code>.</p>
 <p><strong>Which key is which.</strong> Counting from the left of the keyboard, the first key of the chord's root is the root, at
-the bass's own pitch. The keys to its right go up two octaves from there. The keys to its left are the same notes
-as the keys an octave to their right.</p>
+the bass's own pitch. The keys to its right go up two octaves from there. The keys to its left are under the root:
+the B flat and the G left of C are the B flat and the G under it (<code>5TH UNDER C MIN</code>, <code>-2 UNDER C MIN</code>), and they
+move with the chord as the notes over it do.</p>
 <table>
 <thead>
 <tr>
@@ -842,11 +846,11 @@ as the keys an octave to their right.</p>
 </tr>
 <tr>
 <td>ALGORITHM</td>
-<td>the pattern: A or B. The page's name says which</td>
+<td>the pattern: A to D. The page's name says which; it shows a chord that plays it</td>
 </tr>
 <tr>
 <td>KNOB1</td>
-<td>NOTE: the step's note, a semitone a click. One click under the root is a rest</td>
+<td>NOTE: the step's note, a semitone a click. One click under the root is a rest; further down, the octave under the root</td>
 </tr>
 <tr>
 <td>KNOB2</td>
@@ -854,11 +858,11 @@ as the keys an octave to their right.</p>
 </tr>
 <tr>
 <td>KNOB3</td>
-<td>GATE: how long the bass's notes last, 10 to 100 percent of a step. One value for both patterns</td>
+<td>GATE: how long the bass's notes last, 10 to 100 percent of a step. One value for all four patterns</td>
 </tr>
 <tr>
 <td>KNOB4</td>
-<td>STEPS: 16 or 8. An eight-step pattern plays twice a bar; its other eight steps are kept, dimmed</td>
+<td>STEPS: 8, 12 or 16. Twelve are eighth triplets, laid out on the page a beat (three) at a time; SWING is for sixteen. An eight-step pattern plays twice a bar; steps past the length are kept, dimmed</td>
 </tr>
 <tr>
 <td>OCT−</td>
@@ -866,7 +870,7 @@ as the keys an octave to their right.</p>
 </tr>
 <tr>
 <td>OCT+</td>
-<td>copy the other pattern into this one</td>
+<td>copy A into this pattern (on A: B), with its length</td>
 </tr>
 <tr>
 <td>REC</td>
@@ -901,7 +905,11 @@ keys from the left switch its parts in and out:</p>
 </tr>
 <tr>
 <td>5</td>
-<td>the bass's pattern: A or B</td>
+<td>the bass's pattern: as the chords say, or A and B swapped</td>
+</tr>
+<tr>
+<td>6</td>
+<td>HOLD: the section stays on the first chord, with its pattern, instead of going round the four</td>
 </tr>
 <tr>
 <td>7</td>
@@ -915,7 +923,8 @@ factory's. What you change in the section that is playing is heard at once.</p>
 <p><strong>The order.</strong> A row of up to eight entries, each a section and how many times it goes round the chords:
 <code>I1 M4 L2 M2 O1</code> is INTRO once, MAIN four times, LIFT twice, MAIN twice, OUTRO once, and then from the start
 again. KNOB2 moves along the entries, KNOB3 sets an entry's section (or "-": the first "-" ends the order), KNOB4
-how many times, 1 to 16. <strong>ALGORITHM</strong> switches the order on and off. On, PLAY starts with its first entry and the
+how many times, 1 to 16. A held section counts in chords' lengths, not rounds: with two bars a chord, <code>I1 M3</code> holding
+both is two bars of INTRO and six of MAIN, and the LIFT after them starts on the first chord. <strong>ALGORITHM</strong> switches the order on and off. On, PLAY starts with its first entry and the
 sections change by themselves on the bar line; the orange box is the entry playing. Ask for a section by hand
 (the PLAY page, an SMK-37's pads or &lt; and &gt;) and the order waits until the next PLAY.</p>
 <table>
@@ -970,6 +979,42 @@ sections change by themselves on the bar line; the orange box is the entry playi
 <li><strong>SAVE</strong>.</li>
 </ol>
 <p>Any of the other backings (6 to 10, and 15) can be changed the same way: a factory scene is where you start from.</p>
+<p><strong>An example in 12/8: the opening of Oxygène IV (1976).</strong> The following steps recreate the opening from BLANK.
+<code>tools/part_iv.py</code> contains the panel sequence used by the native playback test.</p>
+<ol>
+<li><strong>SEQ</strong>, <strong>REC</strong>: C minor (C, E flat, G), SELECT, C minor again, SELECT, G minor, SELECT, F. <strong>REC</strong>. KNOB3 one
+   click up: the strings an octave higher.</li>
+<li>Still on CHORDS: KNOB4 (BASS) of F to <strong>C</strong>, of G minor to <strong>B</strong>. The C minors keep A.</li>
+<li><strong>SEQ</strong>: the bass. KNOB4 one click down: <strong>12</strong> steps. Pattern A, over C minor: C held for two (C, then ARP with
+   it still down), C, B flat held for two, C held for three, G, B flat held for two, G. The B flat and the G are
+   the keys left of the first C. KNOB3 (GATE) to 75.</li>
+<li><strong>ALGORITHM</strong> to B, 12 steps: D held, D, C held, D held for three, D, C held, B flat: the G minor over its D.
+   <strong>ALGORITHM</strong> to C, 12 steps, over F: the F an octave up held, F, E flat held, C held for three, F, E flat held, C.</li>
+<li><strong>LFO</strong>, <strong>OCT+</strong> (lever B), then <strong>D</strong> for <strong>SLOW ROCK</strong>. Switch off <strong>HIGH</strong> with the upper B flat to mute its cowbell. Turn on
+   tambourine (<strong>F sharp</strong>) and quijada (<strong>B flat</strong>), set BALANCE to <strong>60</strong> and EXTRAS to <strong>30</strong>, and bring
+   the drums' LEVEL to <strong>75</strong>. KNOB1: tempo <strong>126</strong> (a beat is the 12/8's dotted quarter). <strong>ENV</strong>: TWIN SAWS for the bass.</li>
+<li><strong>EDIT</strong> opens STRINGS. Turn up the phaser and set ATTACK to <strong>91</strong>. Press <strong>FX</strong> to open MIX and set
+   STRINGS to <strong>55</strong>. Press <strong>FX</strong> again to open PARTS. Set WIND to <strong>20</strong>, COLOUR to <strong>35</strong>, and FX BOX
+   to <strong>40</strong>. Hold <strong>FX</strong> and turn <strong>KNOB4</strong> to bring the box's phaser to <strong>2</strong>.
+   Press <strong>FX</strong> again and select <strong>TRIPLETS</strong>. It repeats C4 in triplets with the bass in MAIN and follows the
+   chord roots in LIFT. The opening two bars have only the wind.</li>
+<li><strong>SEQ</strong> to SECTIONS. INTRO: the strings out, <strong>HOLD</strong> (the sixth white key), leaving the effects layer. MAIN: the
+   strings out, HOLD: the bass and drums. LIFT: turn the section's extra tambourine off and set ENERGY to 0.
+   The order is <code>I1 M3 L16</code>, ALGORITHM on.</li>
+<li><strong>GLO</strong>. Turn ALGORITHM one click left from SOFT LEAD to <strong>100 SWELL LEAD</strong>. Its two slightly detuned saws swell
+   as the filter and amplifier envelopes open. <strong>OCT−</strong>, <strong>SAVE</strong>. <strong>PLAY</strong>: two bars of wind, six of bass and drums, and at bar 9 the strings and the
+   four chords. The tune is yours: C, G, E flat, G, C (twice), B flat, A, G, A, D, then A, G, F, C, twice.</li>
+</ol>
+<p><strong>Upload the Part IV scene over USB MIDI.</strong> Download <a href="https://github.com/joakimeriksson/orrery-fm1/releases/download/v2.1.0/oxygene-iv.orrery">oxygene-iv.orrery</a>
+for either the FM-1 or SMK-37. Connect the instrument over USB, select ORRERY 2.1 and stop playback.
+From the fm1-dock checkout, send the file using the path to your download.</p>
+<p><code>sh
+uv run --with python-rtmidi tools/dock.py send /path/to/oxygene-iv.orrery</code></p>
+<p>The upload opens a preview in slot <strong>16 BLANK</strong> on the LEAD page with <strong>100 SWELL LEAD</strong>. On the SMK-37,
+press <strong>SEQ PLAY</strong> between <strong>SEQ</strong> and <strong>SEQ REC</strong>. With <strong>OPTIONS → PADS</strong> set to <strong>NOTES</strong>, the far-right
+pad in the bottom row (pad <strong>8</strong>) also starts and stops the backing.
+The backing opens with two bars of wind. <strong>SAVE</strong> keeps the scene in slot 16 and replaces any previous saved
+arrangement there. Selecting another setup discards the preview.</p>
 <h2 id="song-seq-three-times">Song (SEQ three times)</h2>
 <p><img alt="The SONG page" src="docs/manual/song.png" /></p>
 <p>The song is the order your sequences play in: up to sixteen slots, each one sequence played through once, then round
@@ -1080,6 +1125,8 @@ sequence always lands on a bar line.</p>
 line across the screen is the time; each mark is an event, higher for a higher note, in its sound's colour.</p>
 <p>The quick way: <strong>ALGORITHM</strong> picks a ready pattern (DROPLETS, RAIN, BIRDS, STORM ... all in <a href="#the-effect-patterns">the lists</a>).
 It says YOURS once you change an event.</p>
+<p>In BACKING scenes, <strong>TRIPLETS</strong> pulses on the chord's root in the C4 octave, emphasizing the octave above it on
+triplet steps 3, 5, 7, 10 and 12. It enters with the bass layer and follows chord changes. Set its level on PARTS.</p>
 <p>To edit an event:</p>
 <table>
 <thead>
@@ -1159,6 +1206,8 @@ It says YOURS once you change an event.</p>
 <p>The bass and the drums never go to the echo.</p>
 <h2 id="fx-held-the-sweep-and-the-phasers">FX held: the sweep and the phasers</h2>
 <p>Hold <strong>FX</strong> and turn a knob, on any page. (If you turn nothing, letting go changes the page as usual.)</p>
+<p>On the <strong>SMK-37</strong>, hold the physical <strong>FX</strong> button and turn <strong>K5</strong>, the fifth knob from the left, to darken or
+open the entire mix. <strong>K6</strong> sets resonance. The LEAD and MIX screens show the shortcut.</p>
 <table>
 <thead>
 <tr>
@@ -1232,8 +1281,58 @@ names: fm1-dock's own SMK-37 page says which is which (K5 .. K8 are KNOB1 .. 4, 
 </tr>
 </tbody>
 </table>
-<p>A fader takes its value when you move it: after FADER BANK the first touch jumps to where the fader stands.</p>
-<p>The sixteen pads, the bottom row first:</p>
+<p>A fader takes its value when you move it: after FADER BANK the first touch jumps to where the fader stands.
+While a backing runs, ORRERY holds the LCD image to give the keyboard more time to handle input. The transport
+and section lights still update. Stop the backing to refresh the screen.
+With a Dock build that supports pad indicators, the first four pads in the top row show beats 1–4 during playback.
+The first beat is amber and the next three are blue. Pressing a pad still performs its usual action.</p>
+<p>While transport is running, the SMK-37's knobs use this layout on every page. Press <strong>KNOB BANK</strong> before starting
+to see the performance controls. Stop the transport to return to the page's editing controls.</p>
+<table>
+<thead>
+<tr>
+<th>Knob</th>
+<th>During playback</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>K1</td>
+<td>Output volume</td>
+</tr>
+<tr>
+<td>K2</td>
+<td>Master filter cutoff</td>
+</tr>
+<tr>
+<td>K3</td>
+<td>Master filter resonance</td>
+</tr>
+<tr>
+<td>K4</td>
+<td>Lead level</td>
+</tr>
+<tr>
+<td>K5</td>
+<td>Intensity</td>
+</tr>
+<tr>
+<td>K6</td>
+<td>Movement</td>
+</tr>
+<tr>
+<td>K7</td>
+<td>Brightness</td>
+</tr>
+<tr>
+<td>K8</td>
+<td>Space</td>
+</tr>
+</tbody>
+</table>
+<p>Hold <strong>FX</strong> to use the usual cutoff, resonance and phaser shortcuts on K5–K8. Use <strong>&lt;</strong> and <strong>&gt;</strong> for section
+changes, or the pads for sections and semitone transposition.</p>
+<p>With the Dock's <strong>OPTIONS → PADS</strong> set to <strong>NOTES</strong>, the sixteen pads work as follows, starting with the bottom row:</p>
 <table>
 <thead>
 <tr>
@@ -1366,6 +1465,11 @@ on the keys of the <a href="#parts-fx-twice">PARTS</a> page.</p>
 <td>91 .. 99</td>
 <td>HARMONIC PLUCK, HOLLOW PLUCK, GLASS BELLS, PIPES, BRIGHT REED, SOFT FLUTE, OCTAVE CHIME, NASAL LEAD, COMBO ORGAN</td>
 <td>harmonic voice</td>
+</tr>
+<tr>
+<td>100</td>
+<td>SWELL LEAD</td>
+<td>ARP 2600</td>
 </tr>
 </tbody>
 </table>
@@ -1639,11 +1743,13 @@ CASCADES, CITY, FROST, GONGS, SWEEPS.</p>
 <li><strong>Record what you play.</strong> Notes go in a step at a time.</li>
 <li><strong>The bass's SWEEP knob</strong> and <strong>the strings' COLOR switch</strong> are shown but do nothing yet.</li>
 <li><strong>A factory reset</strong> of a saved scene.</li>
-<li><strong>More than a bar of bass pattern in a backing</strong>, more than two patterns, or a length for each note: a pattern is
-  eight or sixteen steps, and one GATE serves both.</li>
+<li><strong>More than a bar of bass pattern in a backing</strong>, more than four patterns, or a length for each note: a pattern
+  is eight, twelve or sixteen steps, held notes are ties, and one GATE serves all four. A chord's two bars play its
+  pattern twice: a fill in its second bar cannot be written.</li>
 <li><strong>A second sequenced voice in a backing</strong> (an arpeggio beside the bass). The lead is live only there: sequences
   and a song of the lead's are for AMBIENT and BAND scenes, because a backing keeps its arrangement in their place.</li>
-<li><strong>A length for each chord, or more than four chords, in a backing.</strong> All four are one bar or all two. No
+<li><strong>A length for each chord, or more than four chords, in a backing.</strong> All four are one bar or all two (a held
+  section is the way to stay on one chord longer). No
   inversions: the strings choose the voicing that moves least.</li>
 <li><strong>Names for your own scenes</strong>, or more scenes than the sixteen. Yours are the factory's, changed.</li>
 <li><strong>Its own curves for the slow sweeps.</strong> MOVEMENT is how far the two built-in sweeps and the strings' swell go; the swell's four bars cannot be changed.</li>
