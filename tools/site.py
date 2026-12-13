@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""ORRERY's page, built into build/site: site/index.html and site/style.css as they are, MANUAL.md as manual.html
-with its pictures, and the three films of tools/tutorial_video.py (made first, into build/tutorial) with a still
-each. The page is published from the repository's gh-pages branch: build/site is that branch's whole content.
+"""Build the ORRERY site and its illustrated manual into build/site.
 
-    uv run --with markdown tools/site.py            (needs ffmpeg for the films' stills)
+    uv run --with markdown tools/site.py
 """
-import re, shutil, subprocess, sys
+import re
+import shutil
 from pathlib import Path
+
 import markdown
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build" / "site"
-FILMS = {"orrery-short": 20.0, "orrery-tutorial-3d": 63.0, "orrery-tutorial-ambient-3d": 25.0}   # a film, its still's second
 
 
 def slug(value, separator="-"):
@@ -26,7 +25,7 @@ PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ORRERY: the manual</title>
-<meta name="description" content="The manual of ORRERY 2.1, a band in one module for fm1-dock on the FM-1 and the SMK-37.">
+<meta name="description" content="The manual of ORRERY 2.1, 1970s synths and sequencing for fm1-dock on the FM-1 and the SMK-37.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Michroma&display=swap" rel="stylesheet">
@@ -35,7 +34,7 @@ PAGE = """<!doctype html>
 </head>
 <body>
 <div class="wrap">
-<nav class="top"><a class="name" href="./">ORRERY</a><a href="./#hear">Hear it</a><a href="./#install">Install it</a>
+<nav class="top"><a class="name" href="./">ORRERY</a><a href="./#films">Video tutorials</a><a href="./#install">Install it</a>
 <a href="https://github.com/joakimeriksson/orrery-fm1/releases/tag/v2.1.0">Download 2.1</a></nav>
 <article class="manual">
 {{manual}}
@@ -47,7 +46,7 @@ PAGE = """<!doctype html>
 """
 
 if OUT.exists(): shutil.rmtree(OUT)
-(OUT / "media").mkdir(parents=True)
+OUT.mkdir(parents=True)
 for f in ("index.html", "style.css"): shutil.copy(ROOT / "site" / f, OUT / f)
 (OUT / ".nojekyll").write_text("")
 html = markdown.markdown((ROOT / "MANUAL.md").read_text(), extensions=["tables", "toc", "sane_lists"],
@@ -59,11 +58,4 @@ for p in pictures:
     shutil.copy(ROOT / p, OUT / p)
 missing = [a for a in re.findall(r'href="#([^"]+)"', html) if f'id="{a}"' not in html]
 if missing: print("links in the manual that lead nowhere:", missing)
-for name, at in FILMS.items():
-    src = ROOT / "build" / "tutorial" / f"{name}.mp4"
-    if not src.exists(): raise SystemExit(f"{src} is not made yet: tools/tutorial_video.py makes it")
-    # (the film as it is, its index moved to the front so a browser plays it while it loads)
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(src), "-c", "copy", "-movflags", "+faststart", str(OUT / "media" / f"{name}.mp4")], check=True)
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", str(at), "-i", str(src), "-frames:v", "1", "-q:v", "4", str(OUT / "media" / f"{name}.jpg")], check=True)
-size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())
-print(f"{OUT}: {len(pictures)} pictures, {len(FILMS)} films, {size / 1e6:.1f} MB")
+print(f"{OUT}: {len(pictures)} pictures")
