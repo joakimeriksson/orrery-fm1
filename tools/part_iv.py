@@ -10,7 +10,7 @@ What is set, from a published score of the piece (12/8, C minor) and a published
   - the chords, two bars each: C minor, C minor, G minor over D, F
   - the bass a figure a chord, twelve eighth triplets a bar, long notes held over the next triplet:
         Cm   C C Bb C~ G Bb G   (Bb and G under the C)      Gm/D   D D C D~ D C Bb      F   F F Eb C~ F Eb C
-  - Mini Pops Slow Rock (lever B): triplet hats, a cowbell on beats 2 and 4, and light tambourine and quijada
+  - Mini Pops Slow Rock (lever B): triplet hats, light tambourine and quijada, with its cowbell muted
   - a dark wind, then a quiet pulse in eighth triplets that enters with the bass and follows the chords
   - the form: two bars of air (INTRO), six of bass and drums on C minor (MAIN), then the chords go round
     with the phased strings (LIFT): sections that hold the first chord, and an order of chords' lengths
@@ -72,8 +72,8 @@ STEPS = [
      [("turn", ALGORITHM, 1), ("turn", KNOB4, -1)] + [("note", k, h) for k, h in LINES["B"]]),
     ("Pattern C, on F: F, F, E flat, C, F, E flat, C",
      [("turn", ALGORITHM, 1), ("turn", KNOB4, -1)] + [("note", k, h) for k, h in LINES["C"]]),
-    ("LFO: OCT+ for lever B, then D for SLOW ROCK. Listen for the cowbell on beats 2 and 4",
-     [("press", LFO), ("press", OCT_UP), ("chord", [D])]),
+    ("LFO: OCT+ for lever B, then D for SLOW ROCK. Turn HIGH off to mute its cowbell",
+     [("press", LFO), ("press", OCT_UP), ("chord", [D]), ("chord", [Bb + 12])]),
     ("F sharp adds tambourine, B flat adds quijada. BALANCE 60, EXTRAS 30, tempo 126",
      [("chord", [Fs, Bb]), ("turn", KNOB3, 2), ("turn", KNOB4, -3),
       ("turn", KNOB1, 13), ("turn", KNOB2, 6)]),
@@ -158,3 +158,42 @@ def native(ev):
             up, n = what.endswith("^"), int(what.rstrip("^"))
             out.append(f"{ms}:{'k' + str(n - 14) if n >= 14 else 'b' + str(n)}{'^' if up else ''}")
     return ",".join(out)
+
+
+def export_scene(renderer, destination):
+    """Capture the setup from the panel recipe and wrap it as one ORS1 scene."""
+    import os
+    import struct
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    events, _, end = schedule(400, pace=FILM_PACE)
+    with tempfile.TemporaryDirectory() as directory:
+        record = Path(directory) / "record"
+        audio = Path(directory) / "setup.wav"
+        subprocess.run(
+            [str(renderer.resolve()), "15", str(end // 1000 + 1), str(audio), "-1", native(events)],
+            env={**os.environ, "ORRERY_RECORD_OUT": str(record)},
+            check=True,
+        )
+        payload = record.read_bytes()
+    if len(payload) != 240 or payload[:4] != b"RR02":
+        raise ValueError("the renderer did not save a 240-byte RR02 scene")
+    checksum = 2166136261
+    for byte in payload:
+        checksum = ((checksum ^ byte) * 16777619) & 0xFFFFFFFF
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_bytes(b"ORS1" + struct.pack("<I", checksum) + payload)
+    print(destination)
+
+
+if __name__ == "__main__":
+    import argparse
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser(description="Export the Part IV setup as an ORRERY scene.")
+    parser.add_argument("--renderer", type=Path, default=Path(__file__).resolve().parents[1] / "build/listen/render_setups")
+    parser.add_argument("destination", type=Path)
+    args = parser.parse_args()
+    export_scene(args.renderer, args.destination)

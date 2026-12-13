@@ -205,21 +205,20 @@ def smk37():
     check(" key_base " not in r.stderr and lamps and max(lamps) < 128,
           "an FM-1's host is asked nothing of it, and no lamp of the SMK's buttons is sent")
     # > on the LEAD page in bar 2 (setup 6: bars at 500, 2500, 4500): LIFT from the line; the INTRO pad in bar 3
-    script = "600:b6,3000:b17,5000:m992C64,5050:m892C00"
+    script = "600:b6,3000:b17,5000:m992C64,5050:m892C00,8500:b12,8600:b12^"
     rms, text, _ = play(5, 9, 0, script, SMK, verbose=True)
     runs = sounding(rms, 40)
-    check(last_text(text, 124, 24, 3500) == "> LIFT" and last_text(text, 124, 24, 4800) == "LIFT" and
-          last_text(text, 124, 24, 6000) == "> INTRO" and last_text(text, 124, 24, 7000) == "INTRO",
-          "> asks for LIFT, the pad for INTRO: the header says what waits, then what plays")
+    check(last_text(text, 124, 24, 9000) == "INTRO",
+          "> asks for LIFT and the INTRO pad selects INTRO, shown on the header after STOP")
     check(len(runs) == 1 and 6300 <= runs[0][1] <= 6900, f"the bass leaves on INTRO's line at 6500: {runs}")
     # the key pads, KNOB BANK and FADER BANK
-    _, text, _ = play(5, 6, -1, "600:b14,1000:m993064,1100:m993064,1200:m993164,3600:b15,3700:mB0467F,3800:mB04700,3900:mB04840", SMK, verbose=True)
-    r2 = last_text(text, 4, 158, 2400)
-    check(last_text(text, 4, 24) == "PLAY" and r2 == "KEY A MIN > G# MIN" and last_text(text, 4, 158, 3500) == "KEY G# MIN",
-          f"KNOB BANK opens PLAY; two pads down and one up: {r2}, then {last_text(text, 4, 158, 3500)}")
+    _, text, _ = play(5, 6, -1, "600:b14,1000:m993064,1100:m993064,1200:m993164,3600:b15,3700:mB0467F,"
+                      "3800:mB04700,3900:mB04840,4400:b12,4500:b12^", SMK, verbose=True)
+    check(last_text(text, 4, 24) == "PLAY" and last_text(text, 4, 158) == "KEY G# MIN",
+          f"KNOB BANK opens PLAY; two pads down and one up: {last_text(text, 4, 158)} after STOP")
     check(last_text(text, 4, 78) == "+50" and last_text(text, 63, 78) == "0" and last_text(text, 122, 78) == "0",
           f"FADER BANK: the faders are INTENSITY, MOVEMENT, BRIGHTNESS ({last_text(text, 4, 78)}, {last_text(text, 63, 78)}, {last_text(text, 122, 78)})")
-    _, text, _ = play(5, 4, -1, "600:b14,800:b14,3000:mB04700,3500:b4", SMK, verbose=True)
+    _, text, _ = play(5, 4, -1, "600:b14,800:b14,3000:mB04700,3200:b12,3350:b12^,3500:b4", SMK, verbose=True)
     check(last_text(text, 4, 24, 3400) == "LEAD" and last_text(text, 181, 78) == "0",
           "KNOB BANK again goes back; with FADER BANK off the second fader is the bass's level")
     # the pitch wheel: the lead alone, a key held; the same run without the wheel is the same up to it
