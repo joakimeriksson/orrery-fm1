@@ -3,7 +3,9 @@
 [ORRERY site](https://joakimeriksson.github.io/orrery-fm1/) ·
 [Announcement](https://www.youtube.com/watch?v=o0If9RiL3A4) ·
 [Build a backing track](https://www.youtube.com/watch?v=9HcuXG0jKj8) ·
-[Shape an ambient scene](https://www.youtube.com/watch?v=0Dn1P_5uPTU)
+[Shape an ambient scene](https://www.youtube.com/watch?v=0Dn1P_5uPTU) ·
+[Part IV FM-1 play-along](https://www.youtube.com/watch?v=efjAdAR-n0Y) ·
+[Part IV SMK-37 live controls](https://www.youtube.com/watch?v=j-tYDcP8hM0)
 
 **[The manual](MANUAL.md)**: every page with its picture, and where to change each sound and effect.
 
