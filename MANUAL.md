@@ -466,7 +466,7 @@ Any of the other backings (6 to 10, and 15) can be changed the same way: a facto
    the keys left of the first C. KNOB3 (GATE) to 75.
 4. **ALGORITHM** to B, 12 steps: D held, D, C held, D held for three, D, C held, B flat: the G minor over its D.
    **ALGORITHM** to C, 12 steps, over F: the F an octave up held, F, E flat held, C held for three, F, E flat held, C.
-5. **LFO**, **OCT+** (lever B), then **D** for **SLOW ROCK**. Its cowbell plays on beats 2 and 4. Turn on
+5. **LFO**, **OCT+** (lever B), then **D** for **SLOW ROCK**. Switch off **HIGH** with the upper B flat to mute its cowbell. Turn on
    tambourine (**F sharp**) and quijada (**B flat**), set BALANCE to **60** and EXTRAS to **30**, and bring
    the drums' LEVEL to **75**. KNOB1: tempo **126** (a beat is the 12/8's dotted quarter). **ENV**: TWIN SAWS for the bass.
 6. **EDIT** opens STRINGS. Turn up the phaser and set ATTACK to **91**. Press **FX** to open MIX and set
@@ -480,6 +480,26 @@ Any of the other backings (6 to 10, and 15) can be changed the same way: a facto
 8. **GLO**. Turn ALGORITHM one click left from SOFT LEAD to **100 SWELL LEAD**. Its two slightly detuned saws swell
    as the filter and amplifier envelopes open. **OCT−**, **SAVE**. **PLAY**: two bars of wind, six of bass and drums, and at bar 9 the strings and the
    four chords. The tune is yours: C, G, E flat, G, C (twice), B flat, A, G, A, D, then A, G, F, C, twice.
+
+**Upload the Part IV scene over USB MIDI.** With the upload-enabled ORRERY module selected, stop the backing.
+From the ORRERY checkout, build the native renderer and generate the scene file.
+
+```sh
+python3 tests/integration/part_iv_native.py
+python3 tools/part_iv.py build/oxygene-iv.orrery
+```
+
+From the fm1-dock checkout, send the file to the keyboard.
+
+```sh
+uv run --with python-rtmidi tools/dock.py send /path/to/orrery-fm1/build/oxygene-iv.orrery
+```
+
+The upload opens a preview in slot **16 BLANK** on the LEAD page with **100 SWELL LEAD**. On the SMK-37,
+press **SEQ PLAY** between **SEQ** and **SEQ REC**. With **OPTIONS → PADS** set to **NOTES**, the far-right
+pad in the bottom row (pad **8**) also starts and stops the backing.
+The backing opens with two bars of wind. **SAVE** keeps the scene in slot 16 and replaces any previous saved
+arrangement there. Selecting another setup discards the preview.
 
 ## Song (SEQ three times)
 
@@ -582,6 +602,9 @@ The bass and the drums never go to the echo.
 
 Hold **FX** and turn a knob, on any page. (If you turn nothing, letting go changes the page as usual.)
 
+On the **SMK-37**, hold the physical **FX** button and turn **K5**, the fifth knob from the left, to darken or
+open the entire mix. **K6** sets resonance. The LEAD and MIX screens show the shortcut.
+
 | With FX held | |
 | --- | --- |
 | KNOB1 | a low-pass filter over everything: turn it down to close. The top of the screen says SWEEP |
@@ -615,8 +638,29 @@ names: fm1-dock's own SMK-37 page says which is which (K5 .. K8 are KNOB1 .. 4, 
 | mod wheel | closes the filter over everything |
 
 A fader takes its value when you move it: after FADER BANK the first touch jumps to where the fader stands.
+While a backing runs, ORRERY holds the LCD image to give the keyboard more time to handle input. The transport
+and section lights still update. Stop the backing to refresh the screen.
+With a Dock build that supports pad indicators, the first four pads in the top row show beats 1–4 during playback.
+The first beat is amber and the next three are blue. Pressing a pad still performs its usual action.
 
-The sixteen pads, the bottom row first:
+While transport is running, the SMK-37's knobs use this layout on every page. Press **KNOB BANK** before starting
+to see the performance controls. Stop the transport to return to the page's editing controls.
+
+| Knob | During playback |
+| --- | --- |
+| K1 | Output volume |
+| K2 | Master filter cutoff |
+| K3 | Master filter resonance |
+| K4 | Lead level |
+| K5 | Intensity |
+| K6 | Movement |
+| K7 | Brightness |
+| K8 | Space |
+
+Hold **FX** to use the usual cutoff, resonance and phaser shortcuts on K5–K8. Use **<** and **>** for section
+changes, or the pads for sections and semitone transposition.
+
+With the Dock's **OPTIONS → PADS** set to **NOTES**, the sixteen pads work as follows, starting with the bottom row:
 
 | Pad | |
 | --- | --- |

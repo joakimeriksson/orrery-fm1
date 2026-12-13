@@ -284,7 +284,9 @@ static void seq_sanitize(seq_t *q, uint32_t setup)   /* the sequences of that se
             q->on = ARR_MARK;
             return;
         }
-        for (k = 0; k < MD_BAND_SEQS * MD_BAND_SEQ_STEPS; k++) if (!md_band_role_valid(q->step[0][k])) q->step[0][k] = 0;
+        for (uint32_t pattern = 0; pattern < MD_BAND_SEQS; pattern++)
+            for (k = 0; k < MD_BAND_SEQ_STEPS; k++)
+                if (!md_band_role_valid(q->step[pattern][k])) q->step[pattern][k] = 0;
         if (q->song[0] < 10u || q->song[0] > 100u) q->song[0] = f->gate;
         if ((q->song[2] & 3u) == 3u) q->song[2] &= (uint8_t)~3u;
         if ((q->song[3] & 31u) > 25u) q->song[3] &= 0xe0u;
@@ -877,29 +879,39 @@ static void sanitize(void)                       /* a record or a bank from flas
     set.rh_keys &= 0x3ffu;
 }
 static uint32_t keep_hash(const set_t *a, const seq_t *q);
+static void notes_off(void);
+static uint8_t scene_preview;                  /* a received scene stays in RAM until SAVE */
 static uint32_t banner_t, banner_on;            /* a setup's banner: its name over the page for two seconds */
 static uint8_t banner_shown = 0xffu;
-static void setup_to(uint32_t i)                 /* another setup: everything sent again; a running band restarts */
+static void setup_refresh(void)
 {
-    uint8_t page = set.page, oct = set.oct;
-    i %= N_SETUPS;
-    if (i == set.setup) return;
-    if (keep_hash(&set, &sq) != kept[set.setup % N_SETUPS]) unsaved_others = 1;
-    store.s[set.setup % N_SETUPS] = set;         /* its edits stay, until a power-off unless saved */
-    sq_store.s[set.setup % N_SETUPS] = sq;
-    if (running) { band(0); restart = 1; }
-    set = store.s[i];
-    set.setup = (uint8_t)i;
-    sq = sq_store.s[i];
     sq_step = sq_slot = 0;
-    sanitize();
-    set.page = page; set.oct = oct; set.latch = 0;
+    set.latch = 0;
     fx_own_kept = 0;
     sq_cur = 0; sec_cur = ord_cur = 0; order_hold = 0; undo_has = 0; line_rec = 0; latch_keys = 0;
     section = SEC_MAIN; section_next = section_from = 0xffu; key_next = key_from = 0;
     banner_t = H->ms(); banner_on = 1;
     todo |= G_SCENE | G_BANK | G_TEMPO | G_LEAD_SOUND | G_BASS_SOUND | G_STRINGS | G_DRUMS | G_FX | G_MIX | G_ECHO;
     touch();
+}
+static void setup_to(uint32_t i)                 /* another setup: everything sent again; a running band restarts */
+{
+    uint8_t page = set.page, oct = set.oct;
+    i %= N_SETUPS;
+    if (i == set.setup) return;
+    if (!scene_preview) {
+        if (keep_hash(&set, &sq) != kept[set.setup % N_SETUPS]) unsaved_others = 1;
+        store.s[set.setup % N_SETUPS] = set;     /* its edits stay, until a power-off unless saved */
+        sq_store.s[set.setup % N_SETUPS] = sq;
+    }
+    scene_preview = 0;
+    if (running) { band(0); restart = 1; }
+    set = store.s[i];
+    set.setup = (uint8_t)i;
+    sq = sq_store.s[i];
+    sanitize();
+    set.page = page; set.oct = oct;
+    setup_refresh();
 }
 static void scene_to(uint32_t scene)             /* (the stress builds: a scene's defaults) */
 {
@@ -911,6 +923,86 @@ static void scene_to(uint32_t scene)             /* (the stress builds: a scene'
     touch();
 }
 static struct { set_t set; seq_t sq; } record;   /* the settings record as it is saved: the settings, then the sequences */
+/* ORS1 wraps the current little-endian 240-byte RR02 BLANK record with a version and an FNV-1a checksum.
+ * The import is staged in the main loop, and only the complete file can change the working scene. */
+#define SCENE_FILE_SIZE (8u + sizeof record)
+static uint8_t scene_file[SCENE_FILE_SIZE];
+static uint32_t scene_received;
+enum { SCENE_IDLE, SCENE_RECEIVING, SCENE_LOADED };
+static uint8_t scene_transfer;
+
+static uint32_t scene_u32(const uint8_t *p)
+{
+    return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+static int scene_load(void)
+{
+    uint32_t checksum = 2166136261u;
+    for (uint32_t k = 8; k < SCENE_FILE_SIZE; k++)
+        checksum = (checksum ^ scene_file[k]) * 16777619u;
+    if (scene_u32(scene_file) != 0x3153524fu || scene_u32(scene_file + 4) != checksum ||
+        scene_u32(scene_file + 8) != SET_MAGIC)
+        return 2;
+    set_t incoming;
+    seq_t sequence;
+    for (uint32_t k = 0; k < sizeof incoming; k++) ((uint8_t *)&incoming)[k] = scene_file[8 + k];
+    for (uint32_t k = 0; k < sizeof sequence; k++) ((uint8_t *)&sequence)[k] = scene_file[8 + sizeof incoming + k];
+    if (incoming.setup != N_SETUPS - 1u || incoming.scene != MD_BAND_SCENE_BACKING || sequence.on != ARR_MARK)
+        return 2;
+    const uint8_t levels[] = {incoming.str_att, incoming.str_rel, incoming.str_ens, incoming.str_ph,
+        incoming.rh_extra, incoming.rh_balance, incoming.lvl[0], incoming.lvl[1], incoming.lvl[2], incoming.lvl[3],
+        incoming.reverb, incoming.ec_fb, incoming.ec_tone, incoming.ec_str, incoming.ec_lead};
+    for (uint32_t k = 0; k < sizeof levels; k++) if (levels[k] > 100u) return 2;
+    if (incoming.rh_section > 1u) return 2;
+
+    if (set.setup != incoming.setup) setup_to(incoming.setup);
+    else if (!scene_preview) {
+        store.s[set.setup] = set;
+        sq_store.s[set.setup] = sq;
+    }
+    notes_off();
+    set = incoming;
+    sq = sequence;
+    sanitize();
+    seq_sanitize(&sq, set.setup);
+    set.page = PG_LEAD;
+    scene_preview = 1;
+    setup_refresh();
+    H->log("orrery: scene loaded (not saved)");
+    return 0;
+}
+
+static int scene_data(const uint8_t *p, uint32_t n)
+{
+    if (!n) return 1;
+    if (p[0] == HB_FILE_END && n == 1u && scene_transfer == SCENE_LOADED) return 0;
+    if (running || restart || snap.running) return 3;
+    if (p[0] == HB_FILE_BEGIN) {
+        scene_transfer = SCENE_IDLE;
+        if (n != 9u || scene_u32(p + 1) != SCENE_FILE_SIZE || scene_u32(p + 5)) return 1;
+        scene_received = 0;
+        scene_transfer = SCENE_RECEIVING;
+        return 0;
+    }
+    if (scene_transfer != SCENE_RECEIVING) return 1;
+    if (p[0] == HB_FILE_DATA && n > 5u) {
+        uint32_t at = scene_u32(p + 1), count = n - 5u;
+        if (at > scene_received || count > sizeof scene_file - at) return 1;
+        if (at < scene_received) {
+            if (count > scene_received - at) return 1;
+            for (uint32_t k = 0; k < count; k++) if (scene_file[at + k] != p[5 + k]) return 1;
+            return 0;
+        }
+        for (uint32_t k = 0; k < count; k++) scene_file[at + k] = p[5 + k];
+        scene_received += count;
+        return 0;
+    }
+    if (p[0] != HB_FILE_END || n != 1u || scene_received != sizeof scene_file) return 1;
+    int status = scene_load();
+    scene_transfer = status ? SCENE_IDLE : SCENE_LOADED;
+    return status;
+}
 static void record_save(void)
 {
     set.magic = SET_MAGIC;
@@ -920,6 +1012,7 @@ static void record_save(void)
 }
 static void save_all(void)                       /* SAVE: this setup's record, and every setup's in banks 1 and 2 */
 {
+    scene_preview = 0;
     record_save();
     store.s[set.setup % N_SETUPS] = set;
     store.magic = SETUPS_MAGIC;
@@ -1468,6 +1561,22 @@ static int order_at_bar(uint32_t bar, uint32_t *slot)
     if (slot) *slot = k;
     return (int)(*order_at(k) & 3u);
 }
+
+static void play_toggle(void)
+{
+    if (!running && ORDER_ON) {                 /* start with the order's first section */
+        int first = order_at_bar(0, 0);
+        order_hold = 0;
+        if (first >= 0 && (uint32_t)first != section) {
+            section = (uint8_t)first;
+            section_next = section_from = 0xffu;
+            todo |= G_BANK | G_MIX | G_DRUMS;
+            restart = 1;
+            return;
+        }
+    }
+    band(!running);
+}
 /* the white keys: STRINGS, BASS, DRUMS, AIR in or out of the section under the cursor, then the bass's pattern (A or
  * B), HOLD (the chords wait on the first), and the tambourine */
 static void sections_key(uint32_t k)
@@ -1664,7 +1773,7 @@ static void draw_body(uint32_t full)
         H->text(4, 158, 232, 0, line, C_ACC, 1);
         p = put_s(line, "KEYS FROM F"); p = put_u(p, set.oct + 1u); put_s(p, "  (OCT- / OCT+)");
         H->text(4, 178, 232, 0, line, C_CREAM, 1);
-        H->text(4, 200, 232, 0, "ALGO THE SOUND", C_GREY, 1);
+        H->text(4, 200, 232, 0, smk ? "KNOB BANK: PLAY CONTROLS" : "ALGO THE SOUND", C_GREY, 1);
         break;
     }
     case PG_BASS: {
@@ -1982,7 +2091,7 @@ static void draw_body(uint32_t full)
         else put_s(line, "-.-");
         H->text(176, 158, 60, 0, line, running ? C_WHITE : C_GREY, 2);
         for (k = 0; k < 4u; k++) H->text(4 + (int32_t)k * 59, 182, 56, 0, LAYER[k], sec_of(now).off >> k & 1u ? C_DIM : C_WHITE, 1);
-        H->text(4, 198, 232, 0, "SELECT SECTION   ALGO KEY", C_GREY, 1);
+        H->text(4, 198, 232, 0, smk ? "K2 FILTER K3 RESO K4 LEAD" : "SELECT SECTION   ALGO KEY", C_GREY, 1);
         H->text(4, 212, 232, 0, "SEL: THE KNOBS AS THE SETUP", C_GREY, 1);
         break;
     }
@@ -2011,6 +2120,8 @@ static void draw_body(uint32_t full)
         H->text(4, 200, 232, 0, "FX AGAIN: THE MIX", C_GREY, 1);
         break;
     }
+    if (set.page == PG_LEAD || set.page == PG_MIX)
+        H->text(4, 220, 232, 0, smk ? "HOLD FX + K5: MIX FILTER" : "HOLD FX + KNOB1: MIX FILTER", C_ACC, 1);
 }
 static uint32_t playing_chord(void)              /* the chord sounding: AMBIENT's eight two-bar chords, BAND's link */
 {
@@ -2169,11 +2280,18 @@ static void leds(uint32_t full)
             H->led(HB_LED_XBTN(HB_BTN_KNOB_BANK + k), x[k]);
             xsent[k] = x[k];
         }
+#ifdef HB_LED_PAD
+        static uint8_t pad_beat = 4;
+        uint8_t beat = running ? (uint8_t)(snap.position.quarter % 4u) : 4u;
+        if (full || beat != pad_beat) {
+            for (k = 0; k < 4u; k++) H->led(HB_LED_PAD(k), k == beat ? (k == 0 ? 1u : 2u) : 0u);
+            pad_beat = beat;
+        }
+#endif
     }
 }
 static void draw(uint32_t full)
 {
-    uint32_t h;
     if (!md_session_snapshot(&S, &snap)) running = snap.running;
 #ifdef MD_STRESS_HOOK
     MD_STRESS_HOOK(2, 0);                        /* tests/stress only: timed events of a long run */
@@ -2188,13 +2306,19 @@ static void draw(uint32_t full)
     chords_follow();
     fx_gestures();
     run_tick();
-    h = state_hash();
     if (banner_on && H->ms() - banner_t > 2000u) { banner_on = 0; banner_shown = 0xffu; drawn_page = ~0u; }
-    if (full || set.page != drawn_page) { H->fill(0, 0, 240, 240, C_BLACK); drawn_page = set.page; drawn = ~0u; banner_shown = 0xffu; }
-    if (h != drawn) { draw_head(); if (!banner_on) draw_body(full); drawn = h; }
-    if (banner_on && banner_shown != set.setup) { draw_banner(); banner_shown = set.setup; }
+    /* The SMK-37 services input in the host loop that also waits for LCD transfers.
+     * Leave the last screen up during a take and repaint once the backing stops. */
+    uint32_t defer_lcd = smk && (running || restart);
+    if (defer_lcd) drawn_page = ~0u;
+    else {
+        uint32_t h = state_hash();
+        if (full || set.page != drawn_page) { H->fill(0, 0, 240, 240, C_BLACK); drawn_page = set.page; drawn = ~0u; banner_shown = 0xffu; }
+        if (h != drawn) { draw_head(); if (!banner_on) draw_body(full); drawn = h; }
+        if (banner_on && banner_shown != set.setup) { draw_banner(); banner_shown = set.setup; }
+    }
     leds(full);
-    if (dirty && H->ms() - t_save > 2000u) {
+    if (dirty && !scene_preview && !defer_lcd && H->ms() - t_save > 2000u) {
         record_save();
         dirty = 0;
     }
@@ -2425,13 +2549,25 @@ static void macro_to(uint32_t k, int32_t v)
      * when it has moved; the strings' filter in or out is the scene's) */
     todo |= (k == 0u ? G_MIX : k == 3u ? G_MIX | G_ECHO : 0u) | (filter != (AMBIENT || set.motion || sq.macro[M_BRIGHT]) ? G_SCENE : 0u);
 }
+static void play_knob(uint32_t k, int32_t d)
+{
+    macro_to(k, k == 1u ? (int32_t)set.motion + 5 * d : (int32_t)sq.macro[k == 0u ? M_INTENSITY : k == 2u ? M_BRIGHT : M_SPACE] + 5 * d);
+    touch();
+}
+static void sweep_knob(uint32_t resonance, int32_t d)
+{
+    if (resonance) sweep_res = clamp8(sweep_res + 4 * d, 0, 100);
+    else {
+        int32_t cut = sweep_cut + 15 * d;
+        sweep_cut = cut < 0 ? 0 : cut > 990 ? 990 : cut;
+    }
+    sweep_send();
+}
 static void knob(uint32_t k, int32_t d)         /* KNOB1..4 on the page */
 {
     if (fx_held && k < 2u) {                     /* FX held: KNOB1 sweeps the master cutoff, KNOB2 its resonance */
-        if (k == 0) { sweep_cut += 15 * d; sweep_cut = sweep_cut < 0 ? 0 : sweep_cut > 990 ? 990 : sweep_cut; }
-        else { sweep_res += 4 * d; sweep_res = sweep_res < 0 ? 0 : sweep_res > 100 ? 100 : sweep_res; }
         fx_used = 1;
-        sweep_send();
+        sweep_knob(k, d);
         return;
     }
     if (fx_held) {                               /* FX held: KNOB3 the lead's phaser, KNOB4 the effects box's (0 off .. 10) */
@@ -2501,8 +2637,8 @@ static void knob(uint32_t k, int32_t d)         /* KNOB1..4 on the page */
         todo |= G_MIX;
         break;
     case PG_PLAY:                                /* INTENSITY, MOVEMENT, BRIGHTNESS, SPACE */
-        macro_to(k, k == 1 ? (int32_t)set.motion + 5 * d : (int32_t)sq.macro[k == 0 ? M_INTENSITY : k == 2 ? M_BRIGHT : M_SPACE] + 5 * d);
-        break;
+        play_knob(k, d);
+        return;
     case PG_PARTS:
         if (k == 0) { set.lvl_wind = clamp8(set.lvl_wind + 5 * d, 0, 100); break; }   /* wind_sweep sends it */
         else if (k == 1) { set.wind_col = clamp8(set.wind_col + 5 * d, 0, 100); todo |= G_FX; break; }
@@ -2634,19 +2770,7 @@ static void ui(uint32_t ev, int32_t arg)
                 touch();
             } else solo_toggle();
             break;
-        case HB_BTN_PLAY:
-            if (!running && ORDER_ON) {          /* the order from its first entry: its section first, then the start */
-                int first = order_at_bar(0, 0);
-                order_hold = 0;
-                if (first >= 0 && (uint32_t)first != section) {
-                    section = (uint8_t)first; section_next = section_from = 0xffu;
-                    todo |= G_BANK | G_MIX | G_DRUMS;
-                    restart = 1;
-                    break;
-                }
-            }
-            band(!running);
-            break;
+        case HB_BTN_PLAY: play_toggle(); break;
         case HB_BTN_REC:
             if (set.page == PG_STEPS && BACKING) { line_rec = !line_rec; break; }   /* the keys write where the bar is */
             set.latch = !set.latch; latch_keys = 0; if (set.latch) page_to(PG_CHORDS); touch(); break;
@@ -2696,6 +2820,25 @@ static void ui(uint32_t ev, int32_t arg)
         }
         return;
     case HB_EV_ENC:
+        if (smk && (running || restart) && arg) {
+            /* The SMK's first knob is host volume. Use its other top-row knobs as a fixed live layout. */
+            if (id == HB_ENC_SELECT || id == HB_ENC_ALGORITHM) {
+                if (fx_held) fx_used = 1;
+                sweep_knob(id == HB_ENC_ALGORITHM, arg);
+                return;
+            }
+            if (id == HB_ENC_PRESETS) {
+                if (fx_held) fx_used = 1;
+                set.lvl[1] = clamp8((int32_t)set.lvl[1] + 5 * arg, 0, 100);
+                todo |= G_MIX;
+                touch();
+                return;
+            }
+            if (!fx_held && id >= HB_ENC_KNOB1 && id <= HB_ENC_KNOB4) {
+                play_knob(id - HB_ENC_KNOB1, arg);
+                return;
+            }
+        }
         switch (id) {
         case HB_ENC_ALGORITHM: algo(arg); return;
         case HB_ENC_PRESETS:                     /* on every page: the setup, as far as it was turned, round them all */
@@ -2764,7 +2907,7 @@ static void pad(uint32_t k, uint32_t vel, md_source_id_t source)
         for (t = 0; t < MD_TRACKS; t++) if ((muted >> t & 1u) && !command(MD_CMD_MUTE, (uint8_t)t, 0, 0)) muted &= (uint8_t)~(1u << t);
         if (solo_track != 0xffu && !command(MD_CMD_SOLO, solo_track, 0, 0)) solo_track = 0xffu;
     } else if (k == 6u) setup_to(set.setup + 1u);   /* the next setup */
-    else if (k == 7u) band(!running);
+    else if (k == 7u) play_toggle();
     touch();
 }
 static void midi(uint32_t st, uint32_t d1, uint32_t d2)
@@ -2844,6 +2987,8 @@ static int init(const hb_host_t *h)
     md_band_settings_t b;
     uint32_t k;
     H = h;
+    scene_transfer = SCENE_IDLE;
+    scene_preview = 0;
     sx_ring = (uint32_t)md_synthex_find("Ring mod.");   /* (the factory bank has it: synthex_test) */
     for (k = 0; k < N_SETUPS; k++) { factory(k); store.s[k] = set; }   /* the factory's, unless bank 1 has them */
     if (HB_HOST_HAS(H, bank_load_n)) {
@@ -2984,4 +3129,4 @@ static void release(void)
     (void)md_session_submit(&S, &p);
 }
 
-HB_DESC = {HB_ABI, "ORRERY", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL | HB_F_XBTN, midi};
+HB_DESC = {HB_ABI, "ORRERY", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL | HB_F_XBTN | HB_F_DATA, midi, scene_data};

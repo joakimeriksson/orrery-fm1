@@ -83,6 +83,32 @@ static int h_bank_save_n(uint32_t i, const void *p, uint32_t n)
     return (int)n;
 }
 
+/* A host-side MODULE transfer, including a duplicate chunk and commit to model lost replies. */
+static int send_scene_file(const char *path)
+{
+    uint8_t bytes[SCENE_FILE_SIZE + 1u], frame[5 + 96];
+    FILE *f = path ? fopen(path, "rb") : NULL;
+    if (!f) return -1;
+    size_t count = fread(bytes, 1, sizeof bytes, f);
+    fclose(f);
+    uint8_t begin[9] = {HB_FILE_BEGIN, (uint8_t)count, (uint8_t)(count >> 8)};
+    int status = orrery_module.data(begin, sizeof begin);
+    for (size_t at = 0; !status && at < count;) {
+        size_t n = count - at < sizeof frame - 5u ? count - at : sizeof frame - 5u;
+        frame[0] = HB_FILE_DATA;
+        frame[1] = (uint8_t)at;
+        frame[2] = (uint8_t)(at >> 8);
+        frame[3] = frame[4] = 0;
+        memcpy(frame + 5, bytes + at, n);
+        status = orrery_module.data(frame, (uint32_t)(n + 5u));
+        if (!status) status = orrery_module.data(frame, (uint32_t)(n + 5u));
+        at += n;
+    }
+    uint8_t end = HB_FILE_END;
+    if (!status) status = orrery_module.data(&end, 1);
+    return status ? status : orrery_module.data(&end, 1);
+}
+
 static void event(const char *e)
 {
     int up = e[strlen(e) - 1] == '^';
@@ -90,6 +116,7 @@ static void event(const char *e)
     else if (e[0] == 'k') orrery_module.ui((up ? HB_EV_KEY_UP : HB_EV_KEY_DOWN) | (uint32_t)atoi(e + 1), up ? 0 : 100);
     else if (e[0] == 'e') { const char *c = strchr(e, ':'); orrery_module.ui(HB_EV_ENC | (uint32_t)atoi(e + 1), c ? atoi(c + 1) : 1); }
     else if (e[0] == 'm') { uint32_t v = (uint32_t)strtoul(e + 1, 0, 16); orrery_module.midi(v >> 16 & 255u, v >> 8 & 255u, v & 255u); }
+    else if (!strcmp(e, "import")) fprintf(stderr, "scene import: %d\n", send_scene_file(getenv("ORRERY_SCENE")));
 }
 int main(int argc, char **argv)
 {
