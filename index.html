@@ -23,12 +23,10 @@
     <p class="version">2.1, the sound of 1976, fifty years on</p>
     <p class="what">1970s synth sounds and sequencing for the FM-1 and SMK-37. Press PLAY to start the strings, bass, rhythm machine and effects, then play the lead on the keys.</p>
     <div class="ways">
-      <a class="get" href="https://github.com/joakimeriksson/orrery-fm1/releases/download/v2.1.0/orrery-2.1.0.dock">Download ORRERY 2.1<small>232 KiB, for fm1-dock</small></a>
-      <a id="try" href="https://joakimeriksson.github.io/fm1-dock/#mod-orrery">Play it in your browser</a>
-      <a href="manual.html">Read the manual</a>
-      <a href="#install">How to install it</a>
-      <a href="#part-iv">Part IV scene download</a>
+      <a class="get" id="try" data-emu="orrery" href="https://joakimeriksson.github.io/fm1-dock/#mod-orrery">Play it in your browser<small>the FM-1 emulated, right here</small></a>
+      <a class="get alt" href="#install">Put it on your FM-1<small>or SMK-37, over USB from this page</small></a>
     </div>
+    <nav class="jump" aria-label="On this page"><a href="#hear">Hear it</a><a href="#scenes">The scenes</a><a href="#part-iv">Part IV</a><a href="#learn">Learn it</a><a href="manual.html">Manual</a></nav>
   </div>
   <!-- the orrery: every part on its own ring round the one clock they share; the lead's is the player's -->
   <svg class="orrery" viewBox="0 0 600 600" role="img" aria-label="The parts of ORRERY drawn as an orrery: bass, rhythm machine, strings, effects box and hall go round one clock; the lead is the player's.">
@@ -66,13 +64,13 @@
   <h2>Play it here</h2>
   <p>ORRERY on fm1-dock in <a href="https://github.com/joakimeriksson/fm1-emu">fm1-emu</a>, the FM-1 emulated in your browser: the same module file as on the device, nothing to install and nothing saved. Your computer's keys or a MIDI keyboard play the lead; the knobs and buttons work with the mouse.</p>
   <div class="emu-pick">
-    <button type="button" class="emu-start" data-what="orrery">Start ORRERY</button>
-    <button type="button" class="emu-start" data-what="iv">Start Part IV</button>
+    <button type="button" class="emu-start" data-emu="orrery">Start ORRERY</button>
+    <button type="button" class="emu-start" data-emu="iv">Start Part IV</button>
     <a class="emu-full" id="emu-full" href="https://joakimeriksson.github.io/fm1-dock/#mod-orrery" target="_blank" rel="noopener">Full page ↗</a>
   </div>
   <p class="emu-say" id="emu-say" role="status" aria-live="polite"></p>
   <div class="emu-frame" id="emu-frame">
-    <p class="emu-idle">Press Start: the emulator, fm1-dock and ORRERY load (a few MB), and it plays where your browser lets it.</p>
+    <button type="button" class="emu-poster" data-emu="orrery"><img src="docs/manual/panel.png" alt="" width="960" height="615"><span class="go">▶ Start ORRERY</span><span class="note">The emulator, fm1-dock and ORRERY load: a few MB</span></button>
   </div>
 </section>
 <section id="hear">
@@ -142,61 +140,13 @@
   </div>
 </section>
 
-<section id="films">
-  <h2>FM-1 tutorials</h2>
-  <p>Follow the controls step by step on the FM-1 emulator. For the play-along and live controls, see the <a href="#part-iv-videos">Oxygène Part IV tutorials</a>.</p>
-  <div class="films">
-    <figure>
-      <h3>Play and build a backing track</h3>
-      <iframe class="player" src="https://www.youtube-nocookie.com/embed/9HcuXG0jKj8" title="ORRERY on FM-1 — Play and build a backing track" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
-      <figcaption>Scene 6 with a lead over it, the PLAY page and the LIFT. Then, from the empty scene 16: four chords from held keys, a bass line, two rhythm keys held together, PLAY and SAVE. <a href="https://www.youtube.com/watch?v=9HcuXG0jKj8">Watch on YouTube</a>.</figcaption>
-    </figure>
-    <figure>
-      <h3>Shape an ambient scene</h3>
-      <iframe class="player" src="https://www.youtube-nocookie.com/embed/0Dn1P_5uPTU" title="ORRERY on FM-1 — Shape an ambient scene" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
-      <figcaption>Scene 3: the strings' phaser, the rhythm machine's parts in and out, wind and the effects box from the keys, the echo and the hall, the soft lead, the sections and the filter. <a href="https://www.youtube.com/watch?v=0Dn1P_5uPTU">Watch on YouTube</a>.</figcaption>
-    </figure>
-  </div>
-</section>
-
-<section id="smk37">
-  <h2>On an SMK-37</h2>
-  <p>fm1-dock runs on the M-Vave SMK-37 too, and ORRERY uses what it has. The same things answer plain MIDI from any controller.</p>
-  <table>
-    <tr><td>All 37 keys</td><td>Play together in one range. They play the lead; on a backing's bass page they write steps.</td></tr>
-    <tr><td>Four faders</td><td>The levels of the strings, the bass, the drums and the effects box. With FADER BANK lit: INTENSITY, MOVEMENT, BRIGHTNESS and SPACE.</td></tr>
-    <tr><td>Pads 1 to 8</td><td>Mute the bass, the lead, the strings, the drums, the effects box; everyone back; the next scene; PLAY.</td></tr>
-    <tr><td>Pads 9 to 16</td><td>INTRO, MAIN, LIFT, OUTRO from the next bar line; the key down and up a semitone; a gust of wind; a glass bell.</td></tr>
-    <tr><td>&lt; and &gt;</td><td>The section before and the next one, on any page.</td></tr>
-    <tr><td>KNOB BANK</td><td>The PLAY page, and back to where you were.</td></tr>
-    <tr><td>Pitch wheel</td><td>Bends the lead two semitones either way.</td></tr>
-    <tr><td>Mod wheel</td><td>Closes a filter over everything.</td></tr>
-  </table>
-</section>
-
 <section id="part-iv">
   <h2>Part IV play-along scene</h2>
-  <p>Load the backing on an FM-1 or SMK-37 running ORRERY 2.1. The strings, bass, drums and triplet pulse are set up for you. Play the lead on the keys.</p>
+  <p>A backing in the spirit of Oxygène Part IV for scene 16: the strings, bass, drums and triplet pulse are set up for you, and you play the lead on the keys. It needs ORRERY 2.1.</p>
   <div class="ways">
-    <a class="get" id="try-iv" href="https://joakimeriksson.github.io/fm1-dock/#mod-orrery">Play Part IV in your browser<small>in the emulator: ORRERY, the scene loaded, PLAY pressed</small></a>
-    <a href="https://github.com/joakimeriksson/orrery-fm1/releases/download/v2.1.0/oxygene-iv.orrery">Download the scene file</a>
+    <a class="get" id="try-iv" data-emu="iv" href="https://joakimeriksson.github.io/fm1-dock/#mod-orrery">Play Part IV here<small>in the emulator above, PLAY pressed for you</small></a>
+    <a class="get alt" href="#install">Send it to your FM-1<small>Connect, then Send Part IV</small></a>
   </div>
-  <h3>On your FM-1 or SMK-37</h3>
-  <div class="device" id="device">
-    <p>Plug it in over USB and press Connect, in Chrome or Edge on a computer. The page finds fm1-dock on it, adds or updates ORRERY if it needs to, and sends the scene to ORRERY.</p>
-    <div class="dev-buttons">
-      <button type="button" class="dev-connect">Connect</button>
-      <button type="button" class="dev-install" hidden>Add ORRERY</button>
-      <button type="button" class="dev-send" hidden>Send Part IV to ORRERY</button>
-    </div>
-    <progress max="100" value="0" hidden></progress>
-    <p class="dev-status" role="status"></p>
-  </div>
-  <ol class="steps">
-    <li>Stop playback first if ORRERY is playing: it takes a scene only while it is stopped.</li>
-    <li>Then press PLAY on the FM-1 or SEQ PLAY on the SMK-37, and play the lead on the keys. Press SAVE only if you want to keep the scene in slot 16 and replace any arrangement saved there.</li>
-    <li>Without the page: from a copy of the <a href="https://github.com/joakimeriksson/fm1-dock">fm1-dock repository</a>, <code>uv run --with python-rtmidi tools/dock.py send oxygene-iv.orrery</code> with ORRERY selected and stopped.</li>
-  </ol>
   <div class="films" id="part-iv-videos">
     <figure>
       <h3>Oxygène Part IV on FM-1</h3>
@@ -212,14 +162,65 @@
 </section>
 
 <section id="install">
-  <h2>Install it</h2>
-  <p>ORRERY is a module for <a href="https://joakimeriksson.github.io/fm1-dock/">fm1-dock</a>, the firmware that holds many synths on one FM-1. You need fm1-dock 0.8 or later with its second core on.</p>
+  <h2>Put it on your FM-1 or SMK-37</h2>
+  <p>ORRERY is a module for <a href="https://joakimeriksson.github.io/fm1-dock/">fm1-dock</a>, the firmware that holds many synths on one FM-1 or SMK-37. Install fm1-dock first, from its page: 0.8 or later with its second core on (the SMK-37's pad clock needs 1.1.3).</p>
+  <div class="device" id="device">
+    <p>Plug it in over USB and press Connect, in Chrome or Edge on a computer. The page finds fm1-dock on it, adds or updates ORRERY if it needs to, and sends the scene to ORRERY.</p>
+    <div class="dev-buttons">
+      <button type="button" class="dev-connect">Connect</button>
+      <button type="button" class="dev-install" hidden>Add ORRERY</button>
+      <button type="button" class="dev-send" hidden>Send Part IV to ORRERY</button>
+    </div>
+    <progress max="100" value="0" hidden></progress>
+    <p class="dev-status" role="status"></p>
+  </div>
   <ol class="steps">
-    <li>If an older ORRERY is on the unit, delete it first. Deploying over a module that is there has crashed the dock.</li>
-    <li>Add <code>orrery-2.1.0.dock</code> from fm1-dock's page (your own module, over USB), or run <code>tools/dock.py deploy orrery-2.1.0.dock</code> from an fm1-dock checkout.</li>
-    <li>Hold HOME for fm1-dock's list, turn PRESETS to ORRERY and press HOME again. Then PRESETS picks a scene, and PLAY starts it.</li>
+    <li>Then hold HOME for fm1-dock's list, turn PRESETS to ORRERY and press HOME again. PRESETS picks a scene, PLAY starts it (SEQ PLAY on the SMK-37).</li>
+    <li>Send Part IV puts the scene in slot 16 while ORRERY is stopped. SAVE keeps it there, in place of what was saved in slot 16.</li>
   </ol>
-  <p class="stands">The SMK-37 pad clock requires fm1-dock 1.1.3 or later. See the release notes for the firmware changes and the manual for the live controls.</p>
+  <details class="by-hand">
+    <summary>By hand, without this page</summary>
+    <ol class="steps">
+      <li>Download <a href="https://github.com/joakimeriksson/orrery-fm1/releases/download/v2.1.0/orrery-2.1.0.dock">orrery-2.1.0.dock</a> (232 KiB) and, for Part IV, <a href="https://github.com/joakimeriksson/orrery-fm1/releases/download/v2.1.0/oxygene-iv.orrery">oxygene-iv.orrery</a>.</li>
+      <li>If an older ORRERY is on the unit, delete it first: deploying over a module that is there has crashed the dock.</li>
+      <li>Add the .dock on fm1-dock's page (your own module, over USB), or from an fm1-dock checkout: <code>tools/dock.py deploy orrery-2.1.0.dock</code>.</li>
+      <li>Part IV, with ORRERY selected and stopped: <code>uv run --with python-rtmidi tools/dock.py send oxygene-iv.orrery</code>.</li>
+    </ol>
+  </details>
+  <p class="stands">The <a href="https://github.com/joakimeriksson/orrery-fm1/releases/tag/v2.1.0">release notes</a> say what changed; the <a href="manual.html">manual</a> has every control.</p>
+</section>
+
+<section id="learn">
+  <h2>Learn it</h2>
+  <div id="films">
+  <h3 class="sub">FM-1 tutorials</h3>
+  <p>Follow the controls step by step on the FM-1 emulator. The play-along and the SMK-37's live controls are in the <a href="#part-iv-videos">Part IV films</a>.</p>
+  <div class="films">
+    <figure>
+      <h3>Play and build a backing track</h3>
+      <iframe class="player" src="https://www.youtube-nocookie.com/embed/9HcuXG0jKj8" title="ORRERY on FM-1 — Play and build a backing track" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+      <figcaption>Scene 6 with a lead over it, the PLAY page and the LIFT. Then, from the empty scene 16: four chords from held keys, a bass line, two rhythm keys held together, PLAY and SAVE. <a href="https://www.youtube.com/watch?v=9HcuXG0jKj8">Watch on YouTube</a>.</figcaption>
+    </figure>
+    <figure>
+      <h3>Shape an ambient scene</h3>
+      <iframe class="player" src="https://www.youtube-nocookie.com/embed/0Dn1P_5uPTU" title="ORRERY on FM-1 — Shape an ambient scene" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+      <figcaption>Scene 3: the strings' phaser, the rhythm machine's parts in and out, wind and the effects box from the keys, the echo and the hall, the soft lead, the sections and the filter. <a href="https://www.youtube.com/watch?v=0Dn1P_5uPTU">Watch on YouTube</a>.</figcaption>
+    </figure>
+  </div>
+  </div>
+  <h3 class="sub" id="smk37">On an SMK-37</h3>
+  <p>fm1-dock runs on the M-Vave SMK-37 too, and ORRERY uses what it has. The same things answer plain MIDI from any controller.</p>
+  <table>
+    <tr><td>All 37 keys</td><td>Play together in one range. They play the lead; on a backing's bass page they write steps.</td></tr>
+    <tr><td>Four faders</td><td>The levels of the strings, the bass, the drums and the effects box. With FADER BANK lit: INTENSITY, MOVEMENT, BRIGHTNESS and SPACE.</td></tr>
+    <tr><td>Pads 1 to 8</td><td>Mute the bass, the lead, the strings, the drums, the effects box; everyone back; the next scene; PLAY.</td></tr>
+    <tr><td>Pads 9 to 16</td><td>INTRO, MAIN, LIFT, OUTRO from the next bar line; the key down and up a semitone; a gust of wind; a glass bell.</td></tr>
+    <tr><td>&lt; and &gt;</td><td>The section before and the next one, on any page.</td></tr>
+    <tr><td>KNOB BANK</td><td>The PLAY page, and back to where you were.</td></tr>
+    <tr><td>Pitch wheel</td><td>Bends the lead two semitones either way.</td></tr>
+    <tr><td>Mod wheel</td><td>Closes a filter over everything.</td></tr>
+  </table>
+  <p>Every page and control: <a href="manual.html">the manual</a>.</p>
 </section>
 
 </main>
