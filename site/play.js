@@ -33,8 +33,10 @@ async function emulator() {
   };
   const full = { orrery: make("orrery", false), iv: make("iv", false) };
   if (!full.orrery) throw new Error("no try-out for ORRERY in fm1-dock's catalog");
-  const links = { orrery: document.getElementById("try"), iv: document.getElementById("try-iv") };
-  for (const k in links) if (links[k]) links[k].href = full[k].href;
+  // every [data-emu] starts it: the Start buttons beside the frame, and the head's and Part IV's links (their href the
+  // full page, for a tab of their own)
+  const triggers = [...document.querySelectorAll("[data-emu]")].filter((el) => full[el.dataset.emu]);
+  for (const el of triggers) if (el.tagName === "A") el.href = full[el.dataset.emu].href;
 
   const box = document.getElementById("emu-frame"), say = document.getElementById("emu-say"),
     fullLink = document.getElementById("emu-full"), starts = [...document.querySelectorAll(".emu-start")];
@@ -52,19 +54,18 @@ async function emulator() {
     }
     frame.src = make(what, true).href;
     fullLink.href = full[what].href;
-    for (const b of starts) b.setAttribute("aria-pressed", String(b.dataset.what === what));
+    for (const b of starts) b.setAttribute("aria-pressed", String(b.dataset.emu === what));
     news(`Loading fm1-dock and ${NAME[what]} …`);
     clearTimeout(wait);                         // (an emulator page that does not tell: an older one)
     wait = setTimeout(() => news(`If the emulator has not started ${NAME[what]}, press its Start.`), 20000);
   };
-  for (const b of starts) b.addEventListener("click", () => start(b.dataset.what));
-  for (const k in links) {                      // (the buttons above start it here, rather than on a page of its own)
-    if (!links[k]) continue;
-    links[k].addEventListener("click", (e) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+  const play = document.getElementById("play");
+  for (const el of triggers) {
+    el.addEventListener("click", (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;   // (a tab of its own: the full page)
       e.preventDefault();
-      start(k);
-      document.getElementById("play").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      start(el.dataset.emu);
+      if (!play.contains(el)) play.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     });
   }
   addEventListener("message", (e) => {

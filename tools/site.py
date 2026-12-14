@@ -57,7 +57,7 @@ import tryit_scene                               # (the Part IV try-out's script
 html = markdown.markdown((ROOT / "MANUAL.md").read_text(), extensions=["tables", "toc", "sane_lists"],
                          extension_configs={"toc": {"slugify": slug}})
 (OUT / "manual.html").write_text(PAGE.replace("{{manual}}", html))
-pictures = sorted(set(re.findall(r'src="(docs/manual/[^"]+)"', html)))
+pictures = sorted(set(re.findall(r'src="(docs/manual/[^"]+)"', html + (ROOT / "site" / "index.html").read_text())))   # (the page's poster too)
 for p in pictures:
     (OUT / p).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / p, OUT / p)
