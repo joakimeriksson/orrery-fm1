@@ -164,11 +164,25 @@
 <section id="part-iv">
   <h2>Part IV play-along scene</h2>
   <p>Load the backing on an FM-1 or SMK-37 running ORRERY 2.1. The strings, bass, drums and triplet pulse are set up for you. Play the lead on the keys.</p>
-  <p><a class="get" href="https://github.com/joakimeriksson/orrery-fm1/releases/download/v2.1.0/oxygene-iv.orrery">Download the Part IV scene<small>oxygene-iv.orrery</small></a></p>
+  <div class="ways">
+    <a class="get" id="try-iv" href="https://joakimeriksson.github.io/fm1-dock/#mod-orrery">Play Part IV in your browser<small>in the emulator: ORRERY, the scene loaded, PLAY pressed</small></a>
+    <a href="https://github.com/joakimeriksson/orrery-fm1/releases/download/v2.1.0/oxygene-iv.orrery">Download the scene file</a>
+  </div>
+  <h3>On your FM-1 or SMK-37</h3>
+  <div class="device" id="device">
+    <p>Plug it in over USB and press Connect, in Chrome or Edge on a computer. The page finds fm1-dock on it, adds or updates ORRERY if it needs to, and sends the scene to ORRERY.</p>
+    <div class="dev-buttons">
+      <button type="button" class="dev-connect">Connect</button>
+      <button type="button" class="dev-install" hidden>Add ORRERY</button>
+      <button type="button" class="dev-send" hidden>Send Part IV to ORRERY</button>
+    </div>
+    <progress max="100" value="0" hidden></progress>
+    <p class="dev-status" role="status"></p>
+  </div>
   <ol class="steps">
-    <li>Connect the instrument over USB, select ORRERY and stop playback.</li>
-    <li>From a copy of the <a href="https://github.com/joakimeriksson/fm1-dock">fm1-dock repository</a>, send the download with <code>uv run --with python-rtmidi tools/dock.py send /path/to/oxygene-iv.orrery</code>. Use the path to your downloaded file.</li>
-    <li>Press PLAY on the FM-1 or SEQ PLAY on the SMK-37. Press SAVE only if you want to keep the scene in slot 16 and replace any arrangement saved there.</li>
+    <li>Stop playback first if ORRERY is playing: it takes a scene only while it is stopped.</li>
+    <li>Then press PLAY on the FM-1 or SEQ PLAY on the SMK-37, and play the lead on the keys. Press SAVE only if you want to keep the scene in slot 16 and replace any arrangement saved there.</li>
+    <li>Without the page: from a copy of the <a href="https://github.com/joakimeriksson/fm1-dock">fm1-dock repository</a>, <code>uv run --with python-rtmidi tools/dock.py send oxygene-iv.orrery</code> with ORRERY selected and stopped.</li>
   </ol>
   <div class="films" id="part-iv-videos">
     <figure>
@@ -202,20 +216,6 @@
     <p>By Joakim Eriksson. The string ensemble, the 2600 and the rhythm machine are fm1-dock's engines; the pads' engine is ported from Caravel. Who made what is in the repository's LICENSING.md. The instruments' names belong to their makers and are used to say what is modelled. Every note and sound here is ORRERY's own; it is not affiliated with or endorsed by the artist who inspired it.</p>
   </div>
 </footer>
-<script type="module">
-// "Play it in your browser": fm1-emu's page on this site, booting fm1-dock with ORRERY installed and picked. The
-// try-out's files are fm1-dock's catalog's (its tools/tryit.py, rebuilt with each fm1-dock release), and its
-// tryit.js makes the link, so this follows fm1-dock's latest release and the ORRERY in its catalog. The emulator
-// takes them only from its own origin: this page, fm1-emu and fm1-dock are all on joakimeriksson.github.io. Without
-// them (the page served alone), the link stays fm1-dock's catalog card for ORRERY, which has its own Try it.
-const a = document.getElementById("try");
-try {
-  const { tryIndex, emulatorUrl } = await import("../fm1-dock/tryit.js");
-  const base = "../fm1-dock/tryit/";
-  const url = emulatorUrl(location.href, await tryIndex(fetch, new URL(base, location.href).href), "orrery",
-                          { embed: false, base: new URL(base, location.href).pathname });
-  if (url) a.href = url.href;
-} catch (_) { /* (the catalog card) */ }
-</script>
+<script type="module" src="play.js"></script>
 </body>
 </html>
