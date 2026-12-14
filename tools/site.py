@@ -6,6 +6,7 @@
 """
 import re
 import shutil
+import sys
 from pathlib import Path
 
 import markdown
@@ -47,7 +48,11 @@ PAGE = """<!doctype html>
 
 if OUT.exists(): shutil.rmtree(OUT)
 OUT.mkdir(parents=True)
-for f in ("index.html", "style.css"): shutil.copy(ROOT / "site" / f, OUT / f)
+for f in ("index.html", "style.css", "play.js", "oxygene-iv.orrery"): shutil.copy(ROOT / "site" / f, OUT / f)
+sys.path.insert(0, str(ROOT / "tools"))
+import tryit_scene                               # (the Part IV try-out's script: play.js, fm1-emu's page)
+(OUT / "tryit").mkdir()
+(OUT / "tryit" / "oxygene-iv.txt").write_text(tryit_scene.script((ROOT / "site" / "oxygene-iv.orrery").read_bytes()))
 (OUT / ".nojekyll").write_text("")
 html = markdown.markdown((ROOT / "MANUAL.md").read_text(), extensions=["tables", "toc", "sane_lists"],
                          extension_configs={"toc": {"slugify": slug}})
