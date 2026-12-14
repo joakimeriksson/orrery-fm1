@@ -24,6 +24,7 @@
     <p class="what">1970s synth sounds and sequencing for the FM-1 and SMK-37. Press PLAY to start the strings, bass, rhythm machine and effects, then play the lead on the keys.</p>
     <div class="ways">
       <a class="get" href="https://github.com/joakimeriksson/orrery-fm1/releases/download/v2.1.0/orrery-2.1.0.dock">Download ORRERY 2.1<small>232 KiB, for fm1-dock</small></a>
+      <a id="try" href="https://joakimeriksson.github.io/fm1-dock/#mod-orrery">Play it in your browser</a>
       <a href="manual.html">Read the manual</a>
       <a href="#install">How to install it</a>
       <a href="#part-iv">Part IV scene download</a>
@@ -201,5 +202,20 @@
     <p>By Joakim Eriksson. The string ensemble, the 2600 and the rhythm machine are fm1-dock's engines; the pads' engine is ported from Caravel. Who made what is in the repository's LICENSING.md. The instruments' names belong to their makers and are used to say what is modelled. Every note and sound here is ORRERY's own; it is not affiliated with or endorsed by the artist who inspired it.</p>
   </div>
 </footer>
+<script type="module">
+// "Play it in your browser": fm1-emu's page on this site, booting fm1-dock with ORRERY installed and picked. The
+// try-out's files are fm1-dock's catalog's (its tools/tryit.py, rebuilt with each fm1-dock release), and its
+// tryit.js makes the link, so this follows fm1-dock's latest release and the ORRERY in its catalog. The emulator
+// takes them only from its own origin: this page, fm1-emu and fm1-dock are all on joakimeriksson.github.io. Without
+// them (the page served alone), the link stays fm1-dock's catalog card for ORRERY, which has its own Try it.
+const a = document.getElementById("try");
+try {
+  const { tryIndex, emulatorUrl } = await import("../fm1-dock/tryit.js");
+  const base = "../fm1-dock/tryit/";
+  const url = emulatorUrl(location.href, await tryIndex(fetch, new URL(base, location.href).href), "orrery",
+                          { embed: false, base: new URL(base, location.href).pathname });
+  if (url) a.href = url.href;
+} catch (_) { /* (the catalog card) */ }
+</script>
 </body>
 </html>
