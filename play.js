@@ -2,7 +2,8 @@
 // ORRERY's page and an FM-1 or SMK-37: in the browser emulator, or the real one over USB (Web MIDI).
 //
 // The emulator: fm1-emu's page on this site (joakimeriksson.github.io/fm1-emu/), booting fm1-dock with ORRERY
-// installed. fm1-dock's catalog makes that try-out (its tools/tryit.py: tryit/orrery.flash, the module as a deploy
+// installed, in a frame on this page (#play: its embed, loaded on Start) or as a page of its own (the full page, behind
+// the head's and Part IV's links when they are opened in a tab of their own). fm1-dock's catalog makes that try-out (its tools/tryit.py: tryit/orrery.flash, the module as a deploy
 // leaves it, laid out for its latest release) and its tryit.js makes the link, so the link follows fm1-dock's releases.
 // Part IV adds a script of this page's own (tryit/oxygene-iv.txt, made by tools/site.py from oxygene-iv.orrery): SELECT
 // ORRERY, the scene sent as `tools/dock.py send` sends it, PLAY. The emulator takes files from its own origin only,
@@ -19,20 +20,65 @@ const SCENE_SCRIPT = new URL("tryit/oxygene-iv.txt", import.meta.url);
 const NAME = "ORRERY";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// ---- the emulator's links: #try (ORRERY), #try-iv (ORRERY with Part IV loaded and playing)
-async function emulatorLinks() {
-  const { tryIndex, emulatorUrl } = await import(new URL("tryit.js", FM1DOCK).href);
+// ---- the emulator: #play (fm1-emu's embed on this page, loaded on Start), and the full page behind #try / #try-iv.
+// what: "orrery" (ORRERY picked) or "iv" (ORRERY with Part IV loaded and PLAY pressed)
+async function emulator() {
+  const { tryIndex, emulatorUrl, tryOutNews } = await import(new URL("tryit.js", FM1DOCK).href);
   const base = new URL("tryit/", FM1DOCK);
   const index = await tryIndex(fetch, base.href);
-  const url = emulatorUrl(location.href, index, "orrery", { embed: false, base: base.pathname });
-  if (!url) return;
-  const a = document.getElementById("try");
-  if (a) a.href = url.href;
-  const iv = document.getElementById("try-iv");
-  if (iv) {
-    url.searchParams.set("script", SCENE_SCRIPT.pathname);
-    iv.href = url.href;
+  const make = (what, embed) => {
+    const u = emulatorUrl(location.href, index, "orrery", { embed, base: base.pathname });
+    if (u && what === "iv") u.searchParams.set("script", SCENE_SCRIPT.pathname);
+    return u;
+  };
+  const full = { orrery: make("orrery", false), iv: make("iv", false) };
+  if (!full.orrery) throw new Error("no try-out for ORRERY in fm1-dock's catalog");
+  const links = { orrery: document.getElementById("try"), iv: document.getElementById("try-iv") };
+  for (const k in links) if (links[k]) links[k].href = full[k].href;
+
+  const box = document.getElementById("emu-frame"), say = document.getElementById("emu-say"),
+    fullLink = document.getElementById("emu-full"), starts = [...document.querySelectorAll(".emu-start")];
+  if (!box) return;
+  const NAME = { orrery: "ORRERY", iv: "ORRERY with Part IV" };
+  let frame = null, now = null, wait = 0;
+  const news = (text) => { say.textContent = text; };
+  const start = (what) => {
+    now = what;
+    if (!frame) {
+      box.replaceChildren();
+      frame = Object.assign(document.createElement("iframe"), { title: "fm1-emu: ORRERY on the FM-1, in the browser" });
+      frame.allow = "midi; autoplay";
+      box.append(frame);
+    }
+    frame.src = make(what, true).href;
+    fullLink.href = full[what].href;
+    for (const b of starts) b.setAttribute("aria-pressed", String(b.dataset.what === what));
+    news(`Loading fm1-dock and ${NAME[what]} …`);
+    clearTimeout(wait);                         // (an emulator page that does not tell: an older one)
+    wait = setTimeout(() => news(`If the emulator has not started ${NAME[what]}, press its Start.`), 20000);
+  };
+  for (const b of starts) b.addEventListener("click", () => start(b.dataset.what));
+  for (const k in links) {                      // (the buttons above start it here, rather than on a page of its own)
+    if (!links[k]) continue;
+    links[k].addEventListener("click", (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+      e.preventDefault();
+      start(k);
+      document.getElementById("play").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    });
   }
+  addEventListener("message", (e) => {
+    const n = frame && tryOutNews(e, frame.contentWindow, location.origin);
+    if (!n || !now) return;
+    clearTimeout(wait);
+    if (n.state === "loading") news("Fetching fm1-dock and ORRERY for the emulator …");
+    else if (n.state === "booting") news(`fm1-dock is starting with ${NAME[now]} …`);
+    else if (n.state === "start") news("Press Start on the emulator: your browser wants a click before a page plays sound.");
+    else if (n.state === "error") news(`The emulator could not start it: ${n.text || "an error"}.`);
+    else if (n.state === "playing") news(now === "iv"
+      ? "Part IV is playing: play the lead on your computer's keys or a MIDI keyboard. PLAY stops it."
+      : "ORRERY is running: PRESETS picks a scene, PLAY starts it, the keys play the lead.");
+  });
 }
 
 // ---- the device panel (#device)
@@ -155,7 +201,11 @@ function devicePanel(el, fm1) {
   }));
 }
 
-emulatorLinks().catch(() => { /* (the links stay fm1-dock's catalog card) */ });
+emulator().catch(() => {                         // (the links stay fm1-dock's catalog card)
+  const say = document.getElementById("emu-say");
+  if (say) say.textContent = "The emulator needs fm1-dock's page beside this one; it is not reachable now.";
+  for (const b of document.querySelectorAll(".emu-start")) b.disabled = true;
+});
 const panel = document.getElementById("device");
 if (panel) {
   import(new URL("install/fm1install.js", FM1DOCK).href)
