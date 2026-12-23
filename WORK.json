@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-23T09:42:59+00:00",
+  "updated_at": "2026-12-23T21:59:04+00:00",
   "tasks": [
     {
       "id": "M0-01",
@@ -4690,6 +4690,222 @@
       ],
       "scope": "Twenty sounds a part for lead and bass with descriptive names; descriptor-backed sound editor with named rows, live editing and one-level undo; edited sounds saved with the project; shared user library after the storage decision.",
       "acceptance": "Every sound loads, plays and fits the audio budget; no player-visible artist or record names; every editable parameter has a panel path; live edits never click or strand notes; undo is exact; project round trip preserves an edited sound byte for byte."
+    },
+    {
+      "id": "M4-07",
+      "title": "STUDIO on the SMK-37: pads, faders, buttons and an emulator check",
+      "status": "done",
+      "owner": "claude",
+      "depends_on": [
+        "M4-05",
+        "M5-02"
+      ],
+      "resources": [
+        "panel",
+        "ui-tests",
+        "module-integration",
+        "smk37-studio"
+      ],
+      "summary": "Review B1/B2 fixed: pads and faders wait in step entry and a pass; N1-N4, N6-N8 fixed, N5 documented (evidence 'After review').",
+      "next": "Re-review M4-07.",
+      "validation": [
+        "run_native 23 PASS (test_smk_controls); smk_emu.py all passed on fm1-dock main 2358f4f (pad lights) and fm1-harbor-proc (lights skipped); orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 888 B before HX.",
+        "run_native 23 PASS; smk_emu (fm1-dock main) all passed; orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 724 B before HX.",
+        "Re-review: B1/B2 guards in st_pad/st_fader and N1-N8 verified in the diff; run_native studio PASS, full run_native 23 PASS; scratch probes that reproduced B1/B2 now show no mute/launch/level change in entry or a pass; review in work/evidence/smk37-studio-review.md"
+      ],
+      "history": [
+        {
+          "at": "2026-12-23T21:09:39+00:00",
+          "action": "claim",
+          "actor": "claude",
+          "detail": "",
+          "from": {
+            "status": "todo",
+            "owner": null,
+            "summary": "",
+            "next": "Map the SMK-37's pads, faders, < > and KNOB BANK in STUDIO; add an SMK-37 case to the emulator check.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "",
+            "next": "Map the SMK-37's pads, faders, < > and KNOB BANK in STUDIO; add an SMK-37 case to the emulator check.",
+            "validation": []
+          }
+        },
+        {
+          "at": "2026-12-23T21:41:43+00:00",
+          "action": "note",
+          "actor": "claude",
+          "detail": {
+            "summary": "STUDIO on the SMK-37: pads by page (steps on STEPS, sections on SONG, mutes/back/undo/PLAY/patterns/solo/track/REC elsewhere), top-row pad lights, faders as the four levels, < > SELECT, KNOB BANK LIVE; tests/integration/smk_emu.py on the SMK-37 package (decision 015).",
+            "next": "Review: decision 015, work/evidence/smk37-studio.md; then commit/PR when the owner asks.",
+            "validation": [
+              "run_native 23 PASS (test_smk_controls); smk_emu.py all passed on fm1-dock main 2358f4f (pad lights) and fm1-harbor-proc (lights skipped); orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 888 B before HX."
+            ]
+          },
+          "from": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "",
+            "next": "Map the SMK-37's pads, faders, < > and KNOB BANK in STUDIO; add an SMK-37 case to the emulator check.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "STUDIO on the SMK-37: pads by page (steps on STEPS, sections on SONG, mutes/back/undo/PLAY/patterns/solo/track/REC elsewhere), top-row pad lights, faders as the four levels, < > SELECT, KNOB BANK LIVE; tests/integration/smk_emu.py on the SMK-37 package (decision 015).",
+            "next": "Review: decision 015, work/evidence/smk37-studio.md; then commit/PR when the owner asks.",
+            "validation": [
+              "run_native 23 PASS (test_smk_controls); smk_emu.py all passed on fm1-dock main 2358f4f (pad lights) and fm1-harbor-proc (lights skipped); orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 888 B before HX."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-23T21:41:43+00:00",
+          "action": "submit",
+          "actor": "claude",
+          "detail": "",
+          "from": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "STUDIO on the SMK-37: pads by page (steps on STEPS, sections on SONG, mutes/back/undo/PLAY/patterns/solo/track/REC elsewhere), top-row pad lights, faders as the four levels, < > SELECT, KNOB BANK LIVE; tests/integration/smk_emu.py on the SMK-37 package (decision 015).",
+            "next": "Review: decision 015, work/evidence/smk37-studio.md; then commit/PR when the owner asks.",
+            "validation": [
+              "run_native 23 PASS (test_smk_controls); smk_emu.py all passed on fm1-dock main 2358f4f (pad lights) and fm1-harbor-proc (lights skipped); orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 888 B before HX."
+            ]
+          },
+          "to": {
+            "status": "review",
+            "owner": "claude",
+            "summary": "STUDIO on the SMK-37: pads by page (steps on STEPS, sections on SONG, mutes/back/undo/PLAY/patterns/solo/track/REC elsewhere), top-row pad lights, faders as the four levels, < > SELECT, KNOB BANK LIVE; tests/integration/smk_emu.py on the SMK-37 package (decision 015).",
+            "next": "Review: decision 015, work/evidence/smk37-studio.md; then commit/PR when the owner asks.",
+            "validation": [
+              "run_native 23 PASS (test_smk_controls); smk_emu.py all passed on fm1-dock main 2358f4f (pad lights) and fm1-harbor-proc (lights skipped); orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 888 B before HX."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-23T21:48:33+00:00",
+          "action": "revise",
+          "actor": "reviewer-claude-m4",
+          "detail": "B1: on STEPS during step entry or a recorded pass st_pad (studio.c:1017) falls through to the MIX map: pads mute, launch patterns (edited pattern B while entry writes A), undo inside the open pass group; lights still show steps; manual says pads are steps. B2: a fader moved during a pass commits inside the recorder's edit group (edit.c:193): one undo removes the pass and the level (probe: strings 5160 back to 32767), against MANUAL's 'one move of a fader is one undo'. Review: work/evidence/smk37-studio-review.md",
+          "from": {
+            "status": "review",
+            "owner": "claude",
+            "summary": "STUDIO on the SMK-37: pads by page (steps on STEPS, sections on SONG, mutes/back/undo/PLAY/patterns/solo/track/REC elsewhere), top-row pad lights, faders as the four levels, < > SELECT, KNOB BANK LIVE; tests/integration/smk_emu.py on the SMK-37 package (decision 015).",
+            "next": "Review: decision 015, work/evidence/smk37-studio.md; then commit/PR when the owner asks.",
+            "validation": [
+              "run_native 23 PASS (test_smk_controls); smk_emu.py all passed on fm1-dock main 2358f4f (pad lights) and fm1-harbor-proc (lights skipped); orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 888 B before HX."
+            ]
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Review changes requested: B1: on STEPS during step entry or a recorded pass st_pad (studio.c:1017) falls through to the MIX map: pads mute, launch patterns (edited pattern B while entry writes A), undo inside the open pass group; lights still show steps; manual says pads are steps. B2: a fader moved during a pass commits inside the recorder's edit group (edit.c:193): one undo removes the pass and the level (probe: strings 5160 back to 32767), against MANUAL's 'one move of a fader is one undo'. Review: work/evidence/smk37-studio-review.md",
+            "next": "Address review: B1: on STEPS during step entry or a recorded pass st_pad (studio.c:1017) falls through to the MIX map: pads mute, launch patterns (edited pattern B while entry writes A), undo inside the open pass group; lights still show steps; manual says pads are steps. B2: a fader moved during a pass commits inside the recorder's edit group (edit.c:193): one undo removes the pass and the level (probe: strings 5160 back to 32767), against MANUAL's 'one move of a fader is one undo'. Review: work/evidence/smk37-studio-review.md",
+            "validation": [
+              "run_native 23 PASS (test_smk_controls); smk_emu.py all passed on fm1-dock main 2358f4f (pad lights) and fm1-harbor-proc (lights skipped); orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 888 B before HX."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-23T21:56:48+00:00",
+          "action": "note",
+          "actor": "claude",
+          "detail": {
+            "summary": "Review B1/B2 fixed: pads and faders wait in step entry and a pass; N1-N4, N6-N8 fixed, N5 documented (evidence 'After review').",
+            "next": "Re-review M4-07.",
+            "validation": [
+              "run_native 23 PASS; smk_emu (fm1-dock main) all passed; orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 724 B before HX."
+            ]
+          },
+          "from": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Review changes requested: B1: on STEPS during step entry or a recorded pass st_pad (studio.c:1017) falls through to the MIX map: pads mute, launch patterns (edited pattern B while entry writes A), undo inside the open pass group; lights still show steps; manual says pads are steps. B2: a fader moved during a pass commits inside the recorder's edit group (edit.c:193): one undo removes the pass and the level (probe: strings 5160 back to 32767), against MANUAL's 'one move of a fader is one undo'. Review: work/evidence/smk37-studio-review.md",
+            "next": "Address review: B1: on STEPS during step entry or a recorded pass st_pad (studio.c:1017) falls through to the MIX map: pads mute, launch patterns (edited pattern B while entry writes A), undo inside the open pass group; lights still show steps; manual says pads are steps. B2: a fader moved during a pass commits inside the recorder's edit group (edit.c:193): one undo removes the pass and the level (probe: strings 5160 back to 32767), against MANUAL's 'one move of a fader is one undo'. Review: work/evidence/smk37-studio-review.md",
+            "validation": [
+              "run_native 23 PASS (test_smk_controls); smk_emu.py all passed on fm1-dock main 2358f4f (pad lights) and fm1-harbor-proc (lights skipped); orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 888 B before HX."
+            ]
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Review B1/B2 fixed: pads and faders wait in step entry and a pass; N1-N4, N6-N8 fixed, N5 documented (evidence 'After review').",
+            "next": "Re-review M4-07.",
+            "validation": [
+              "run_native 23 PASS (test_smk_controls); smk_emu.py all passed on fm1-dock main 2358f4f (pad lights) and fm1-harbor-proc (lights skipped); orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 888 B before HX.",
+              "run_native 23 PASS; smk_emu (fm1-dock main) all passed; orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 724 B before HX."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-23T21:56:48+00:00",
+          "action": "submit",
+          "actor": "claude",
+          "detail": "",
+          "from": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Review B1/B2 fixed: pads and faders wait in step entry and a pass; N1-N4, N6-N8 fixed, N5 documented (evidence 'After review').",
+            "next": "Re-review M4-07.",
+            "validation": [
+              "run_native 23 PASS (test_smk_controls); smk_emu.py all passed on fm1-dock main 2358f4f (pad lights) and fm1-harbor-proc (lights skipped); orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 888 B before HX.",
+              "run_native 23 PASS; smk_emu (fm1-dock main) all passed; orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 724 B before HX."
+            ]
+          },
+          "to": {
+            "status": "review",
+            "owner": "claude",
+            "summary": "Review B1/B2 fixed: pads and faders wait in step entry and a pass; N1-N4, N6-N8 fixed, N5 documented (evidence 'After review').",
+            "next": "Re-review M4-07.",
+            "validation": [
+              "run_native 23 PASS (test_smk_controls); smk_emu.py all passed on fm1-dock main 2358f4f (pad lights) and fm1-harbor-proc (lights skipped); orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 888 B before HX.",
+              "run_native 23 PASS; smk_emu (fm1-dock main) all passed; orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 724 B before HX."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-23T21:59:04+00:00",
+          "action": "accept",
+          "actor": "reviewer-claude-m4",
+          "detail": "Re-review: B1/B2 guards in st_pad/st_fader and N1-N8 verified in the diff; run_native studio PASS, full run_native 23 PASS; scratch probes that reproduced B1/B2 now show no mute/launch/level change in entry or a pass; review in work/evidence/smk37-studio-review.md",
+          "from": {
+            "status": "review",
+            "owner": "claude",
+            "summary": "Review B1/B2 fixed: pads and faders wait in step entry and a pass; N1-N4, N6-N8 fixed, N5 documented (evidence 'After review').",
+            "next": "Re-review M4-07.",
+            "validation": [
+              "run_native 23 PASS (test_smk_controls); smk_emu.py all passed on fm1-dock main 2358f4f (pad lights) and fm1-harbor-proc (lights skipped); orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 888 B before HX.",
+              "run_native 23 PASS; smk_emu (fm1-dock main) all passed; orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 724 B before HX."
+            ]
+          },
+          "to": {
+            "status": "done",
+            "owner": "claude",
+            "summary": "Review B1/B2 fixed: pads and faders wait in step entry and a pass; N1-N4, N6-N8 fixed, N5 documented (evidence 'After review').",
+            "next": "Re-review M4-07.",
+            "validation": [
+              "run_native 23 PASS (test_smk_controls); smk_emu.py all passed on fm1-dock main 2358f4f (pad lights) and fm1-harbor-proc (lights skipped); orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 888 B before HX.",
+              "run_native 23 PASS; smk_emu (fm1-dock main) all passed; orrery_emu, module checks, project_tool, storage_faults all passed; FM-1 image 724 B before HX.",
+              "Re-review: B1/B2 guards in st_pad/st_fader and N1-N8 verified in the diff; run_native studio PASS, full run_native 23 PASS; scratch probes that reproduced B1/B2 now show no mute/launch/level change in entry or a pass; review in work/evidence/smk37-studio-review.md"
+            ]
+          }
+        }
+      ],
+      "planned_lane": "A",
+      "files": [
+        "module/studio.c",
+        "module/studio.h",
+        "module/orrery.c",
+        "tests/native/studio_test.c",
+        "tests/integration/orrery_emu.py",
+        "MANUAL.md"
+      ],
+      "scope": "STUDIO on an SMK-37: pads (steps on STEPS, sections on SONG, mutes/undo/PLAY/patterns/solo/track/REC elsewhere), top-row pad lights, faders as the four levels, < > as SELECT, KNOB BANK as LIVE; the SMK-37 emulator case (fm1-dock-smk37.fwsc).",
+      "acceptance": "Every SMK-37 control has a STUDIO meaning documented in MANUAL.md; native tests drive each one; the SMK-37 package with ORRERY boots in fm1-emu, opens STUDIO with PATCH, edits steps from the pads, sets a level from a fader, and plays with no overruns; the FM-1's checks still pass; nothing claimed for the real keyboard until tried."
     },
     {
       "id": "M5-01",

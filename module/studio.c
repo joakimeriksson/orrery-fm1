@@ -921,6 +921,8 @@ void st_init(st_t *st, const st_config_t *config)
     for (uint32_t t = 0; t < MD_TRACKS; t++) st->last[t] = (md_step_t){.payload = 60, .velocity = 100, .gate = 75, .probability = 100};
     for (uint32_t t = 0; t < MD_TRACKS; t++) st->pattern[t] = proj(st)->track[t].pattern;
     memset(st->led_sent, 0xff, sizeof st->led_sent);
+    memset(st->pad_sent, 0xff, sizeof st->pad_sent);
+    memset(st->xbtn_sent, 0xff, sizeof st->xbtn_sent);
     st->saved_rev = md_edit_revision(st->c.editor);   /* as made: nothing to lose yet */
 }
 void st_enter(st_t *st)
@@ -929,6 +931,8 @@ void st_enter(st_t *st)
     if (!md_session_snapshot(S_(st), &st->snap))   /* each track's pages on the pattern that plays */
         for (uint32_t t = 0; t < MD_TRACKS; t++) st->pattern[t] = st_pattern_of(&st->snap, t);
     memset(st->led_sent, 0xff, sizeof st->led_sent);
+    memset(st->pad_sent, 0xff, sizeof st->pad_sent);
+    memset(st->xbtn_sent, 0xff, sizeof st->xbtn_sent);
     st->sel_down = st->fx_down = st->home_down = st->oct_up_down = st->arp_down = 0;
     song_section_clamp(st);
     for (uint32_t k = 0; k < ST_KEYS; k++) st->key[k].kind = ST_KEY_NONE, st->key[k].token = 0;
@@ -945,6 +949,8 @@ void st_leave(st_t *st)
         .track = MD_ALL_TRACKS, .source = MD_SOURCE_PANEL}});
     for (uint32_t k = 0; k < 128u; k++)
         if (midi_key[k].token) { (void)md_session_note_off(S_(st), midi_key[k].track, MD_SOURCE_MIDI_BASE, midi_key[k].token); midi_key[k].token = 0; }
+    if (st->c.smk & 2u)                                 /* the pads idle again: PERFORM lights its own */
+        for (uint32_t i = 0; i < 8u; i++) if (st->pad_sent[i]) { st->c.host->led(ST_LED_PAD(i), 0); st->pad_sent[i] = 0; }
     seal(st);
 }
 
@@ -1002,6 +1008,49 @@ void st_midi_note(st_t *st, uint8_t key, uint8_t velocity)
     if (!st->entry && !st->rec) return;
     if (velocity) (void)done(st, md_record_note_on(st->c.record, MD_SOURCE_MIDI_BASE, key, velocity, now_at(st)));
     else { (void)done(st, md_record_note_off(st->c.record, MD_SOURCE_MIDI_BASE, key, now_at(st))); entry_follow(st); }
+}
+
+/* ---- an SMK-37 (M4-07): its pads and faders ---- */
+void st_pad(st_t *st, uint32_t pad, uint8_t velocity)
+{
+    if (pad >= ST_PADS || !velocity) return;           /* (they act on the hit) */
+    if (st->page == ST_STEPS && (st->entry || st->rec)) { say(st, "PADS WAIT FOR THE PASS"); return; }   /* (its keys
+                                                        * are its notes; an edit now would join its undo) */
+    if (st->page == ST_STEPS) { step_key(st, st->view * 16u + pad); return; }
+    if (st->page == ST_SONG) { song_key(st, pad); return; }
+    md_editor_t *e = st->c.editor;
+    const md_project_t *p = proj(st);
+    uint32_t t = st->track;
+    seal(st);
+    if (pad < 5u) (void)done(st, md_edit_mute(e, pad, !(p->track[pad].flags & MD_TRACK_MUTE)));
+    else if (pad == 5u) {                               /* everyone back: no mute, no solo */
+        for (uint32_t k = 0; k < MD_TRACKS; k++) {   /* (the project fetched afresh: an edit moves it) */
+            if (proj(st)->track[k].flags & MD_TRACK_MUTE) (void)done(st, md_edit_mute(e, k, 0));
+            if (proj(st)->track[k].flags & MD_TRACK_SOLO) (void)done(st, md_edit_solo(e, k, 0));
+        }
+    } else if (pad == 6u) { if (!done(st, md_edit_undo(e))) say(st, "UNDONE (AGAIN: REDO)"); }
+    else if (pad == 7u) play(st);
+    else if (pad < 12u) {
+        if (st->rec && t == st->c.record->track) rec_end(st, "PASS ENDED: A LAUNCH");
+        if (!done(st, md_edit_launch(e, t, pad - 8u, 0))) st->pattern[t] = (uint8_t)(pad - 8u);
+    } else if (pad == 12u) (void)done(st, md_edit_solo(e, t, !(p->track[t].flags & MD_TRACK_SOLO)));
+    else if (pad < 15u) select_track(st, t + (pad == 13u ? MD_TRACKS - 1u : 1u));
+    else { go(st, ST_STEPS); select_track(st, t); }    /* the edited track's steps: the pads are its steps there */
+    seal(st);
+}
+#define FADER_MOVE_MS 600u                              /* a fader still a while: the next touch is another move */
+void st_fader(st_t *st, uint32_t fader, uint32_t value)   /* one move: one undo */
+{
+    static const uint8_t TRACK[4] = {2, 0, 3, 4};       /* strings, bass, drums, the effects box (PERFORM's) */
+    static uint8_t last = 0xffu;
+    static uint32_t last_t;
+    if (fader >= 4u) return;
+    if (st->entry || st->rec) { say(st, "FADERS WAIT FOR THE PASS"); return; }   /* (it would join the pass's undo) */
+    uint32_t now = st->c.host->ms();
+    if (fader != last || now - last_t > FADER_MOVE_MS) seal(st);
+    last = (uint8_t)fader;
+    last_t = now;
+    (void)done(st, md_edit_mix(st->c.editor, TRACK[fader], MD_MIX_LEVEL, (int32_t)((value & 127u) * 32767u / 127u)));
 }
 
 /* ---- encoders ---- */
@@ -1170,6 +1219,11 @@ int st_ui(st_t *st, uint32_t kind, uint32_t id, int32_t arg)
         case ST_BTN_SAVE:
             if (st->sel_down) { st->sel_used = 1; load_ask(st, now); }
             else save_ask(st);
+            return 0;
+        case ST_BTN_LEFT: case ST_BTN_RIGHT: encoder(st, ST_ENC_SELECT, id == ST_BTN_LEFT ? -1 : 1); return 0;
+        case ST_BTN_KNOB_BANK:
+            if (st->page == ST_LIVE) go(st, st->back);
+            else { st->back = st->page; go(st, ST_LIVE); }
             return 0;
         case ST_BTN_OCT_DOWN:
             if (st->entry) { seal(st); (void)done(st, md_edit_undo(st->c.editor)); return 0; }
@@ -1603,6 +1657,33 @@ static void lights(st_t *st)
         H->led(i, want[i]);
         st->led_sent[i] = want[i];
     }
+    if (!st->c.smk) return;
+    uint8_t x[4] = {st->page == ST_LIVE, 0, 2, 2};      /* KNOB BANK lit on LIVE; < > a glow: they always step */
+    for (uint32_t i = 0; i < 4u; i++)
+        if (st->xbtn_sent[i] != x[i]) { H->led(ST_LED_XBTN(ST_BTN_KNOB_BANK + i), x[i]); st->xbtn_sent[i] = x[i]; }
+    if (!(st->c.smk & 2u)) return;
+    uint8_t pads[8] = {0};                              /* the top row: pads 9..16 */
+    if (st->page == ST_STEPS) {
+        const md_seq_pattern_t *ps = pat(st);
+        uint32_t playing = st->running && st->snap.pattern[st->track] == st->pattern[st->track];
+        uint32_t head_at = (st->snap.cursor[st->track] + ps->meta.length - 1u) % ps->meta.length;
+        for (uint32_t i = 0; i < 8u; i++) {
+            uint32_t index = st->view * 16u + 8u + i;
+            if (index >= ps->meta.length) continue;
+            pads[i] = playing && index == head_at ? 1u : ps->step[index].gate ? 2u : 0u;   /* the playhead amber */
+        }
+    } else if (st->page == ST_SONG) {
+        uint32_t playing = st->running && st->snap.song_playing;
+        for (uint32_t i = 0; i < 8u && 8u + i < p->song_count; i++) pads[i] = playing && 8u + i == st->snap.song_current ? 1u : 2u;
+    } else {
+        uint32_t t = st->track, waits = st->snap.queued[t] ? st->snap.requested[t] : 0xffu;
+        for (uint32_t n = 0; n < 4u; n++)               /* the patterns: amber the one playing, blue the one waiting
+                                                         * for the bar line; stopped, blue the one that will play */
+            pads[n] = st->running && st->snap.pattern[t] == n ? 1u : n == waits || (!st->running && p->track[t].pattern == n) ? 2u : 0u;
+        pads[4] = (p->track[t].flags & MD_TRACK_SOLO) ? 1u : 0u;
+    }
+    for (uint32_t i = 0; i < 8u; i++)
+        if (st->pad_sent[i] != pads[i]) { H->led(ST_LED_PAD(i), pads[i]); st->pad_sent[i] = pads[i]; }
 }
 void st_draw(st_t *st, uint32_t full)
 {

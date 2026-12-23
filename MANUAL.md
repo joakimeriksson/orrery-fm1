@@ -742,8 +742,41 @@ the second line says why:
 - **BOX: ONE SOUND A STEP (CPU)**: the effects box's patterns stay note patterns (one of its sounds a step).
 - **NONE: THE GRAPH IS FIXED**: a slot without an effect cannot be given one.
 
-On an SMK-37 the screen stays as it is while the band plays (as everywhere in ORRERY); the buttons, knobs and
-lamps still work, and the screen catches up when you stop.
+### STUDIO on an SMK-37
+
+On an SMK-37, STUDIO opens with a short press of **PATCH** (its HOME). The buttons and knobs are the FM-1's (the
+[SMK-37 section](#on-an-smk-37) says which is which: K2 is SELECT, K3 ALGORITHM, K4 PRESETS, K5 to K8 KNOB1 to 4),
+and the pads, faders and the SMK-37's own buttons have these jobs:
+
+| SMK-37 | In STUDIO |
+| --- | --- |
+| **pads** on the steps (SEQ) | the sixteen steps shown: the bottom row steps 1 to 8, the top row 9 to 16 (OCTAVE- and OCTAVE+ the sixteen shown). A pad does what the step's key does: a rest becomes a note, a note a rest |
+| **pads** on SONG | the sections, as the keys do |
+| **pads** elsewhere | bottom row: 1 to 5 mute the bass, lead, strings, drums and box; 6 everyone back (no mutes, no solo); 7 undo; 8 PLAY. Top row: 9 to 12 the edited track's patterns A to D from the next bar line; 13 the edited track alone (solo); 14 and 15 the track before and after; 16 the edited track's steps |
+| **pads** in step entry or a recorded pass | nothing (the screen says PADS WAIT FOR THE PASS): the keys are the notes, and an edit then would be taken back with the pass |
+| **faders** | the levels of the strings, the bass, the drums and the effects box, as in PERFORM. One move of a fader is one undo (a fader left still for over half a second, or another fader, starts a new move). In step entry or a pass they wait, as the pads do |
+| **<** and **>** | SELECT one step back or on (the step, the row or the track, as on the page) |
+| **KNOB BANK** | LIVE, and back to the page you were on. Lit on LIVE |
+| **FADER BANK** | nothing in STUDIO: the faders are always the levels |
+
+![STUDIO's steps on an SMK-37: the top row lit where steps 9 to 16 have notes](docs/manual/studio-smk37.png)
+
+The Dock lights only the top row of pads, in two colours, so the lights show half of what the pads do: on the steps,
+steps 9 to 16 (blue a note, amber the step playing); on SONG, sections 9 to 16 (amber the one playing); elsewhere,
+the edited track's patterns (amber the one playing, blue the one waiting for the bar line; stopped, blue the one that
+will play) and its solo. The pad lights need a
+Dock that has them (fm1-dock 1.1.3 or later); on an older Dock the pads work and stay dark.
+
+The pads need the Dock's **OPTIONS → PADS** set to **NOTES** (the setting PERFORM uses too). They are plain MIDI
+(notes 36 to 51 on channel 10, the faders CC 70 to 73), so another controller does the same on an FM-1; on the steps
+and SONG pages note 43 is a step or a section, not PLAY.
+
+A track muted with a pad (or with SEL and a key) stops its notes. When it comes back, a note or chord that is held
+sounds again at its next step: a chord held for two bars can take two bars to return.
+
+The screen stays as it is while the band plays (as everywhere in ORRERY on the SMK-37); the buttons, knobs, pads,
+faders and lights still work, and the screen catches up when you stop. STUDIO on the SMK-37 has been tried in
+fm1-emu's SMK-37 model, not yet on a keyboard.
 
 ## Saving
 
@@ -798,7 +831,8 @@ version 1.0.0 or later). ORRERY's are its saved scenes and STUDIO's project:
 
 ## On an SMK-37
 
-fm1-dock runs on the M-Vave SMK-37 too, and ORRERY uses what it has more than an FM-1. Its buttons carry other
+fm1-dock runs on the M-Vave SMK-37 too, and ORRERY uses what it has more than an FM-1. This section is PERFORM; for
+STUDIO see [STUDIO on an SMK-37](#studio-on-an-smk-37). Its buttons carry other
 names: fm1-dock's own SMK-37 page says which is which (K5 .. K8 are KNOB1 .. 4, PATCH is HOME, and so on).
 
 | SMK-37 | |
