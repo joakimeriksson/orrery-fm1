@@ -2820,7 +2820,7 @@ static void studio_staged(uint8_t track, const uint8_t *settings)   /* an ARP so
     studio_sounds.choice[track][0] = (st_payload_t){studio_arp[track], MD_ARP_SETTINGS_VERSION, MD_ARP_SETTINGS_BYTES};
 }
 static md_session_capture_t studio_entry;        /* the session as STUDIO found it: leaving brings it back */
-static uint32_t studio_step, studio_cursor, studio_skipped, studio_staged_mask;
+static uint32_t studio_step, studio_cursor, studio_skipped, studio_staged_mask, studio_bound_mask, studio_kept_mask;
 static void perform_let_go(void)                 /* PERFORM's controls held across the switch: let go, nothing sent */
 {
     wind_gust = gust_key = 0;
@@ -2882,7 +2882,7 @@ static void studio_leave(void)
     band(0);                                     /* stopped, whatever STUDIO left playing */
     studio_mode = STU_LEAVE;
     studio_step = 0;
-    studio_staged_mask = 0;
+    studio_staged_mask = studio_bound_mask = studio_kept_mask = 0;
 }
 static void studio_left(void);
 static void studio_restore(void)                 /* main loop, STU_LEAVE */
@@ -2898,13 +2898,21 @@ static void studio_restore(void)                 /* main loop, STU_LEAVE */
         if (md_session_capture(&S, &now)) return;
         for (t = 0; t < MD_TRACKS; t++) {
             uint32_t k = now->choice[t];
-            if (k == studio_entry.choice[t]) continue;
+            if (k == studio_entry.choice[t] || (studio_kept_mask >> t & 1u)) continue;
+            if (studio_bound_mask >> t & 1u) {   /* bound once and still not back: left so (its settings too), or leaving never ends */
+                H->log_u32("orrery: studio: a track's instrument not restored", t);
+                studio_kept_mask |= 1u << t;
+                continue;
+            }
             const st_payload_t *p = &studio_sounds.choice[t][k];
             if (!(studio_staged_mask >> t & 1u)) {   /* its sound first; the bind once it has landed */
-                if (!p->data || !md_session_stage_sound(&S, (uint8_t)t, p->version, p->data, p->bytes)) studio_staged_mask |= 1u << t;
+                int status = p->data ? md_session_stage_sound(&S, (uint8_t)t, p->version, p->data, p->bytes) : MD_OK;
+                if (status == MD_ERR_STATE) return;   /* (busy: again the next frame) */
+                if (status) H->log_u32("orrery: studio: a track's sound not restored", t);   /* refused: bound as it is */
+                studio_staged_mask |= 1u << t;
                 return;
             }
-            if (!command(MD_CMD_BIND, (uint8_t)t, 0, studio_entry.choice[t])) studio_step = 0;   /* then capture again */
+            if (!command(MD_CMD_BIND, (uint8_t)t, 0, studio_entry.choice[t])) { studio_bound_mask |= 1u << t; studio_step = 0; }   /* then capture again */
             return;
         }
         studio_step = 3;

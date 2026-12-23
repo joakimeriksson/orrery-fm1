@@ -299,6 +299,43 @@ static int song_retable_follows(void)
     CHECK(S.stats.song_current == 2 && S.stats.song_next == 255);
     return 0;
 }
+/* PR #22 review: a song started again starts as it did the first time. Section 1 HOLDs the bass (its selected
+ * pattern, A), section 2 switches it to C; the song stopped in section 2 left C playing. A start that carries the
+ * project's patterns plays A in section 1 again; one without them takes what plays (C), as before. */
+static int song_restart_selected(void)
+{
+    enum { BAR = 88200u, BLOCK = 256u };
+    empty_bank(&bank);
+    for (uint32_t k = 0; k < 16; k++) { note(&bank, 0, 0, k, 60, 50); note(&bank, 0, 2, k, 48, 50); }
+    CHECK(!setup(&bank));
+    md_section_t sec[2] = {{.pattern = {MD_PATTERN_HOLD, MD_PATTERN_REST, MD_PATTERN_REST, MD_PATTERN_REST}, .bars = 1},
+                           {.pattern = {2, MD_PATTERN_REST, MD_PATTERN_REST, MD_PATTERN_REST}, .bars = 1}};
+    static const uint8_t T01[] = {0, 1};
+    static const uint8_t A[MD_TRACKS] = {0};
+    CHECK(!tagged(sec, T01, 2, 0) && !run(BLOCK));
+    uint32_t go = md_song_start_value(0, A, MD_TRACKS);
+    CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_START, go) == MD_OK && !run(BLOCK) && S.stats.song_playing);
+    CHECK(S.stats.song_current == 0 && S.seq.track[0].pattern == 0);
+    while (S.clock.samples < BAR + 4u * BLOCK) CHECK(!run(BLOCK));
+    CHECK(S.stats.song_current == 1 && S.seq.track[0].pattern == 2);
+    CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_OFF, 0) == MD_OK && command(MD_CMD_STOP, 0, 0, 0) == MD_OK && !run(BLOCK));
+    CHECK(S.seq.track[0].pattern == 2);                                   /* what the song left */
+    CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_START, go) == MD_OK && !run(BLOCK));
+    CHECK(S.stats.song_playing && S.stats.song_current == 0 && S.seq.track[0].pattern == 0);   /* A again */
+    CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_OFF, 0) == MD_OK && command(MD_CMD_STOP, 0, 0, 0) == MD_OK && !run(BLOCK));
+    while (S.seq.track[0].pattern != 2) {                                 /* (to section 2 again, unflagged this time) */
+        CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_START, 1) == MD_OK && !run(BLOCK));
+        CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_OFF, 0) == MD_OK && command(MD_CMD_STOP, 0, 0, 0) == MD_OK && !run(BLOCK));
+    }
+    CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_START, 0) == MD_OK && !run(BLOCK));
+    CHECK(S.stats.song_current == 0 && S.seq.track[0].pattern == 2);   /* without the patterns: what plays */
+    uint32_t errors = S.stats.command_errors;
+    CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_START, go | 1u << 30) == MD_OK && !run(BLOCK));   /* stray bits: refused */
+    CHECK(S.stats.command_errors == errors + 1u);
+    CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_START, md_song_start_value(2, A, MD_TRACKS)) == MD_OK && !run(BLOCK));
+    CHECK(S.stats.command_errors == errors + 2u);                       /* no section 3 */
+    return 0;
+}
 /* re-review R1, R2: with the editor's tags, copies are told apart. The section playing edited (its copy after it
  * unchanged) plays on as itself and the copy follows; a copy before it deleted: it is still the one playing, the one
  * after it next; the one playing deleted: the one after it next */
@@ -933,6 +970,7 @@ int main(void)
     RUN(song_plays_and_retables);
     RUN(song_retable_follows);
     RUN(song_retable_tags);
+    RUN(song_restart_selected);
     RUN(song_cut_then_launch);
     RUN(sound_handoff);
     RUN(locks_keep_ui_base_underneath);

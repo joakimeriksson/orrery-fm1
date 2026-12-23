@@ -836,6 +836,11 @@ int st_project_from(md_project_t *out, const md_project_env_t *env, const md_ses
     }
     for (uint32_t i = used; i < MD_PROJECT_FX_POOL; i++) p.fx_payload[i] = 0;
     p.bank = *bank;
+    for (uint32_t t = 0; t < MD_TRACKS; t++) {   /* PERFORM ties the lead to a new key as SLIDE whatever plays it: on an */
+        if (s->choice[t][cap->choice[t]]->desc->capabilities & MD_CAP_SLIDE) continue;   /* instrument with no slide, */
+        for (uint32_t n = 0; n < MD_PATTERNS_PER_TRACK; n++)                                 /* a note (PR #22 review) */
+            for (uint32_t k = 0; k < MD_STEPS_PER_PATTERN; k++) p.bank.pattern[t][n].step[k].flags &= (uint8_t)~MD_STEP_SLIDE;
+    }
     p.bpm_q8 = snap->bpm_q8;
 #undef p
     return md_project_validate(out, env);
@@ -1614,7 +1619,9 @@ void st_draw(st_t *st, uint32_t full)
     else if (st->load_now) st->load_now = 2;
     if (st->save_wait && !st->running && !st->rec && !st->entry) { st->save_wait = 0; st->save_now = 1; say(st, "STOPPED: SAVING"); }
     if (st->song_go && !(pending & MD_PENDING_BANK) && !(md_session_pending(S_(st)) & 1u)) {
-        md_command_t c = {.kind = MD_CMD_SONG, .arg = MD_SONG_OP_START, .value = st->song_go - 1u};
+        uint8_t selected[MD_TRACKS];   /* the project's patterns: a song that played before left its own playing */
+        for (uint32_t t = 0; t < MD_TRACKS; t++) selected[t] = proj(st)->track[t].pattern;
+        md_command_t c = {.kind = MD_CMD_SONG, .arg = MD_SONG_OP_START, .value = md_song_start_value(st->song_go - 1u, selected, MD_TRACKS)};
         if (!md_session_submit(S_(st), &c)) st->song_go = 0;
     }
     if (st->sel_down && !st->sel_used && !st->rec && H->ms() - st->sel_t >= SEL_HOLD_MS) {   /* held: LIVE (not in a pass) */

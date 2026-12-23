@@ -226,6 +226,19 @@ static int test_capture(void)
     CHECK(st_project_from(&P, &env, &S, cap, &sounds, &S.bank[0], &snap) == MD_OK);
     CHECK(P.track[1].instrument == MD_SYNTHEX.processor.id && P.track[3].level == 12000);
     CHECK(P.fx[MD_FX_SLOT_INSERT(2, 0)].flags & MD_FX_BYPASS);
+    {   /* PR #22 review: PERFORM's lead ties to a new key as SLIDE; on the Synthex (no slide) STUDIO still opens, a note */
+        static md_seq_bank_t slid;
+        slid = S.bank[0];
+        for (uint32_t t = 0; t < 2u; t++) {
+            md_step_t *a = &slid.pattern[t][0].step[0], *b = &slid.pattern[t][0].step[1];
+            *a = (md_step_t){.payload = 60, .velocity = 100, .gate = 100, .probability = 100};
+            *b = (md_step_t){.payload = 62, .velocity = 100, .gate = 100, .probability = 100, .flags = MD_STEP_SLIDE};
+        }
+        static md_project_t Q;
+        CHECK(st_project_from(&Q, &env, &S, cap, &sounds, &slid, &snap) == MD_OK);
+        CHECK(!(Q.bank.pattern[1][0].step[1].flags & MD_STEP_SLIDE) && Q.bank.pattern[1][0].step[1].gate == 100);
+        CHECK(Q.bank.pattern[0][0].step[1].flags & MD_STEP_SLIDE);   /* the 2600 bass slides */
+    }
     uint32_t checked = 0;
     for (uint32_t t = 0; t < MD_TRACKS; t++) {
         const md_instrument_desc_t *d = md_instrument_find(&reg, P.track[t].instrument);

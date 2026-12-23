@@ -558,16 +558,19 @@ static int song_command(md_session_t *s, const md_command_t *c)
     switch (c->arg) {
     case MD_SONG_OP_START: {
         if (!table->count) return MD_ERR_STATE;
-        if (c->value >= table->count) return MD_ERR_RANGE;
-        uint8_t selected[MD_TRACKS];
-        for (uint32_t t = 0; t < MD_TRACKS; t++) selected[t] = s->seq.track[t].pattern;
+        _Static_assert(MD_PATTERNS_PER_TRACK <= 4u && 8u + 2u * MD_TRACKS <= 31u, "a start's patterns fit its value");
+        uint32_t v = c->value, given = v & MD_SONG_START_SELECTED, section = given ? MD_SONG_START_SECTION(v) : v;
+        if (given && (v & ~(MD_SONG_START_SELECTED | ((1u << (8u + 2u * MD_TRACKS)) - 1u)))) return MD_ERR_RANGE;
+        if (section >= table->count) return MD_ERR_RANGE;
+        uint8_t selected[MD_TRACKS];   /* the project's when the start says (a song played before left others) */
+        for (uint32_t t = 0; t < MD_TRACKS; t++) selected[t] = given ? MD_SONG_START_PATTERN(v, t) : s->seq.track[t].pattern;
         if (s->song.playing) (void)md_song_stop(&s->song, &s->seq);
         if (s->seq.running) (void)md_seq_stop(&s->seq);
         int status = md_song_init(&s->song, table->section, table->count, table->loop);
         s->song.tag = table->tag;
         md_position_t at = {0};
         if (!status) status = md_transport_start(&s->clock, at);
-        if (!status) status = md_song_start(&s->song, &s->seq, at, (uint8_t)c->value, 0, 0, selected);
+        if (!status) status = md_song_start(&s->song, &s->seq, at, (uint8_t)section, 0, 0, selected);
         return status;
     }
     case MD_SONG_OP_LAUNCH:
