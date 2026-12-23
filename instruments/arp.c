@@ -132,6 +132,24 @@ static int encode(const void *state,uint8_t *dst,uint32_t capacity)
     for(uint32_t i=0;i<MD_ARP_SETTINGS_BYTES;i++) dst[i]=*((const uint8_t *)&s->engine.patch+fields[i].offset);
     return MD_ARP_SETTINGS_BYTES;
 }
+static int settings_byte(md_param_id_t id)   /* the payload byte that holds parameter id */
+{
+    if(id<1u || id>sizeof params/sizeof params[0])return -1;
+    for(uint32_t i=0;i<MD_ARP_SETTINGS_BYTES;i++)if(fields[i].offset==param_offsets[id-1u])return (int)i;
+    return -1;
+}
+static int settings_get(const uint8_t *src,uint32_t bytes,md_param_id_t id,int32_t *value)
+{
+    int i=settings_byte(id);(void)bytes;
+    if(i<0)return MD_ERR_NOT_FOUND;
+    *value=src[i];return MD_OK;
+}
+static int settings_set(uint8_t *dst,uint32_t bytes,md_param_id_t id,int32_t value)
+{
+    int i=settings_byte(id);(void)bytes;
+    if(i<0)return MD_ERR_NOT_FOUND;
+    dst[i]=(uint8_t)value;return MD_OK;
+}
 static int init(void *state,uint32_t rate)
 {
     if(!state)return MD_ERR_ARGUMENT;
@@ -202,5 +220,5 @@ const md_instrument_desc_t MD_ARP2600={
         .sample_rates=rates,.sample_rate_count=1,.params=params,.param_count=sizeof params/sizeof params[0],
         .max_settings_bytes=MD_ARP_SETTINGS_BYTES},
     .capabilities=MD_CAP_MONO|MD_CAP_ACCENT|MD_CAP_LEGATO|MD_CAP_SLIDE|MD_CAP_BEND,.max_polyphony=1,.presets=presets,.preset_count=10,
-    .init=init,.event=event,.get_param=get_param,.render_add=render,.reset=reset,.encode=encode,.validate=validate,.apply=apply
+    .init=init,.event=event,.get_param=get_param,.render_add=render,.reset=reset,.encode=encode,.validate=validate,.apply=apply,.settings_get=settings_get,.settings_set=settings_set
 };

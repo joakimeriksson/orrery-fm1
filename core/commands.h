@@ -38,8 +38,11 @@ typedef enum {
     MD_CMD_BYPASS,         /* track (0xff master), arg slot, value 0/1 */
     MD_CMD_BANK,           /* arg staged bank index, value generation */
     MD_CMD_SOUND,          /* track, value generation; payload in the session's sound slot */
-    MD_CMD_BIND            /* track, value 0 its instrument, 1 its alternate (config.alternate), 2 its third (config.third) */
+    MD_CMD_BIND,           /* track, value 0 its instrument, 1 its alternate (config.alternate), 2 its third (config.third) */
+    MD_CMD_CAPTURE,        /* value: generation (md_session_capture_request) */
+    MD_CMD_SONG            /* arg MD_SONG_OP_*; value section; track at_bar (launch: 1 the next bar, 0 the section's end) */
 } md_command_kind_t;
+enum { MD_SONG_OP_START, MD_SONG_OP_LAUNCH, MD_SONG_OP_OFF };   /* MD_CMD_SONG's arg */
 
 typedef struct {
     uint8_t kind, track, arg, reserved;

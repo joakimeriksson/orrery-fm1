@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-// MD_TEST_SOURCES: core/commands.c core/session.c core/mixer.c core/effect.c core/router.c core/instrument.c core/transport.c module/seq.c tests/native/fake_processors.c
+// MD_TEST_SOURCES: core/commands.c core/session.c core/song.c core/mixer.c core/effect.c core/router.c core/instrument.c core/transport.c module/seq.c tests/native/fake_processors.c
 #include "core/session.h"
 #include "fake_processors.h"
 #include "test.h"
@@ -185,6 +185,186 @@ static int bank_at_the_bar_line(void)
     edit = md_session_edit_bank(&S);
     CHECK(edit);
     CHECK(md_session_publish_bank_at_bar(&S) == MD_OK && !run(256) && md_session_pending(&S) == 0 && S.seq.bank == edit);
+    return 0;
+}
+/* the song: its table staged with the bank, started from a section, its sections at the bar lines, its end
+ * stops the transport; a table staged while it plays is taken for the sections after the one playing */
+static uint32_t song_keys(uint32_t from, uint32_t to, uint8_t *key)   /* track 0's note-ons in [from, to) */
+{
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < fake[0].trace_count; i++) {
+        const fake_trace_t *t = fake_trace_at(&fake[0], i);
+        if (t->event.kind != MD_EVENT_NOTE_ON || t->frame < from || t->frame >= to) continue;
+        if (key && n == 0) *key = (uint8_t)t->event.data.note.key;
+        else if (key && *key != t->event.data.note.key) *key = 0xffu;   /* mixed */
+        n++;
+    }
+    return n;
+}
+static int stage_song(const md_section_t *sec, uint8_t count, uint8_t loop)
+{
+    if (!md_session_edit_bank(&S)) return 1;
+    if (md_session_stage_song(&S, sec, NULL, count, loop) != MD_OK) return 1;
+    if (md_session_publish_bank(&S) != MD_OK) return 1;
+    return 0;
+}
+static int song_plays_and_retables(void)
+{
+    enum { BAR = 88200u, BLOCK = 256u };
+    empty_bank(&bank);
+    for (uint32_t k = 0; k < 16; k++) { note(&bank, 0, 0, k, 60, 50); note(&bank, 0, 1, k, 72, 50); }
+    CHECK(!setup(&bank));
+    md_section_t sec[2] = {{.pattern = {0, MD_PATTERN_REST, MD_PATTERN_REST, MD_PATTERN_REST}, .bars = 1},
+                           {.pattern = {1, MD_PATTERN_REST, MD_PATTERN_REST, MD_PATTERN_REST}, .bars = 1}};
+    CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_START, 0) == MD_OK && !run(BLOCK));   /* no table yet: refused */
+    CHECK(S.stats.command_errors == 1u && !S.clock.running);
+    CHECK(!stage_song(sec, 2, 0) && !run(BLOCK) && md_session_pending(&S) == 0);
+    CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_START, 0) == MD_OK);
+    uint8_t key = 0;
+    uint32_t a = 0, b = 0, before = 0;
+    for (uint32_t i = 0; i < 2u * BAR / BLOCK + 8u; i++) {
+        uint32_t at = S.clock.samples;
+        for (uint32_t t = 0; t < MD_TRACKS; t++) fake_trace_clear(&fake[t]);
+        memset(out, 0, sizeof out);
+        CHECK(md_session_render(&S, out, BLOCK) == MD_OK);
+        if (at < BAR) { key = 0; a += song_keys(0, BAR, &key); CHECK(!song_keys(0, BAR, NULL) || key == 60); }
+        else if (at < 2u * BAR) { key = 0; b += song_keys(BAR, 2u * BAR, &key); CHECK(!song_keys(BAR, 2u * BAR, NULL) || key == 72); }
+        if (S.stats.song_playing && at < BAR) before++;
+    }
+    CHECK(a == 16u && b == 16u && before);
+    CHECK(!S.clock.running && !S.stats.song_playing && S.stats.song_ends == 1u);   /* not looping: it ended */
+    /* again, looping; while section 0 plays, a table whose section 1 is pattern 0 up a fourth */
+    CHECK(!stage_song(sec, 2, 1) && !run(BLOCK));
+    uint32_t f0 = fake[0].frame;   /* the fake counts every frame it rendered: the song's first sample */
+    CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_START, 0) == MD_OK && !run(BLOCK));
+    CHECK(S.stats.song_playing && S.stats.song_current == 0 && S.stats.song_next == 1);
+    md_section_t up[2] = {sec[0], sec[1]};
+    up[1].pattern[0] = 0;
+    up[1].transpose = 5;
+    CHECK(!stage_song(up, 2, 1));
+    uint32_t c = 0, wrong = 0;
+    while (fake[0].frame - f0 < 2u * BAR + 4u * BLOCK) {
+        for (uint32_t t = 0; t < MD_TRACKS; t++) fake_trace_clear(&fake[t]);
+        CHECK(md_session_render(&S, out, BLOCK) == MD_OK);
+        for (uint32_t i = 0; i < fake[0].trace_count; i++) {
+            const fake_trace_t *t = fake_trace_at(&fake[0], i);
+            if (t->event.kind != MD_EVENT_NOTE_ON) continue;
+            uint32_t rel = t->frame - f0;
+            uint8_t want = rel < BAR ? 60u : rel < 2u * BAR ? 65u : 60u;
+            if (t->event.data.note.key == want) c++; else wrong++;
+        }
+    }
+    CHECK(wrong == 0 && c >= 32u);
+    CHECK(S.clock.running && S.stats.song_playing && S.stats.song_current == 0);   /* looped to the first */
+    /* a launch: section 1 at the next bar line; then the song off: the patterns go on without it */
+    CHECK(command(MD_CMD_SONG, 1, MD_SONG_OP_LAUNCH, 1) == MD_OK && !run(BLOCK));
+    CHECK(S.stats.song_next == 1 && S.stats.song_launched);
+    CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_OFF, 0) == MD_OK && !run(BLOCK));
+    CHECK(!S.stats.song_playing && S.clock.running);
+    /* a table with no sections switches a playing song off where the bank is taken */
+    CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_START, 0) == MD_OK && !run(BLOCK) && S.stats.song_playing);
+    CHECK(!stage_song(NULL, 0, 0) && !run(BLOCK) && !S.stats.song_playing);
+    return 0;
+}
+static int tagged(const md_section_t *sec, const uint8_t *tags, uint8_t count, uint8_t loop)
+{
+    md_seq_bank_t *b = md_session_edit_bank(&S);
+    if (!b) return 1;
+    *b = S.bank[S.main_live];
+    if (md_session_stage_song(&S, sec, tags, count, loop) != MD_OK) return 1;
+    return md_session_publish_bank(&S) != MD_OK;
+}
+/* a section deleted before the one playing (review S1): the one playing keeps its end, the one after it follows, and
+ * the song's place is the section's new number; one put in before it: the same */
+static int song_retable_follows(void)
+{
+    enum { BAR = 88200u, BLOCK = 256u };
+    empty_bank(&bank);
+    for (uint32_t k = 0; k < 16; k++) { note(&bank, 0, 0, k, 60, 50); note(&bank, 0, 1, k, 72, 50); note(&bank, 0, 2, k, 48, 50); }
+    CHECK(!setup(&bank));
+    md_section_t sec[3] = {{.pattern = {0, MD_PATTERN_REST, MD_PATTERN_REST, MD_PATTERN_REST}, .bars = 1},
+                           {.pattern = {1, MD_PATTERN_REST, MD_PATTERN_REST, MD_PATTERN_REST}, .bars = 1},
+                           {.pattern = {2, MD_PATTERN_REST, MD_PATTERN_REST, MD_PATTERN_REST}, .bars = 1}};
+    static const uint8_t ABC[] = {0, 1, 2}, BC[] = {1, 2}, NBC[] = {7, 1, 2};   /* the editor's tags */
+    CHECK(!tagged(sec, ABC, 3, 0) && !run(BLOCK));
+    CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_START, 1) == MD_OK && !run(BLOCK));   /* B */
+    CHECK(S.stats.song_current == 1 && S.stats.song_next == 2);
+    CHECK(!tagged(&sec[1], BC, 2, 0) && !run(BLOCK));                                /* A deleted */
+    CHECK(S.stats.song_current == 0 && S.stats.song_next == 1 && S.stats.command_errors == 0);
+    while (S.clock.samples < BAR + 4u * BLOCK) CHECK(!run(BLOCK));
+    CHECK(S.stats.song_playing && S.stats.song_current == 1 && S.seq.track[0].pattern == 2);   /* C played */
+    /* one put in before the one playing: it is the next number, and the one after it follows */
+    md_section_t four[3] = {sec[0], sec[1], sec[2]};
+    CHECK(!tagged(four, NBC, 3, 0) && !run(BLOCK));
+    CHECK(S.stats.song_current == 2 && S.stats.song_next == 255);
+    return 0;
+}
+/* re-review R1, R2: with the editor's tags, copies are told apart. The section playing edited (its copy after it
+ * unchanged) plays on as itself and the copy follows; a copy before it deleted: it is still the one playing, the one
+ * after it next; the one playing deleted: the one after it next */
+static int song_retable_tags(void)
+{
+    enum { BLOCK = 256u };
+    empty_bank(&bank);
+    for (uint32_t k = 0; k < 16; k++) { note(&bank, 0, 0, k, 60, 50); note(&bank, 0, 1, k, 72, 50); }
+    CHECK(!setup(&bank));
+    md_section_t x = {.pattern = {0, MD_PATTERN_REST, MD_PATTERN_REST, MD_PATTERN_REST}, .bars = 1}, y = x;
+    y.pattern[0] = 1;
+    md_section_t two[2] = {x, x}, edited[2] = {y, x}, three[3] = {x, x, x};
+    static const uint8_t T01[] = {0, 1}, T012[] = {0, 1, 2}, T12[] = {1, 2}, T02[] = {0, 2}, T10[] = {1, 0};
+    CHECK(!tagged(two, T01, 2, 0) && !run(BLOCK));
+    CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_START, 0) == MD_OK && !run(BLOCK) && S.stats.song_current == 0);
+    CHECK(!tagged(edited, T01, 2, 0) && !run(BLOCK));                      /* the one playing edited */
+    CHECK(S.stats.song_current == 0 && S.stats.song_next == 1 && S.stats.command_errors == 0);
+    CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_START, 1) == MD_OK && !run(BLOCK) && S.stats.song_current == 1);
+    md_section_t edited2[2] = {x, y};
+    CHECK(!tagged(edited2, T01, 2, 0) && !run(BLOCK));                     /* the second of two copies edited */
+    CHECK(S.stats.song_current == 1 && S.stats.song_next == 255);
+    md_section_t swapped[2] = {y, x};                                     /* moved: found by the tag, not the place */
+    CHECK(!tagged(swapped, T10, 2, 1) && !run(BLOCK) && S.stats.song_current == 0 && S.stats.song_next == 1);
+    CHECK(!tagged(three, T012, 3, 0) && !run(BLOCK));
+    CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_START, 1) == MD_OK && !run(BLOCK) && S.stats.song_current == 1);
+    CHECK(!tagged(two, T12, 2, 0) && !run(BLOCK));                         /* the first of three copies deleted */
+    CHECK(S.stats.song_current == 0 && S.stats.song_next == 1);
+    CHECK(!tagged(three, T012, 3, 0) && !run(BLOCK));
+    CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_START, 1) == MD_OK && !run(BLOCK));
+    CHECK(!tagged(two, T02, 2, 0) && !run(BLOCK));                         /* the one playing deleted */
+    CHECK(S.stats.song_playing && S.stats.song_next == 1);
+    static const uint8_t SAME[] = {3, 3};
+    CHECK(md_session_edit_bank(&S) && md_session_stage_song(&S, two, SAME, 2, 0) == MD_ERR_FORMAT);   /* not distinct */
+    return 0;
+}
+/* second re-review B3: the section playing cut short (or deleted), then a launch at the next bar line: the
+ * launch's line is the next bar line, after the clock, and the section's end is the one it started with */
+static int song_cut_then_launch(void)
+{
+    enum { BAR = 88200u, BLOCK = 256u };
+    empty_bank(&bank);
+    for (uint32_t k = 0; k < 16; k++) { note(&bank, 0, 0, k, 60, 50); note(&bank, 0, 1, k, 72, 50); note(&bank, 0, 2, k, 48, 50); }
+    CHECK(!setup(&bank));
+    md_section_t a = {.pattern = {0, MD_PATTERN_REST, MD_PATTERN_REST, MD_PATTERN_REST}, .bars = 4};
+    md_section_t b = {.pattern = {1, MD_PATTERN_REST, MD_PATTERN_REST, MD_PATTERN_REST}, .bars = 1};
+    md_section_t c = {.pattern = {2, MD_PATTERN_REST, MD_PATTERN_REST, MD_PATTERN_REST}, .bars = 1};
+    static const uint8_t T01[] = {0, 1}, T012[] = {0, 1, 2}, T12[] = {1, 2};
+    for (uint32_t pass = 0; pass < 2u; pass++) {
+        md_section_t full[3] = {a, b, c}, cut[3] = {a, b, c};
+        cut[0].bars = 1;
+        CHECK(!tagged(full, pass ? T012 : T01, pass ? 3 : 2, 0) && !run(BLOCK));
+        CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_START, 0) == MD_OK);
+        uint64_t f0 = S.clock.samples;
+        while (S.clock.samples < f0 + 2u * BAR + BAR / 4u) CHECK(!run(BLOCK));
+        if (pass) CHECK(!tagged(&full[1], T12, 2, 0) && !run(BLOCK));      /* the one playing deleted */
+        else CHECK(!tagged(cut, T01, 2, 0) && !run(BLOCK));                /* the one playing cut to a bar */
+        CHECK(S.stats.song_playing && S.stats.song_bars == 4u);           /* it plays as it started */
+        while (S.clock.samples < f0 + 2u * BAR + BAR / 2u) CHECK(!run(BLOCK));
+        CHECK(command(MD_CMD_SONG, 1, MD_SONG_OP_LAUNCH, 0) == MD_OK && !run(BLOCK));   /* the first, next bar */
+        while (S.clock.samples < f0 + 3u * BAR - 2u * BLOCK) CHECK(!run(BLOCK));
+        CHECK(S.stats.song_playing && S.stats.command_errors == 0 && S.seq.track[0].pattern == 0);   /* not yet */
+        while (S.clock.samples < f0 + 3u * BAR + BAR / 4u) CHECK(!run(BLOCK));
+        CHECK(S.stats.song_playing && S.stats.song_current == 0);         /* launched at bar 3, playing */
+        CHECK(pass ? S.seq.track[0].pattern == 1 : S.seq.track[0].pattern == 0);
+        CHECK(command(MD_CMD_SONG, 0, MD_SONG_OP_OFF, 0) == MD_OK && command(MD_CMD_STOP, 0, 0, 0) == MD_OK && !run(BLOCK));
+    }
     return 0;
 }
 static int bank_edits_are_acknowledged(void)
@@ -750,6 +930,10 @@ int main(void)
     RUN(refused_releases_never_strand);
     RUN(bank_edits_are_acknowledged);
     RUN(bank_at_the_bar_line);
+    RUN(song_plays_and_retables);
+    RUN(song_retable_follows);
+    RUN(song_retable_tags);
+    RUN(song_cut_then_launch);
     RUN(sound_handoff);
     RUN(locks_keep_ui_base_underneath);
     RUN(namespaces);

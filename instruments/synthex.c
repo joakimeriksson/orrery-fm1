@@ -136,6 +136,8 @@ static int encode(const void *state,uint8_t *dst,uint32_t capacity)
     int result=md_adapter_encode_check(state,dst,capacity,MD_SYNTHEX_SETTINGS_BYTES);if(result)return result;
     const md_synthex_state_t *s=state;dst[0]=s->patch;dst[1]=s->level;return MD_SYNTHEX_SETTINGS_BYTES;
 }
+static const uint8_t settings_byte[]={0,1};   /* PATCH, LEVEL */
+MD_ADAPTER_BYTE_ACCESS(settings_byte)
 static int init(void *state,uint32_t rate)
 {
     if(!state)return MD_ERR_ARGUMENT;
@@ -208,5 +210,5 @@ const md_instrument_desc_t MD_SYNTHEX={
         .sample_rates=rates,.sample_rate_count=1,.params=params,.param_count=sizeof params/sizeof params[0],
         .max_settings_bytes=MD_SYNTHEX_SETTINGS_BYTES},
     .capabilities=MD_CAP_POLY|MD_CAP_VELOCITY|MD_CAP_BEND,.max_polyphony=SC_VOICES,.presets=presets,.preset_count=MD_SYNTHEX_PATCHES,
-    .init=init,.event=event,.get_param=get_param,.render_add=render,.reset=reset,.encode=encode,.validate=validate,.apply=apply
+    .init=init,.event=event,.get_param=get_param,.render_add=render,.reset=reset,.encode=encode,.validate=validate,.apply=apply,.settings_get=settings_get,.settings_set=settings_set
 };

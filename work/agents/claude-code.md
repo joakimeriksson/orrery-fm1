@@ -845,3 +845,59 @@ to make a Oxigene or something "song" more or less ... a backing that is very si
   3. The FM-1 before the release: the morning's build (47203bc2) still on it, played since: 0 overruns, the second
   core's worst job 41 %. The deploy of the release build was not run: the permission check did not take the owner's
   "yes" as a word for the device. Asked again.
+
+## 2026-12-22, M4-01: the editable project model and undo (the owner: "go ahead with the ORRERY-2 milestone", then M4-01 chosen)
+
+- Worktree `/Users/joakimeriksson/work/orrery-fm1-m4`, branch `m4-01-project-model` from origin/main 7599ac7, uncommitted.
+  The main checkout (`short-wide`) was left as it was: 10 commits behind main, with an older local copy of the
+  Part IV work uncommitted in it, and the wide-film commit e0fb2c2 not on main.
+- New: core/project.{h,c} (the model and its one validator), core/edit.{h,c} (three-buffer atomic edits, one-level
+  undo with gestures, the pump to a sink, the session's sink), tests/native/edit_test.c (14 cases),
+  work/decisions/007-project-edit-model.md, work/evidence/project-edit.md. No existing file changed.
+- `python3 tests/run_native.py`: 18 suites pass under ASan/UBSan. Not on the device build yet (M4-02 brings it in).
+- Next: review of M4-01, then M4-02 (the pages) binds the editor to the panel: seal on knob release, MD_CMD_BIND
+  for instrument changes, the RAM check on the device.
+
+## 2026-12-22: M4-01 done, M4-03 in review
+
+- M4-01 (project model and undo) accepted by reviewer-claude-m4 after three rounds (B1 Ensemble PRESET payload,
+  S1-S3 sink admission/refusals/order, R1 session main_choice). Evidence work/evidence/project-edit.md and
+  project-edit-review.md; decisions 007, 008.
+- M4-03 (song sections) submitted: core/song.*, module/seq.* (change/place/silent/section transpose),
+  tests/native/song_test.c, decision 009, evidence work/evidence/song.md. Reviewer: reviewer-claude-m4.
+- All in worktree /Users/joakimeriksson/work/orrery-fm1-m4, branch m4-01-project-model, uncommitted.
+- Next: M4-04 (step entry and quantized recording) once M4-03 is accepted. M4-02 (pages) needs the
+  module-integration resource, held by the film editor's V0-02 and V0-03 (in review; asked the owner to accept).
+
+2026-12-23, M4-02 STUDIO (worktree ../orrery-fm1-m4, branch m4-01-project-model, uncommitted). V0-02 / V0-03
+accepted for the owner ("continue and do all of it"), which freed module-integration. STUDIO: module/studio.*, a
+short HOME from PERFORM; decision 011, evidence work/evidence/studio.md. The project is made from the session's
+capture (MD_CMD_CAPTURE) and adopted (md_edit_adopt); re-entry on the same setup resyncs. Budget admission wraps the
+editor's sink (6 drum sounds / 5 hits a step; live strings 4 voices, live drums 6 sounds a bar); stress variant 18
+(the cap at 240 BPM in 32nds) 60.2 % (the run's worst, start included: a bound). Review returned B1 (leaving did
+not restore what PERFORM does not manage: now md_session_restore to the entry capture) and B2 (controls held across
+HOME: PERFORM's held state cleared); S1 (box MONO only, no chord overlap, recorder chord_gate_max). Flash is the
+tight resource now: about 4 KiB left after ORRERY (STUDIO units -Os); RAM 15.3 KiB free; ram_text 44 B free. Next:
+M4-05 (song and REC on the panel), M5 (save the project: the 8176-byte bank), M4-06.
+
+### 2026-12-23 (later): M4-02 done; M4-05 (SONG, recording on the panel) built, submitted
+
+M4-02 accepted on re-review; its R1 (chord overlap under swing: the shorter swung span) fixed after. M4-05: the
+song's table goes with the bank (session song_table[2], editor stage_song, md_song_retable while playing),
+MD_CMD_SONG (start/launch/off), section edits in the editor; STUDIO's SONG page on ARP (rows SECTION, MUTES, EDIT;
+keys launch sections), the RECORD row and REC while running (a pass; origin from the snapshot's next[]/odd[]);
+tests: session song case, edit_test sections, studio_test song and pass, tests/integration/workflows_native.py (27
+checks, the scenarios in work/evidence/workflows.md), orrery_emu's song run. Flash: MD_COLD (minsize) on PERFORM's
+six largest main-loop functions, -Os on band.c and song.c: ORRERY 275,600 B. Next: M4-05's review; then M5-01.
+
+## Resume, 2026-12-23 (worktree orrery-fm1-m4, uncommitted)
+
+- M4-05 and M5-01 accepted by reviewer-claude-m4 (work/evidence/workflows-review.md, project-codec-review.md).
+- M5-02 in review: STUDIO SAVE / SEL+SAVE, decision 013, work/evidence/storage.md. Next after it: M5-03 (backup over
+  HB_F_DATA), M5-04 (interrupted writes), M4-06 (sound library; the owner decides user-library storage).
+- M6-01 active: decision 004 proposed (use the released Dock's HB_F_MIDI_RT as is; F2, source tags, timestamps
+  left out). Waits for the owner's scope choice (A: as is; B: fm1-dock host work, needs approval to write there).
+- Flash: the emulator image's slot ends at 0x020835B8 (about 2.6 KiB left below 0x2084000); a device has ~14.6 KiB.
+- Later 2026-12-23: M5-02, M5-03 (decision 014: backup via fm1-dock's bank-get/bank-put + tools/project.py) and
+  M5-04 (tests/integration/storage_faults.py) accepted. M5 complete. Open for the owner: M6-01 scope (decision 004),
+  M5-03 option B, the two decision-007 questions, committing. M4-06 needs flash the emulator image lacks (~2.4 KiB).

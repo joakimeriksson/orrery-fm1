@@ -61,6 +61,7 @@ OCT+ is lit for lever A or B. While a section or a key change waits for the bar 
 | **REC** | LATCH: the keys set chords instead of playing (see [chords](#chords-seq)). On a backing's bass page: play the bass in |
 | **OCT−**, **OCT+** | the keys' octave. On DRUMS they are the rhythm lever. On a backing's bass and SECTIONS pages OCT− takes the last change back |
 | **SAVE** | save every scene now (see [saving](#saving)) |
+| **HOME** pressed briefly | STUDIO: every part's sound, steps, mix and effects (see [STUDIO](#studio-home)); briefly again, back here |
 | **HOME** held (a second and a half) | back to fm1-dock's list |
 
 ## Where do I change it?
@@ -608,6 +609,142 @@ open the entire mix. **K6** sets resonance. The LEAD and MIX screens show the sh
 
 The PARTS page shows the two phaser values on its last line. The strings have their own phaser on the STRINGS page.
 
+## STUDIO (HOME)
+
+Press **HOME** briefly and ORRERY opens STUDIO: the band as it plays now, every part of it editable from the
+panel. Every sound's every parameter, the patterns of all five tracks step by step, the mix, the inserts, the echo
+and the hall, the master filter. What you change is heard at once (a pattern's length or division at the next bar
+line), and nearly all of it can be taken back. Press **HOME** briefly again to return: the scene is as you left
+it, stopped, and what you changed in STUDIO stays in STUDIO for the next visit (on the same scene). Switching the
+FM-1 off loses it unless you [save the project](#saving-a-studio-project).
+
+While STUDIO is open, the scene's own movement waits: its chord changes, sections, sweeps and gestures. The band
+plays the patterns that were playing, round and round, until you launch others.
+
+![STUDIO's LIVE page, the band running](docs/manual/studio-live.png)
+
+The top line is STUDIO and the page, then the tempo (with a **\*** before it while the project has changes that
+are not saved) and what the transport does: BPM stopped, RUN playing, ENTRY
+in step entry, ARMED, COUNT and REC through a recorded pass. The second line is the bar and beat and the pattern
+the keys' track plays (A>B: B waits for the bar line), or while a song plays its section, the bar in it and the
+section next (NEXT! when you asked for it, END at the last); then what the last control did: EDITED, UNDONE, or
+why it was refused.
+
+| Control | In STUDIO |
+| --- | --- |
+| **EDIT**, **GLO**, **ENV**, **LFO** | the STRINGS, LEAD, BASS and DRUMS sound; **LFO** again the effects box's |
+| **SEQ** | the steps of the bass; **SEQ** again the next track's |
+| **FX** | round: MIX, INSERTS, RETURNS, MASTER. Held, **KNOB1** and **KNOB2** are the master filter's cutoff and resonance on any page |
+| **SEL** | the next row of knobs. **Held** (more than half a second): LIVE. While it is held the keys are the shortcuts below |
+| **PLAY** | start and stop (on SONG: the song). **ARP** held with **PLAY**: the song from its section edited. **HOME** held with **PLAY**: every note off |
+| **ARP** | the song (SONG). In step entry: a rest |
+| **REC** | on the steps: step entry when stopped, a recorded pass while the band plays, or the EDIT row's operation; on SONG: a section added, or the EDIT row's operation |
+| **SAVE** | save the project (stopped; while the band plays it is saved when you stop). **SEL** held with **SAVE**: the saved project back |
+| **HOME** briefly | back to the scene |
+
+**The keys while SEL is held** (the screen shows the map): keys 1 to 5 mute the bass, lead, strings, drums and
+box, keys 6 to 10 play one of them alone, and keys 11 to 26 launch the patterns, four a track for the first four
+tracks (11 to 14 the bass's A to D, and so on), at the next bar line. Let go of SEL and nothing else happens.
+
+### A part's sound (EDIT, GLO, ENV, LFO)
+
+![The bass's sound in STUDIO](docs/manual/studio-sound.png)
+
+All of the instrument's parameters, four at a time: **SELECT** (or SEL) chooses the row, **KNOB1..4** turn the
+four. **ALGORITHM** changes the instrument: the lead's 2600, Synthex and HARMONIC, the strings' Eminent and
+ENSEMBLE (the bass, drums and box have one, and say so). **PRESETS** loads one of the instrument's presets. A value
+that is played rather than kept (the effects box's KIT SOUND) shows LIVE. The keys play the part.
+
+### Steps (SEQ)
+
+![The bass's steps in STUDIO, running](docs/manual/studio-steps.png)
+
+Sixteen steps of the pattern on the screen and on the first sixteen keys: a lit key has a note, and while the band
+plays the step it is on goes dark (or glows, on a rest). Press a key to put a note on that step (the last one you wrote) or take it off; the step becomes the
+cursor, which **SELECT** also moves. **OCT−** and **OCT+** show the next sixteen of a longer pattern. **PRESETS**
+chooses the pattern (A to D), **ALGORITHM** its division (a 32nd to a bar, or eighth triplets). **SEL** goes
+through the rows of knobs (the row stays when **SEQ** goes to the next track's steps):
+
+| Row | KNOB1 | KNOB2 | KNOB3 | KNOB4 |
+| --- | --- | --- | --- | --- |
+| NOTE | pitch (on drums: the sound) | gate (on drums: that sound's hit) | velocity | chance |
+| CHORD (chord patterns) | the chord's kind (major, minor, sevenths, sus, fifth, ninths) | its 2nd tone an octave up | its 3rd | its 4th |
+| FLAGS | tie | slide | accent | |
+| LOCK | a parameter | its value on this step | clear the lock | |
+| PATTERN | length | swing | transpose | mode: notes, chords or drums (clears it) |
+| EDIT | copy, paste, clear, half, double, undo: **REC** does it | | | |
+| RECORD | a pass: OVERDUB (adds) or REPLACE (clears the pattern's steps first) | its count-in: none, one or two bars | the gate step entry writes | what runs |
+
+**Step entry:** stopped, **REC** on the steps, then play: each key (or a chord, keys pressed together) goes into the
+step under the cursor and the cursor moves on. **ARP** writes a rest, **OCT+** a tie, **OCT−** takes the last step
+back. **REC** again ends it.
+
+**Recording while the band plays:** **REC** on the steps arms the track's pattern (the RECORD row sets how). After
+the count-in (from the next bar line; **REC** blinks with the beats, the top line says COUNT) the pattern plays once
+from its first step and what you play is written into it: each note on the step nearest to where you played it,
+as long as you held it (held past the next step, the steps after it are tied), a chord on a chord pattern, the
+drum sounds on drums. The top line says REC; at the pass's end it says PASS WRITTEN, and **REC** ends it sooner, as do stopping
+(or a song's end), leaving the steps or the track, another pattern (**PRESETS**) or a launch on that track. **SEL**
+held during a pass is only the shortcuts (no LIVE).
+If another pattern of that track plays, this one is launched at the next bar line first. The whole pass is one
+step back: the EDIT row's UNDO with **REC** (again: redo).
+
+### The song (ARP)
+
+![The song in STUDIO, playing](docs/manual/studio-song.png)
+
+A song is up to 32 sections played in order; each is 1 to 64 bars and says, for the bass, lead, strings and drums,
+which pattern (A to D) starts at its first bar, HOLD (what played goes on) or REST (silent), with a transpose and
+which of the four are muted. The effects box goes on through the whole song. The list shows four sections about the
+one you edit: its patterns (H a HOLD, - a REST, a small letter a muted part), bars and transpose; while the song
+plays > marks the section playing and * the next.
+
+**SELECT** chooses the section, **SEL** the row; **REC** adds a section (a copy of the one edited, after it; the
+first is A A A A, 4 bars), or on the EDIT row does its operation. A section deleted or put in before the one
+playing does not change what plays: the song goes on from that section, in its new place.
+
+| Row | KNOB1..4 | ALGORITHM | PRESETS |
+| --- | --- | --- | --- |
+| SECTION | the bass's, lead's, strings' and drums' pattern: A..D, HOLD, REST | bars | transpose |
+| MUTES | the four parts muted or playing | the song loops or ends | |
+| EDIT | KNOB1: add (after), insert (before), delete, undo: **REC** does it | | |
+
+**PLAY** on SONG plays the song from the section you edit (**ARP** held with **PLAY** does it from any page); at
+its end, if it does not loop, the band stops. While it plays, keys 1 to 16 are the sections: the one you press
+plays next, from the next bar line (its key blinks until it does; the one playing is bright). A section you edit
+while the song plays is heard the next time it comes round. **PLAY** elsewhere plays the patterns without the song.
+
+### MIX, INSERTS, RETURNS and MASTER (FX)
+
+![STUDIO's MIX page](docs/manual/studio-mix.png)
+
+**MIX**: **SELECT** the track; its level, pan and sends to the echo and the hall. **INSERTS**: the effect in a
+track's slot (**SELECT** the track, **ALGORITHM** the slot), all its parameters, and **PRESETS** switches it in or
+out. The strings have the warm filter, the lead and the box a phaser each; the other slots are empty and stay so.
+**RETURNS**: the echo's and the hall's parameters, then the four parts' sends to it. **MASTER**: the master filter.
+
+![The lead's phaser on INSERTS](docs/manual/studio-inserts.png)
+
+### What STUDIO keeps within
+
+The FM-1 plays the whole band in real time, and STUDIO keeps to what has been measured to fit. When it refuses,
+the second line says why:
+
+- **DRUMS: 6 SOUNDS MAX (CPU)** and **DRUMS: 5 HITS A STEP (CPU)**: a drum pattern uses at most six of the kit's
+  sounds and five on one step (the densest of the built-in rhythms). A pattern of the scene's that already has
+  more keeps what it has.
+- **STRINGS: 4 VOICES (CPU)**: the keys play four string notes at most, and none while the strings' own chord
+  pattern plays (mute it, or stop, to play the strings by hand). The note is still written in step entry.
+- **DRUMS: 6 SOUNDS A BAR (CPU)**: played by hand, the drums add sounds up to six in a bar with their pattern's.
+- **CHORDS: NO OVERLAP (CPU)**: a chord may sound past its step only into a rest or a tied step, not into the
+  next chord. Swung, the short steps are shorter: at swing 70 a chord's gate is at most 60 %, and swing cannot be
+  raised past what the chords' gates allow.
+- **BOX: ONE SOUND A STEP (CPU)**: the effects box's patterns stay note patterns (one of its sounds a step).
+- **NONE: THE GRAPH IS FIXED**: a slot without an effect cannot be given one.
+
+On an SMK-37 the screen stays as it is while the band plays (as everywhere in ORRERY); the buttons, knobs and
+lamps still work, and the screen catches up when you stop.
+
 ## Saving
 
 - **The scene you are in is kept by itself**, with its sequences and song, or its bass patterns, sections and order
@@ -616,6 +753,48 @@ The PARTS page shows the two phaser values on its last line. The strings have th
 - **Changes to the other scenes last until power-off** unless you press **SAVE**, which stores all sixteen, each
   with its sequences. While something is not stored that way, the screen's second line says **NOT SAVED YET**.
 - There is no way on the panel to get a factory scene back once you have saved over it.
+
+### Saving a STUDIO project
+
+STUDIO keeps one project of its own in flash, apart from the scenes: everything STUDIO edits (five tracks of
+patterns, the song, the sounds, the mix and the effects, the tempo).
+
+- **SAVE** in STUDIO stores it. With the band stopped the second line says SAVING, then SAVED; the sound stops
+  for about a tenth of a second while the flash is written. While the band plays, SAVE says **STOP TO SAVE** and
+  nothing is interrupted: the project is saved when you stop (STOPPED: SAVING). During a recorded pass or step
+  entry, end it first. The **\*** before the tempo goes once it is saved. (On an SMK-37 the screen waits while the
+  band plays, so you see STOPPED: SAVING when you stop.)
+- **SEL held with SAVE** brings the saved project back, with the band stopped (**STOP TO LOAD** otherwise). If
+  what is in STUDIO has unsaved changes, the line says **UNSAVED: SEL+SAVE AGAIN**: press SEL with SAVE again
+  within four seconds to load anyway (any other button cancels). **UNDO** (on the steps' EDIT row) then goes
+  back to the project you had before loading.
+- Nothing loads by itself. After switching on, STUDIO opens on the scene as always, and nothing plays until you
+  press PLAY.
+- If the save cannot be read, the project you have stays and the line says why: **NONE SAVED (OR DAMAGED)**
+  (nothing saved, or the flash's own check failed), **SAVED ONE DAMAGED: KEPT** (it did not pass the project's own
+  checks), **SAVED BY A NEWER ORRERY**, or one of the reasons in [What STUDIO keeps within](#what-studio-keeps-within)
+  if it would ask more of the FM-1 than this scene allows. A load that is refused also loses the undo.
+- **NOT SAVED: SAVE AGAIN** means the flash did not take it (the dock says NOT SAVED too); the **\*** stays.
+- **One project, and no older copy.** A save writes over the last one. If the power goes during a save, the
+  project in flash is lost (the next load says NONE SAVED); the one in STUDIO is still there until you switch
+  off, so save again.
+
+### Backing up to a computer
+
+fm1-dock copies a synth's saved banks to a computer and back, with the unit on USB (fm1-dock's `tools/dock.py`,
+version 1.0.0 or later). ORRERY's are its saved scenes and STUDIO's project:
+
+- **Back up:** `tools/dock.py bank-get ORRERY -o orrery.hbk` (in fm1-dock). Save in STUDIO first: the backup holds
+  what is in flash, not what is on the screen.
+- **Look inside:** `python3 tools/project.py info orrery.hbk --deep` (here, in orrery-fm1) says the project's name,
+  tempo, sections and parts, and whether this ORRERY can load it.
+- **Restore:** `python3 tools/project.py pack project.bin -o restore.hbk --with orrery.hbk` (a project taken out
+  with `extract`, and the scenes of that backup), then `tools/dock.py bank-put restore.hbk ORRERY`, then **SEL** with
+  **SAVE** in STUDIO. Putting a whole backup back is just `bank-put orrery.hbk ORRERY`.
+- Writing the banks restarts ORRERY if it is playing: what is in STUDIO and not saved is lost, and the scenes in the
+  file replace the ones on the unit. A transfer cut short changes nothing; the banks are written one after another,
+  so one cut between them leaves the new project with the old scenes. `project.py` refuses a file that is damaged, cut short, from a newer ORRERY, or uses an instrument or
+  effect this one does not have, before anything is sent.
 
 ## On an SMK-37
 
@@ -781,11 +960,13 @@ CASCADES, CITY, FROST, GONGS, SWEEPS.
 
 ## What it cannot do
 
-- **Sequence more than one part.** Your sequences play the lead's sound. The bass keeps its eight built-in lines
-  and the drums their rhythms.
+- **Sequence more than one part in a scene.** Your sequences play the lead's sound. The bass keeps its eight
+  built-in lines and the drums their rhythms. [STUDIO](#studio-home) sequences all five parts and keeps one
+  project in flash, but the scene does not keep what you did there.
 - **Follow the chords.** A sequence plays the notes you wrote, whatever chord is sounding.
 - **A song across scenes.** The song chains sequences inside one scene; changing scene still stops and restarts.
-- **Record what you play.** Notes go in a step at a time.
+- **Record what you play as you play it** outside STUDIO: a scene's sequences take notes a step at a time.
+  STUDIO records live (REC while the band plays).
 - **The bass's SWEEP knob** and **the strings' COLOR switch** are shown but do nothing yet.
 - **A factory reset** of a saved scene.
 - **More than a bar of bass pattern in a backing**, more than four patterns, or a length for each note: a pattern

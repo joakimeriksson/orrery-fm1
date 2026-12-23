@@ -124,6 +124,48 @@ static int encode(const void *state,uint8_t *p,uint32_t capacity)
     for(uint32_t i=0;i<4;i++)p[12+i]=(uint8_t)(s->seed>>(8u*i));
     p[16]=s->wind;p[17]=s->wind_colour;p[18]=s->spread;return 19;
 }
+/* settings access: where each parameter sits in the payload (16, 18 or 19 bytes); KIT SOUND is a live control */
+static int settings_get(const uint8_t *p,uint32_t bytes,md_param_id_t id,int32_t *value)
+{
+    switch(id){
+    case MD_FX_RECIPE:*value=p[0];break;
+    case MD_FX_BASE_PITCH:*value=p[1];break;
+    case MD_FX_DECAY_MS:*value=u16(p+2);break;
+    case MD_FX_SWEEP_SEMITONES:*value=p[4]<=127u ? p[4] : (int32_t)p[4]-256;break;
+    case MD_FX_SWEEP_MS:*value=u16(p+5);break;
+    case MD_FX_TONE:*value=p[7];break;
+    case MD_FX_RESONANCE:*value=p[8];break;
+    case MD_FX_MOD_DEPTH:*value=p[9];break;
+    case MD_FX_LEVEL:*value=p[10];break;
+    case MD_FX_RANDOM:*value=p[11];break;
+    case MD_FX_WIND:*value=bytes>=18u ? p[16] : 0;break;
+    case MD_FX_WIND_COLOUR:*value=bytes>=18u ? p[17] : 50;break;
+    case MD_FX_SPREAD:*value=bytes==19u ? p[18] : 0;break;
+    default:return MD_ERR_NOT_FOUND;
+    }
+    return MD_OK;
+}
+static int settings_set(uint8_t *p,uint32_t bytes,md_param_id_t id,int32_t value)
+{
+    uint8_t v=(uint8_t)value;
+    switch(id){
+    case MD_FX_RECIPE:p[0]=v;break;
+    case MD_FX_BASE_PITCH:p[1]=v;break;
+    case MD_FX_DECAY_MS:p[2]=v;p[3]=(uint8_t)(value>>8);break;
+    case MD_FX_SWEEP_SEMITONES:p[4]=v;break;
+    case MD_FX_SWEEP_MS:p[5]=v;p[6]=(uint8_t)(value>>8);break;
+    case MD_FX_TONE:p[7]=v;break;
+    case MD_FX_RESONANCE:p[8]=v;break;
+    case MD_FX_MOD_DEPTH:p[9]=v;break;
+    case MD_FX_LEVEL:p[10]=v;break;
+    case MD_FX_RANDOM:p[11]=v;break;
+    case MD_FX_WIND:if(bytes<18u)return MD_ERR_CAPACITY;p[16]=v;break;
+    case MD_FX_WIND_COLOUR:if(bytes<18u)return MD_ERR_CAPACITY;p[17]=v;break;
+    case MD_FX_SPREAD:if(bytes<19u)return MD_ERR_CAPACITY;p[18]=v;break;
+    default:return MD_ERR_NOT_FOUND;
+    }
+    return MD_OK;
+}
 static int init(void *state,uint32_t rate)
 {
     if(!state)return MD_ERR_ARGUMENT;
@@ -488,5 +530,5 @@ const md_instrument_desc_t MD_ELECTRONIC_FX={
         .sample_rates=rates,.sample_rate_count=1,.params=params,.param_count=sizeof params/sizeof params[0],.max_settings_bytes=19},
     .capabilities=MD_CAP_POLY|MD_CAP_PERCUSSION|MD_CAP_VELOCITY,.max_polyphony=MD_ELECTRONIC_FX_VOICES,
     .presets=presets,.preset_count=MD_FX_RECIPES,.drum_voice_count=MD_FX_RECIPES,.drum_voices=kit,
-    .init=init,.event=event,.get_param=get_param,.render_add=render,.reset=reset,.encode=encode,.validate=validate,.apply=apply
+    .init=init,.event=event,.get_param=get_param,.render_add=render,.reset=reset,.encode=encode,.validate=validate,.apply=apply,.settings_get=settings_get,.settings_set=settings_set
 };

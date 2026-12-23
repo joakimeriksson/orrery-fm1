@@ -118,6 +118,67 @@ static void event(const char *e)
     else if (e[0] == 'm') { uint32_t v = (uint32_t)strtoul(e + 1, 0, 16); orrery_module.midi(v >> 16 & 255u, v >> 8 & 255u, v & 255u); }
     else if (!strcmp(e, "import")) fprintf(stderr, "scene import: %d\n", send_scene_file(getenv("ORRERY_SCENE")));
 }
+/* ORRERY_DUMP=ms,ms,... (up to eight): the session's settings at those times on stdout, after "DUMP ms": every
+ * base parameter, the mixer, bypasses, returns and the bound instruments (tests/integration/studio_native.py
+ * compares a STUDIO round trip with one without edits) */
+static void dump_state(uint32_t ms)
+{
+    uint32_t s, i, t;
+    printf("DUMP %u\n", ms);
+    for (s = 0; s < MD_SESSION_SLOTS; s++) {
+        printf("base %u:", s);
+        for (i = 0; i < MD_SESSION_MAX_PARAMS; i++) printf(" %d", (int)S.base[s][i]);
+        printf("\n");
+    }
+    for (t = 0; t < MD_TRACKS; t++) {
+        printf("mix %u:", t);
+        for (i = 0; i < MD_MIX_TRACK_PARAM_COUNT; i++) printf(" %d", (int)S.mix_base[t][i]);
+        printf(" | bypass %u %u | %s\n", S.mixer.track[t].insert[0].bypass, S.mixer.track[t].insert[1].bypass,
+               S.instrument[t] ? S.instrument[t]->desc->processor.name : "-");
+    }
+    printf("master bypass %u returns %d %d\n", S.mixer.master.bypass, (int)S.mixer.return_level[0], (int)S.mixer.return_level[1]);
+    {   /* what plays, and in STUDIO the project it edits: the song, its sections, every pattern's steps */
+        md_session_snapshot_t n;
+        (void)md_session_snapshot(&S, &n);
+        printf("play bpm %u running %u bar %u song %u current %u next %u bar %u/%u ends %u patterns", n.bpm_q8 / 256u, n.running,
+               n.position.quarter / 4u, n.song_playing, n.song_current, n.song_next, n.song_bar, n.song_bars, n.song_ends);
+        for (t = 0; t < MD_TRACKS; t++) printf(" %u", n.pattern[t]);
+        printf(" mutes %u solos %u\n", n.mute_mask, n.solo_mask);
+    }
+    if (studio_mode == STU_ON) {
+        const md_project_t *p = md_edit_project(&studio_ed);
+        printf("studio page %u track %u rec %u entry %u undo %u\n", studio.page, studio.track, studio.rec, studio.entry,
+               md_edit_can_undo(&studio_ed));
+        printf("song %u loop %u\n", p->song_count, p->loop);
+        for (i = 0; i < p->song_count; i++)
+            printf("section %u: %u %u %u %u bars %u transpose %d mutes %u\n", i, p->section[i].pattern[0], p->section[i].pattern[1],
+                   p->section[i].pattern[2], p->section[i].pattern[3], p->section[i].bars, p->section[i].transpose, p->section[i].mute_mask);
+        for (t = 0; t < MD_TRACKS; t++)
+            for (s = 0; s < MD_PATTERNS_PER_TRACK; s++) {
+                const md_seq_pattern_t *q = &p->bank.pattern[t][s];
+                printf("pattern %u %u: mode %u length %u division %u swing %u transpose %d |", t, s, q->meta.mode, q->meta.length,
+                       q->meta.division, q->meta.swing, q->meta.transpose);
+                for (i = 0; i < q->meta.length; i++)
+                    if (q->step[i].gate) printf(" %u:%u/%u/%u", i, q->step[i].payload, q->step[i].gate, q->step[i].flags);
+                printf("\n");
+            }
+        printf("locks %u\n", p->bank.lock_count);
+    }
+    printf("END\n");
+    fflush(stdout);
+}
+static void dump_at(uint32_t now)
+{
+    static const char *spec;
+    static uint8_t done[8], read;
+    uint32_t idx = 0;
+    if (!read) { spec = getenv("ORRERY_DUMP"); read = 1; }
+    for (const char *p = spec; p && *p && idx < 8u; idx++) {
+        uint32_t ms = (uint32_t)strtoul(p, (char **)&p, 10);
+        if (*p == ',') p++;
+        if (!done[idx] && now >= ms) { done[idx] = 1; dump_state(ms); }
+    }
+}
 int main(int argc, char **argv)
 {
     static hb_host_t host;
@@ -165,6 +226,7 @@ int main(int argc, char **argv)
         }
         if (started == 1 && now >= 500u) { if (!n_script || script[0].ms >= 500u) event("b12"); started = 2; }
         while (at < n_script && script[at].ms <= now) event(script[at++].e);
+        dump_at(now);
         orrery_module.draw(0);
         memset(block, 0, sizeof block);
         orrery_module.render(block, 64);

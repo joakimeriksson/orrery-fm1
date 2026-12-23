@@ -24,7 +24,10 @@
  *      echo and reverb (two keys, Beguine and Cha-cha, measured 71.4 %: hence the cap)
  *   15 14 for ten minutes, then stopped
  *   16 14 without the extra rhythms (Beguine alone)
- *   17 14 with Rock 1 instead of Beguine (the shipped default rhythm, with all three extras) */
+ *   17 14 with Rock 1 instead of Beguine (the shipped default rhythm, with all three extras)
+ *   18 STUDIO's drum cap at its worst (module/studio.h, decision 011): 16's band at 240 BPM, the drums' pattern
+ *      replaced by one at the cap, six sounds (BD SD1 HH CY1 CY2 CB) and five hits on every step, in 32nds: every
+ *      sound struck every 32nd, denser than any factory rhythm */
 #if STRESS_VARIANT == 11
 #define STRESS_EXTRA_STRINGS 0u
 #define STRESS_RHYTHMS 0x3ffu             /* all ten keys */
@@ -44,11 +47,11 @@
 #define STRESS_SECTION 1u
 #define STRESS_EXTRAS 7u
 #define STRESS_LOCKS 0
-#elif STRESS_VARIANT == 16 || STRESS_VARIANT == 17
+#elif STRESS_VARIANT == 16 || STRESS_VARIANT == 17 || STRESS_VARIANT == 18
 #define STRESS_EXTRA_STRINGS 0u
-#define STRESS_RHYTHMS (STRESS_VARIANT == 16 ? (1u << 3) : (1u << 6))
-#define STRESS_SECTION (STRESS_VARIANT == 16 ? 1u : 0u)
-#define STRESS_EXTRAS (STRESS_VARIANT == 16 ? 0u : 7u)
+#define STRESS_RHYTHMS (STRESS_VARIANT != 17 ? (1u << 3) : (1u << 6))
+#define STRESS_SECTION (STRESS_VARIANT != 17 ? 1u : 0u)
+#define STRESS_EXTRAS (STRESS_VARIANT != 17 ? 0u : 7u)
 #define STRESS_LOCKS 0
 #elif STRESS_VARIANT == 4 || STRESS_VARIANT >= 6
 #define STRESS_EXTRA_STRINGS 0u   /* the chord alone: four string voices */
@@ -175,6 +178,18 @@ static void stress_bank(void)
         staging->locks[i] = (md_lock_t){.step = (uint16_t)((T_BASS * 4u + i / 12u) * 64u + i % 12u),
                                         .target = MD_ARP_CUTOFF, .value = (int16_t)(20 + (i * 7u) % 60u)};
     staging->lock_count = STRESS_LOCKS ? MD_MAX_LOCKS : 0u;
+#if STRESS_VARIANT == 18
+    {
+        static const uint8_t SOUND[6] = {0, 1, 3, 4, 5, 6};
+        md_seq_pattern_t *d = &staging->pattern[T_DRUMS][0];
+        d->meta.length = 32; d->meta.division = MD_DIV_32ND; d->meta.swing = 50;
+        for (i = 0; i < 32u; i++) {
+            uint32_t k, m = 0;
+            for (k = 0; k < 6u; k++) if (k != i % 6u) m |= 1u << SOUND[k];
+            d->step[i] = (md_step_t){.payload = (uint16_t)m, .velocity = 120, .gate = 50, .probability = 100};
+        }
+    }
+#endif
     (void)md_session_publish_bank(&S);
 }
 static void stress_hook(int phase, md_session_config_t *c)
@@ -211,6 +226,9 @@ static void stress_hook(int phase, md_session_config_t *c)
         set.rh_keys = STRESS_RHYTHMS; set.rh_section = STRESS_SECTION;
         set.rh_xmask = STRESS_EXTRAS; set.rh_extra = 70;
         set.ec_div = 3; set.ec_str = 40; set.ec_lead = 50; set.reverb = 40;
+#if STRESS_VARIANT == 18
+        set.tempo = 240;
+#endif
         todo |= G_TEMPO | G_DRUMS | G_MIX | G_ECHO;
         pump();
         stress_bank();

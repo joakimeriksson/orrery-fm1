@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-// MD_TEST_SOURCES: module/band.c module/seq.c core/session.c core/commands.c core/mixer.c core/effect.c core/router.c core/instrument.c core/transport.c instruments/arp.c instruments/eminent.c instruments/minipops.c engines/arp_engine.c engines/em_engine.c engines/mp_engine.c
+// MD_TEST_SOURCES: module/band.c module/seq.c core/session.c core/song.c core/commands.c core/mixer.c core/effect.c core/router.c core/instrument.c core/transport.c instruments/arp.c instruments/eminent.c instruments/minipops.c engines/arp_engine.c engines/em_engine.c engines/mp_engine.c
 /* M3-04 integration: the patterns md_band_build makes, played by the session through the real
  * adapters, against each standalone engine's own sequencer as the reference (PLAN.md: "the standalone
  * engine is the reference"). Events are timed to the sample by proxy instruments that count frames. */

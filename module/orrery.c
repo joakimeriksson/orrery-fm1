@@ -79,6 +79,7 @@
 #include "effects/effects.h"
 #include "engines/arp_presets.h"
 #include "engines/mp_engine.h"
+#include "module/studio.h"
 
 #define SET_MAGIC 0x32305252u                   /* "RR02": ORRERY's record (the hall and the phrase's style in it) */
 #define SETUPS_MAGIC 0x32425252u                /* "RRB2": the setups' bank (bank 1): all of them, with their sequences
@@ -463,10 +464,13 @@ static int send_bank(uint32_t at_bar)          /* at_bar: for the next bar line 
     chain = c;
     return 0;
 }
+static void studio_staged(uint8_t track, const uint8_t *settings);
 static int send_sound(uint8_t track, const uint8_t *settings)
 {
     if (md_session_pending(&S) & 2u) return 1;  /* one sound in flight */
-    return md_session_stage_sound(&S, track, MD_ARP_SETTINGS_VERSION, settings, MD_ARP_SETTINGS_BYTES) != MD_OK;
+    if (md_session_stage_sound(&S, track, MD_ARP_SETTINGS_VERSION, settings, MD_ARP_SETTINGS_BYTES)) return 1;
+    studio_staged(track, settings);
+    return 0;
 }
 static int send_list(uint8_t track, const int32_t (*list)[2], uint32_t n)
 {
@@ -734,7 +738,7 @@ static int send_scene(void)
            param(T_STRINGS, MD_TARGET_REVERB | MD_REVERB_SIZE, HALLS[set.hall % N_HALLS].size) ||
            param(T_STRINGS, MD_TARGET_REVERB | MD_REVERB_DAMPING, HALLS[set.hall % N_HALLS].damping);
 }
-static void pump(void)                          /* main loop: send what changed, in order */
+MD_COLD static void pump(void)                          /* main loop: send what changed, in order */
 {
     if ((todo & G_SCENE) && !send_scene()) todo &= ~G_SCENE;
     if (todo & G_SCENE) return;                  /* the binding first: later parameters are for its instrument */
@@ -973,9 +977,15 @@ static int scene_load(void)
     return 0;
 }
 
+enum { STU_OFF, STU_WAIT, STU_ON, STU_LEAVE };
+static uint8_t studio_mode;                     /* STUDIO: off, being made, on (studio_*) */
+static st_t studio;
+static void studio_wait(void);
+static void studio_restore(void);
 static int scene_data(const uint8_t *p, uint32_t n)
 {
     if (!n) return 1;
+    if (studio_mode) return 3;                   /* STUDIO has the band: busy */
     if (p[0] == HB_FILE_END && n == 1u && scene_transfer == SCENE_LOADED) return 0;
     if (running || restart || snap.running) return 3;
     if (p[0] == HB_FILE_BEGIN) {
@@ -1729,7 +1739,7 @@ static void box(int32_t x, int32_t y, uint16_t col)   /* a step's or a slot's fr
     H->fill(x, y, 27, 2, col); H->fill(x, y + 16, 27, 2, col);
     H->fill(x, y, 2, 18, col); H->fill(x + 25, y, 2, 18, col);
 }
-static void draw_body(uint32_t full)
+MD_COLD static void draw_body(uint32_t full)
 {
     static const char *const K_STR[4] = {"ATTACK", "RELEASE", "CHORUS", "PHASER"}, *const K_PAD[4] = {"ATTACK", "RELEASE", "DEPTH", "TONE"}, *const K_LEAD[4] = {"CUTOFF", "RESO", "GLIDE", "LEVEL"},
         *const K_BASS[4] = {"CUTOFF", "SWEEP", "TEMPO", "LEVEL"}, *const K_DRUM[4] = {"TEMPO", "LEVEL", "BALANCE", "EXTRAS"},
@@ -2290,8 +2300,11 @@ static void leds(uint32_t full)
 #endif
     }
 }
-static void draw(uint32_t full)
+MD_COLD static void draw(uint32_t full)
 {
+    if (studio_mode == STU_WAIT) { studio_wait(); if (studio_mode != STU_ON) return; full = 1; }
+    if (studio_mode == STU_LEAVE) { studio_restore(); if (studio_mode != STU_OFF) return; full = 1; }
+    if (studio_mode == STU_ON) { st_draw(&studio, full); return; }
     if (!md_session_snapshot(&S, &snap)) running = snap.running;
 #ifdef MD_STRESS_HOOK
     MD_STRESS_HOOK(2, 0);                        /* tests/stress only: timed events of a long run */
@@ -2740,8 +2753,216 @@ static void algo(int32_t d)                     /* ALGORITHM on the page */
     }
     touch();
 }
-static void ui(uint32_t ev, int32_t arg)
+/* ---- STUDIO (module/studio.h, decision 011): the workstation, a short HOME away. It edits a project made from what
+ * plays (the session's capture of every base, the sounds staged here or encoded before audio started); while it is
+ * on the module's own band logic (links, motion, the wind, gestures) is still and its panel does nothing. Leaving
+ * stops the band and sends the setup again: PERFORM is as it was. */
+_Static_assert(ST_BTN_REC == HB_BTN_REC && ST_BTN_HOME == HB_BTN_HOME && ST_BTN_OCT_DOWN == HB_BTN_OCT_DOWN &&
+               ST_ENC_SELECT == HB_ENC_SELECT && ST_ENC_ALGORITHM == HB_ENC_ALGORITHM && ST_ENC_KNOB1 == HB_ENC_KNOB1 &&
+               ST_ENC_KNOB4 == HB_ENC_KNOB4 && ST_ENC_PRESETS == HB_ENC_PRESETS && ST_LED_KEY(0) == HB_LED_KEY(0),
+               "the studio numbers the panel as the dock does");
+#define STUDIO_HOME_MS 1200u                     /* a short HOME (the host's list opens at 1.5 s) */
+static const md_instrument_desc_t *const studio_items[] = {&MD_ARP2600, &MD_SYNTHEX, &MD_HARMONIC, &MD_EMINENT, &MD_ENSEMBLE,
+                                                           &MD_MINIPOPS, &MD_ELECTRONIC_FX};
+static const md_instrument_registry_t studio_reg = {studio_items, 7};
+static const md_project_env_t studio_env = {&studio_reg, &MD_FX_REGISTRY};
+static md_editor_t studio_ed;
+static st_budget_t studio_budget;
+static md_record_t studio_rec;
+static st_t studio;
+static md_project_t studio_made;
+static st_sounds_t studio_sounds;
+static uint8_t studio_pool[1536], studio_arp[2][MD_ARP_SETTINGS_BYTES];
+static uint32_t studio_pool_used, studio_home_t, studio_asked;
+static md_instrument_t *studio_choices[MD_TRACKS][3];
+static md_effect_t *studio_slots[MD_FX_SLOTS];
+static uint8_t studio_have, studio_setup = 0xffu, studio_home, studio_home_used, studio_ready;
+static st_host_t studio_host;
+static void studio_keep(st_payload_t *p, int bytes, uint16_t version)
 {
+    if (bytes < 0 || studio_pool_used + (uint32_t)bytes > sizeof studio_pool) { studio_ready = 0; return; }
+    *p = (st_payload_t){&studio_pool[studio_pool_used], version, (uint16_t)bytes};
+    studio_pool_used += ((uint32_t)bytes + 3u) & ~3u;
+}
+/* init, before audio starts: what each processor holds (encode is stopped work) */
+static void studio_init(void)
+{
+    uint32_t t, k;
+    studio_ready = 1;
+    studio_pool_used = 0;
+    for (t = 0; t < MD_TRACKS; t++) studio_choices[t][0] = &inst[t];
+    studio_choices[T_LEAD][1] = &sx; studio_choices[T_LEAD][2] = &hm; studio_choices[T_STRINGS][1] = &ens;
+    studio_slots[MD_FX_SLOT_INSERT(T_STRINGS, 0)] = &warm_fx;
+    studio_slots[MD_FX_SLOT_INSERT(T_LEAD, 0)] = &lead_ph_fx;
+    studio_slots[MD_FX_SLOT_INSERT(T_FX, 0)] = &box_ph_fx;
+    studio_slots[MD_FX_SLOT_ECHO] = &echo_fx; studio_slots[MD_FX_SLOT_REVERB] = &reverb_fx; studio_slots[MD_FX_SLOT_MASTER] = &master_fx;
+    for (t = 0; t < MD_TRACKS; t++)
+        for (k = 0; k < 3u; k++) {
+            const md_instrument_t *i = studio_choices[t][k];
+            if (!i) continue;
+            int n = md_sound_encode(i, &studio_pool[studio_pool_used], (uint32_t)(sizeof studio_pool - studio_pool_used));
+            studio_keep(&studio_sounds.choice[t][k], n, i->desc->processor.settings_version);
+        }
+    for (k = 0; k < MD_FX_SLOTS; k++) {
+        const md_effect_t *f = studio_slots[k];
+        if (!f) continue;
+        int n = md_effect_encode(f, &studio_pool[studio_pool_used], (uint32_t)(sizeof studio_pool - studio_pool_used));
+        studio_keep(&studio_sounds.slot[k], n, f->desc->processor.settings_version);
+    }
+    studio_host = (st_host_t){H->ms, H->fill, H->text, H->led, HB_HOST_HAS(H, bank_load) ? H->bank_load : 0,
+                              HB_HOST_HAS(H, bank_save) ? H->bank_save : 0};   /* (a host before the banks: none) */
+    if (!studio_ready) H->log("orrery: studio: the sounds do not fit its pool");
+}
+static void studio_staged(uint8_t track, const uint8_t *settings)   /* an ARP sound given whole */
+{
+    if (track > T_LEAD) return;
+    for (uint32_t i = 0; i < MD_ARP_SETTINGS_BYTES; i++) studio_arp[track][i] = settings[i];
+    studio_sounds.choice[track][0] = (st_payload_t){studio_arp[track], MD_ARP_SETTINGS_VERSION, MD_ARP_SETTINGS_BYTES};
+}
+static md_session_capture_t studio_entry;        /* the session as STUDIO found it: leaving brings it back */
+static uint32_t studio_step, studio_cursor, studio_skipped, studio_staged_mask;
+static void perform_let_go(void)                 /* PERFORM's controls held across the switch: let go, nothing sent */
+{
+    wind_gust = gust_key = 0;
+    fx_held = fx_used = 0;
+    rh_held = 0;
+    latch_keys = 0;
+    line_held = -1;
+    for (uint32_t k = 0; k < 10u; k++) outer_token[k] = 0;   /* (released by notes_off: the panel's source) */
+    wind_sent = -1;
+}
+static void studio_enter(void)
+{
+    if (!studio_ready) { H->log("orrery: studio: not available"); return; }
+    notes_off();
+    perform_let_go();
+    studio_mode = STU_WAIT;
+    studio_asked = 0;
+}
+/* the main loop while STUDIO is being made: the band's last changes, then the capture, then the project */
+static void studio_wait(void)
+{
+    const md_session_capture_t *cap;
+    md_session_snapshot_t now;
+    if (todo) { pump(); return; }
+    if (md_session_pending(&S)) return;
+    if (!studio_asked) { if (!md_session_capture_request(&S)) studio_asked = 1; return; }
+    if (md_session_capture(&S, &cap) || md_session_snapshot(&S, &now)) return;
+    studio_entry = *cap;
+    if (studio_have && studio_setup == set.setup) (void)md_edit_resync(&studio_ed);   /* the copy left: all of it again */
+    else {
+        int status = st_project_from(&studio_made, &studio_env, &S, cap, &studio_sounds, S.seq.bank, &now);
+        if (!status) {
+            md_edit_sink_t sink = st_budget_sink(&studio_budget, md_edit_session_sink(&S), &studio_made);
+            studio_budget.live_cap[T_STRINGS] = 4u;             /* the chord patterns' four voices */
+            studio_budget.live_cap[T_DRUMS] = ST_DRUM_SOUNDS;
+            studio_budget.mono_only = 1u << T_FX;               /* the box: one sound a step */
+            status = md_edit_init(&studio_ed, &studio_made, &studio_env, sink);
+        }
+        if (!status) status = md_edit_adopt(&studio_ed);
+        if (status) { H->log_u32("orrery: studio: the project of what plays is refused", (uint32_t)status); studio_mode = STU_OFF; drawn_page = ~0u; return; }
+        st_config_t c = {&studio_host, &S, &studio_ed, &studio_rec, &studio_env, studio_choices, studio_slots, smk, &studio_budget};
+        memset(&studio_rec, 0, sizeof studio_rec);
+        studio_rec.chord_gate_max = 100;                       /* a recorded chord ends where the next begins */
+        st_init(&studio, &c);
+        studio_have = 1;
+        studio_setup = set.setup;
+    }
+    st_enter(&studio);
+    studio_mode = STU_ON;
+}
+/* Leaving: the band stopped, then the session brought back to studio_entry in steps the main loop runs (the
+ * command ring takes a few dozen a frame): a capture of now; an instrument STUDIO bound in place of the track's gets
+ * the sound it started with (its own state at entry is not readable while unbound) and the track's own is bound
+ * back; a second capture; every difference sent (md_session_restore). Then PERFORM sends its whole setup. */
+static void studio_leave(void)
+{
+    st_leave(&studio);
+    if (!md_session_snapshot(&S, &snap)) running = snap.running;   /* (PERFORM's own was taken before STUDIO) */
+    band(0);                                     /* stopped, whatever STUDIO left playing */
+    studio_mode = STU_LEAVE;
+    studio_step = 0;
+    studio_staged_mask = 0;
+}
+static void studio_left(void);
+static void studio_restore(void)                 /* main loop, STU_LEAVE */
+{
+    const md_session_capture_t *now;
+    uint32_t t;
+    if (md_session_pending(&S)) return;
+    switch (studio_step) {
+    case 0: case 3:                              /* a capture */
+        if (!md_session_capture_request(&S)) studio_step++;
+        return;
+    case 1:                                      /* the bound choices: back to the entry's */
+        if (md_session_capture(&S, &now)) return;
+        for (t = 0; t < MD_TRACKS; t++) {
+            uint32_t k = now->choice[t];
+            if (k == studio_entry.choice[t]) continue;
+            const st_payload_t *p = &studio_sounds.choice[t][k];
+            if (!(studio_staged_mask >> t & 1u)) {   /* its sound first; the bind once it has landed */
+                if (!p->data || !md_session_stage_sound(&S, (uint8_t)t, p->version, p->data, p->bytes)) studio_staged_mask |= 1u << t;
+                return;
+            }
+            if (!command(MD_CMD_BIND, (uint8_t)t, 0, studio_entry.choice[t])) studio_step = 0;   /* then capture again */
+            return;
+        }
+        studio_step = 3;
+        return;
+    case 4:
+        if (md_session_capture(&S, &now)) return;
+        studio_cursor = studio_skipped = 0;
+        studio_step = 5;
+        /* fall through */
+    case 5:
+        if (md_session_capture(&S, &now)) return;
+        if (md_session_restore(&S, &studio_entry, now, &studio_cursor, &studio_skipped)) return;   /* (the ring full: on) */
+        if (studio_skipped) H->log_u32("orrery: studio: settings not restored", studio_skipped);
+        studio_left();
+        return;
+    default: return;
+    }
+}
+static void studio_left(void)                    /* PERFORM again, its whole setup sent */
+{
+    uint8_t t;
+    studio_mode = STU_OFF;
+    perform_let_go();
+    for (t = 0; t < MD_TRACKS; t++) {
+        (void)command(MD_CMD_MUTE, t, 0, muted >> t & 1u);
+        (void)command(MD_CMD_SOLO, t, 0, solo_track == t);
+    }
+    sweep_send();
+    todo = G_SCENE | G_TEMPO | G_BANK | G_LEAD_SOUND | G_BASS_SOUND | G_LEAD | G_BASS | G_STRINGS | G_DRUMS | G_FX | G_MIX | G_ECHO;
+    cur_link = 0xffu;
+    drawn_page = ~0u;
+    leds(1);
+}
+static int studio_ui(uint32_t ev, int32_t arg)  /* 1: STUDIO took the event */
+{
+    uint32_t id = HB_EV_ID(ev), kind = HB_EV_KIND(ev);
+    if (studio_mode == STU_WAIT || studio_mode == STU_LEAVE) return 1;
+    if (studio_mode == STU_ON) {
+        uint32_t k = kind == HB_EV_BTN_DOWN ? ST_EV_BTN_DOWN : kind == HB_EV_BTN_UP ? ST_EV_BTN_UP : kind == HB_EV_ENC ? ST_EV_ENC :
+                     kind == HB_EV_KEY_DOWN ? ST_EV_KEY_DOWN : kind == HB_EV_KEY_UP ? ST_EV_KEY_UP : 0u;
+        if ((k == ST_EV_BTN_DOWN || k == ST_EV_BTN_UP) && id > HB_BTN_REC) return 1;   /* (an SMK-37's own buttons) */
+        if (k && st_ui(&studio, k, id, arg)) studio_leave();
+        return 1;
+    }
+    /* PERFORM: a short HOME alone opens STUDIO */
+    if (kind == HB_EV_BTN_DOWN && id == HB_BTN_HOME) { studio_home = 1; studio_home_used = 0; studio_home_t = H->ms(); return 1; }
+    if (kind == HB_EV_BTN_DOWN && studio_home) studio_home_used = 1;
+    if (kind == HB_EV_BTN_UP && id == HB_BTN_HOME) {
+        if (studio_home && !studio_home_used && H->ms() - studio_home_t < STUDIO_HOME_MS) studio_enter();
+        studio_home = 0;
+        return 1;
+    }
+    return 0;
+}
+
+MD_COLD static void ui(uint32_t ev, int32_t arg)
+{
+    if (studio_ui(ev, arg)) return;
     uint32_t id = HB_EV_ID(ev);
     switch (HB_EV_KIND(ev)) {
     case HB_EV_KEY_DOWN: key_down(id, arg); return;
@@ -2910,11 +3131,21 @@ static void pad(uint32_t k, uint32_t vel, md_source_id_t source)
     else if (k == 7u) play_toggle();
     touch();
 }
-static void midi(uint32_t st, uint32_t d1, uint32_t d2)
+MD_COLD static void midi(uint32_t st, uint32_t d1, uint32_t d2)
 {
     uint32_t ch = st & 15u;
     md_source_id_t source = (md_source_id_t)(MD_SOURCE_MIDI_BASE + ch);
     d1 &= 127u;
+    if (studio_mode) {                           /* STUDIO: notes play its live track (pad 43: PLAY); the rest waits */
+        uint32_t on = (st & 0xF0u) == 0x90u && d2, off = (st & 0xF0u) == 0x80u || ((st & 0xF0u) == 0x90u && !d2);
+        if (studio_mode != STU_ON || !(on || off)) return;
+        if (ch == 9u && d1 >= 36u && d1 <= 51u) {
+            if (d1 == 43u && on) { (void)st_ui(&studio, ST_EV_BTN_DOWN, ST_BTN_PLAY, 0); (void)st_ui(&studio, ST_EV_BTN_UP, ST_BTN_PLAY, 0); }
+            return;
+        }
+        st_midi_note(&studio, (uint8_t)d1, on ? (uint8_t)d2 : 0u);
+        return;
+    }
     switch (st & 0xF0u) {
     case 0x90:
         if (ch == 9u && d1 >= 36u && d1 <= 51u) { pad(d1 - 36u, d2, source); break; }
@@ -2981,7 +3212,7 @@ static void render(int32_t *out, uint32_t n)
     }
 }
 
-static int init(const hb_host_t *h)
+MD_COLD static int init(const hb_host_t *h)
 {
     md_session_config_t c = {0};
     md_band_settings_t b;
@@ -3102,6 +3333,7 @@ static int init(const hb_host_t *h)
 #ifdef MD_STRESS_HOOK
     MD_STRESS_HOOK(0, &c);                       /* tests/stress only: change bindings before the session */
 #endif
+    studio_init();                               /* (before audio: what each processor holds) */
     if (md_session_init(&S, &c)) { H->log("orrery: the session failed to start"); return 1; }
     reverb_room();
     smk = HB_HOST_HAS(H, board) && H->board == HB_BOARD_SMK37;

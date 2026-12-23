@@ -76,6 +76,19 @@ static int compare_notes(const log_t *a,const log_t *b)
     }
     return 1;
 }
+/* A stop's one restore: its value, or -1 unless every source release comes before it (PLAN.md's equal-timestamp
+ * order: a transition's releases, then restores and locks) */
+static int32_t restore_after_release(const log_t *log)
+{
+    int seen=0;
+    for(uint32_t i=0;i<log->count;i++){
+        const md_event_t *e=&log->row[i].event.timed.event;
+        if(e->kind==MD_EVENT_SOURCE_RELEASE){if(seen)return -1;}
+        else if(e->kind==MD_EVENT_PARAM){seen=1;if(!i)return -1;}
+    }
+    for(uint32_t i=0;i<log->count;i++)if(log->row[i].event.timed.event.kind==MD_EVENT_PARAM)return log->row[i].event.timed.event.data.param.value;
+    return -1;
+}
 static int division_and_partition_timing(void)
 {
     const uint32_t parts[]={1,17,64,255,256,0};static log_t reference,other;
@@ -185,7 +198,7 @@ static int locks_restore_live_base_and_stop(void)
     CHECK(params==3 && f.seq.track[0].lock.active);
     CHECK(md_seq_stop(&f.seq)==MD_OK && md_transport_stop(&f.clock)==MD_OK);
     memset(&log,0,sizeof log);CHECK(run(&f,256,256,&log,0)==MD_OK);
-    CHECK(count_kind(&log,MD_EVENT_PARAM)==1 && log.row[0].event.timed.event.data.param.value==55);
+    CHECK(count_kind(&log,MD_EVENT_PARAM)==1 && restore_after_release(&log)==55);
     CHECK(!f.seq.track[0].lock.active && count_kind(&log,MD_EVENT_SOURCE_RELEASE)==MD_TRACKS);
     CHECK(!start(&f));memset(&log,0,sizeof log);CHECK(run(&f,256,256,&log,0)==MD_OK);
     f.context.fail_base=1;memset(&log,0,sizeof log);

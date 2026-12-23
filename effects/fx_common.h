@@ -85,4 +85,28 @@ static inline int32_t fx_settings_value(const uint8_t *src, uint32_t i)
 {
     return (int16_t)(uint16_t)(src[2 * i] | (src[2 * i + 1] << 8));
 }
+/* settings access (decision 008): parameter i in bytes 2i, 2i + 1 */
+static inline int fx_settings_param(const md_param_desc_t *p, uint32_t count, const uint8_t *src, uint32_t bytes,
+                                    md_param_id_t id, int32_t *value)
+{
+    for (uint32_t i = 0; i < count; i++)
+        if (p[i].id == id) {
+            if (bytes < 2u * count) return MD_ERR_FORMAT;
+            *value = fx_settings_value(src, i);
+            return MD_OK;
+        }
+    return MD_ERR_NOT_FOUND;
+}
+static inline int fx_settings_store(const md_param_desc_t *p, uint32_t count, uint8_t *dst, uint32_t bytes,
+                                    md_param_id_t id, int32_t value)
+{
+    for (uint32_t i = 0; i < count; i++)
+        if (p[i].id == id) {
+            if (bytes < 2u * count) return MD_ERR_FORMAT;
+            dst[2 * i] = (uint8_t)((uint32_t)value & 255u);
+            dst[2 * i + 1] = (uint8_t)(((uint32_t)value >> 8) & 255u);
+            return MD_OK;
+        }
+    return MD_ERR_NOT_FOUND;
+}
 #endif

@@ -47,6 +47,8 @@ static int encode(const void *state,uint8_t *dst,uint32_t capacity)
     dst[0]=p->reg;dst[1]=p->attack;dst[2]=p->release;dst[3]=p->ensemble;
     dst[4]=p->phaser;dst[5]=p->color;dst[6]=0;dst[7]=p->volume;return MD_EMINENT_SETTINGS_BYTES;
 }
+static const uint8_t settings_byte[]={0,1,2,3,4,5,7};   /* REGISTRATION .. COLOR in bytes 0..5, LEVEL in 7 (6 is the reverb, always 0) */
+MD_ADAPTER_BYTE_ACCESS(settings_byte)
 static int init(void *state,uint32_t rate)
 {
     if(!state)return MD_ERR_ARGUMENT;
@@ -99,5 +101,5 @@ const md_instrument_desc_t MD_EMINENT={
         .sample_rates=rates,.sample_rate_count=1,.params=params,.param_count=sizeof params/sizeof params[0],
         .max_settings_bytes=MD_EMINENT_SETTINGS_BYTES},
     .capabilities=MD_CAP_POLY,.max_polyphony=EM_VOICES,.presets=presets,.preset_count=4,
-    .init=init,.event=event,.get_param=get_param,.render_add=render,.reset=reset,.encode=encode,.validate=validate,.apply=apply
+    .init=init,.event=event,.get_param=get_param,.render_add=render,.reset=reset,.encode=encode,.validate=validate,.apply=apply,.settings_get=settings_get,.settings_set=settings_set
 };

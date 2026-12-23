@@ -308,15 +308,17 @@ Validate counts, ranges, references and lengths before publication. Never persis
 
 | Wire region | Reserved bytes |
 | --- | ---: |
-| Header, name, tempo, seed, mixer/FX globals | 128 |
-| Four track settings | 128 |
-| Sixteen pattern metadata records | 128 |
-| 4 tracks × 4 patterns × 64 steps × 6 bytes | 6144 |
-| 32 sections × 16 bytes | 512 |
+| Header, name, tempo, seed, mixer/FX globals | 64 |
+| Five track settings | 160 |
+| Twenty pattern metadata records | 160 |
+| 5 tracks × 4 patterns × 64 steps × 5 bytes | 6400 |
+| 32 sections × 8 bytes | 256 |
 | 48 locks × 6 bytes | 288 |
 | Versioned instrument sounds/directory | 512 |
 | Insert, return and master-filter settings/directory | 256 |
 | **Total / primary bank limit** | **8096 / 8176** |
+
+(Decision 003 revised the layout for the five tracks, the effects box being the fifth, in the same total.)
 
 The margin is only 80 bytes. This revises the earlier 64-lock/640-byte-sound proposal to budget project effects.
 Prove field layouts and maximum serialized size before freezing v1. Sounds and effects occupy

@@ -117,3 +117,15 @@ int md_effect_apply(md_effect_t *e,uint16_t version,const uint8_t *src,uint32_t 
     int status=md_effect_validate(e->desc,version,src,bytes);
     return status ? status : e->desc->apply(e->state,src,bytes);
 }
+int md_effect_settings_get(const md_effect_desc_t *d, uint16_t version, const uint8_t *src, uint32_t bytes,
+                           md_param_id_t id, int32_t *value)
+{
+    int status=md_effect_validate(d,version,src,bytes);
+    return status ? status : md_internal_settings_get(&d->processor,d->settings_get,src,bytes,id,value);
+}
+int md_effect_settings_set(const md_effect_desc_t *d, uint16_t version, uint8_t *buf, uint32_t bytes,
+                           md_param_id_t id, int32_t value)
+{
+    int status=md_effect_validate(d,version,buf,bytes);
+    return status ? status : md_internal_settings_set(&d->processor,d->settings_set,d->validate,buf,bytes,id,value);
+}
