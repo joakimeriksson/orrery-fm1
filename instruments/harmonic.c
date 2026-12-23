@@ -50,6 +50,8 @@ static void reset(void *state)
     md_harmonic_state_t *s=state;
     for(uint32_t i=0;i<MD_HARMONIC_VOICES;i++)s->voice[i]=(md_harmonic_voice_t){0};
 }
+static const uint8_t settings_byte[]={0,1};   /* SOUND, LEVEL */
+MD_ADAPTER_BYTE_ACCESS(settings_byte)
 static int init(void *state,uint32_t rate)
 {
     if(!state)return MD_ERR_ARGUMENT;
@@ -217,5 +219,5 @@ const md_instrument_desc_t MD_HARMONIC={
         .max_settings_bytes=MD_HARMONIC_SETTINGS_BYTES},
     .capabilities=MD_CAP_POLY|MD_CAP_VELOCITY,.max_polyphony=MD_HARMONIC_VOICES,.presets=presets,
     .preset_count=MD_HARMONIC_SOUNDS,
-    .init=init,.event=event,.get_param=get_param,.render_add=render,.reset=reset,.encode=encode,.validate=validate,.apply=apply
+    .init=init,.event=event,.get_param=get_param,.render_add=render,.reset=reset,.encode=encode,.validate=validate,.apply=apply,.settings_get=settings_get,.settings_set=settings_set
 };

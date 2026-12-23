@@ -22,8 +22,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build" / "listen" / "setups"
 BIN = ROOT / "build" / "listen" / "render_setups"
-SOURCES = """module/band.c module/seq.c instruments/electronic_fx.c instruments/ensemble.c instruments/harmonic.c engines/ens_engine.c
-instruments/synthex.c instruments/synthex_synth.c instruments/synthex_voice.c core/session.c core/commands.c core/mixer.c
+SOURCES = """module/band.c module/seq.c module/studio.c instruments/electronic_fx.c instruments/ensemble.c instruments/harmonic.c engines/ens_engine.c
+instruments/synthex.c instruments/synthex_synth.c instruments/synthex_voice.c core/session.c core/song.c core/edit.c core/project_codec.c core/project.c core/record.c core/commands.c core/mixer.c
 core/effect.c core/router.c core/instrument.c core/transport.c instruments/arp.c instruments/eminent.c
 instruments/minipops.c effects/filter.c effects/phaser.c effects/echo.c effects/reverb.c effects/registry.c
 engines/arp_engine.c engines/em_engine.c engines/mp_engine.c""".split()

@@ -38,8 +38,23 @@ typedef enum {
     MD_CMD_BYPASS,         /* track (0xff master), arg slot, value 0/1 */
     MD_CMD_BANK,           /* arg staged bank index, value generation */
     MD_CMD_SOUND,          /* track, value generation; payload in the session's sound slot */
-    MD_CMD_BIND            /* track, value 0 its instrument, 1 its alternate (config.alternate), 2 its third (config.third) */
+    MD_CMD_BIND,           /* track, value 0 its instrument, 1 its alternate (config.alternate), 2 its third (config.third) */
+    MD_CMD_CAPTURE,        /* value: generation (md_session_capture_request) */
+    MD_CMD_SONG            /* arg MD_SONG_OP_*; value section; track at_bar (launch: 1 the next bar, 0 the section's end) */
 } md_command_kind_t;
+enum { MD_SONG_OP_START, MD_SONG_OP_LAUNCH, MD_SONG_OP_OFF };   /* MD_CMD_SONG's arg */
+/* MD_SONG_OP_START's value: the section in bits 0..7 and, with MD_SONG_START_SELECTED, each track's selected pattern
+ * (the project's, not what a song left playing: song.h) in two bits a track from bit 8. Without the flag the value is
+ * the section alone and the patterns are what the tracks play now. */
+#define MD_SONG_START_SELECTED 0x80000000u
+#define MD_SONG_START_SECTION(v) ((v) & 0xffu)
+#define MD_SONG_START_PATTERN(v, t) ((uint8_t)((v) >> (8u + 2u * (t)) & 3u))
+static inline uint32_t md_song_start_value(uint32_t section, const uint8_t *selected, uint32_t tracks)
+{
+    uint32_t v = MD_SONG_START_SELECTED | (section & 0xffu);
+    for (uint32_t t = 0; t < tracks; t++) v |= (uint32_t)(selected[t] & 3u) << (8u + 2u * t);
+    return v;
+}
 
 typedef struct {
     uint8_t kind, track, arg, reserved;

@@ -33,8 +33,8 @@ idx = 1 + names.index("ORRERY")
 PICK = f"700:8,750:8^,900:e6:{idx},1100:8,1150:8^"
 def setup(n): return f",1300:e6:{n}" if n else ""
 def press(b, t): return f",{t}:{b},{t + 50}:{b}^"
-FX, SEL, ENV, LFO, EDIT, GLO, SEQ, PLAY = 2, 3, 4, 5, 6, 7, 11, 12
-ARP = 10
+FX, SEL, ENV, LFO, EDIT, GLO, HOME, SEQ, PLAY = 2, 3, 4, 5, 6, 7, 8, 11, 12
+ARP, REC = 10, 13
 def write(keys, t):                             # note keys (14 + k) one after the other; None: ARP, a rest
     out = ""
     for k in keys:
@@ -69,6 +69,17 @@ SHOTS = {
     # the SONG page: a second sequence written, then the song A B A B
     "song": setup(1) + press(SEQ, 3600) + press(SEQ, 3800) + WRITE_A + ",5400:e5:1,5450:e1:1" + WRITE_B + press(SEQ, 6600)
             + ",6700:e0:1,6750:e2:2,6800:e0:1,6850:e2:1,6900:e0:1,6950:e2:2" + press(PLAY, 7100),
+    # STUDIO (a short HOME): LIVE, PLAY pressed there; the bass's sound with two knobs turned; the bass's steps with
+    # two keys and the cursor moved, playing; MIX, playing; the lead's insert (the phaser)
+    "studio-live": setup(1) + press(HOME, 3600) + press(PLAY, 3800),
+    "studio-sound": setup(1) + press(HOME, 3600) + press(ENV, 3800) + ",4000:e2:-6,4200:e3:4",
+    "studio-steps": setup(1) + press(HOME, 3600) + press(SEQ, 3800) + press(14, 4000) + press(17, 4100) + ",4300:e0:2" + press(PLAY, 4400),
+    "studio-mix": setup(1) + press(HOME, 3600) + press(FX, 3800) + press(PLAY, 4000),
+    "studio-inserts": setup(1) + press(HOME, 3600) + press(FX, 3800) + press(FX, 4000) + ",4200:e0:1",
+    # STUDIO's SONG (ARP): three sections added with REC (the first two bars, the second the bass's B, the third the
+    # strings resting), the first selected and the song played from it
+    "studio-song": setup(1) + press(HOME, 3600) + press(ARP, 3700) + press(REC, 3800) + ",3870:e1:-2" + press(REC, 3950)
+                   + ",4020:e2:1" + press(REC, 4100) + ",4170:e4:5,4250:e0:-2" + press(PLAY, 4350),
 }
 for name, keys in SHOTS.items():
     if only and name not in only: continue

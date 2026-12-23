@@ -49,6 +49,20 @@ static int encode(const void *state,uint8_t *dst,uint32_t capacity)
     dst[0]=s->preset;dst[1]=e->env[ENS_ATK];dst[2]=e->env[ENS_REL];dst[3]=e->e[ENS_DEPTH];dst[4]=e->e[ENS_TONE];dst[5]=s->level;
     return MD_ENSEMBLE_SETTINGS_BYTES;
 }
+static const uint8_t settings_byte[]={0,1,2,3,4,5};   /* PRESET, ATTACK, RELEASE, ENS, TONE, LEVEL */
+static int settings_get(const uint8_t *src,uint32_t bytes,md_param_id_t id,int32_t *value)
+{
+    return md_adapter_byte_get(settings_byte,sizeof settings_byte,src,bytes,id,value);
+}
+/* PRESET loads the preset as the event does (ens_load): its attack, release, ensemble and tone come with it */
+static int settings_set(uint8_t *dst,uint32_t bytes,md_param_id_t id,int32_t value)
+{
+    int status=md_adapter_byte_set(settings_byte,sizeof settings_byte,dst,bytes,id,value);
+    if(status || id!=MD_ENSEMBLE_PRESET)return status;
+    const ens_preset_t *p=&ENS_PRESETS[(uint32_t)value%ENS_N_PRESETS];
+    dst[1]=p->env[ENS_ATK];dst[2]=p->env[ENS_REL];dst[3]=p->e[ENS_DEPTH];dst[4]=p->e[ENS_TONE];
+    return MD_OK;
+}
 static int init(void *state,uint32_t rate)
 {
     if(!state)return MD_ERR_ARGUMENT;
@@ -128,5 +142,5 @@ const md_instrument_desc_t MD_ENSEMBLE={
         .sample_rates=rates,.sample_rate_count=1,.params=params,.param_count=sizeof params/sizeof params[0],
         .max_settings_bytes=MD_ENSEMBLE_SETTINGS_BYTES},
     .capabilities=MD_CAP_POLY|MD_CAP_VELOCITY,.max_polyphony=ENS_VOICES,.presets=presets,.preset_count=ENS_N_PRESETS,
-    .init=init,.event=event,.get_param=get_param,.render_add=render,.reset=reset,.encode=encode,.validate=validate,.apply=apply
+    .init=init,.event=event,.get_param=get_param,.render_add=render,.reset=reset,.encode=encode,.validate=validate,.apply=apply,.settings_get=settings_get,.settings_set=settings_set
 };

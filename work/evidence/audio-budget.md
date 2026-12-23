@@ -155,6 +155,32 @@ as unresolved, with the remedies; M4-02's acceptance now carries the admission r
 default is the short supported set, and known-unsupported variants report "over budget, as expected"; the
 mixer's clamp comment states the over-limit change.
 
+## STUDIO's admission (M4-02, 2026-12-23)
+
+STUDIO (decision 011) edits the band on the panel; its admission keeps it to the set above. PERFORM already reaches
+all three inserts on together (the lead's and the box's phasers by FX + KNOB3/4, the strings' warm filter with
+motion) and tempo 40 .. 240, so STUDIO adds nothing there. What it could add is held at the edit:
+
+- **Drum density** (`st_budget_sink`, module/studio.c): a drum pattern keeps at most six of the kit's sounds and
+  five hits on a step, the densest single factory rhythm without the extras. Measured by converting all ten keys
+  on both levers through module/band.c, with and without the extras: without them, Beguine on lever B is the
+  densest (6 sounds, 5 on a step, 47 hits in 32 sixteenths); with them up to 9 sounds and 8 on a step (what PERFORM
+  can still reach, above). A pattern PERFORM made denser keeps its density in STUDIO, never more.
+- **Live keys**: the strings four voices counting the chord pattern while it plays; the drums six sounds a bar
+  counting the pattern's.
+
+The cap at its worst is **variant 18** (tests/stress/stress18, built with today's sources: the older variants'
+module.cfg predate the Synthex, HARMONIC and ENSEMBLE and no longer link): variant 16's band (Beguine B, no extras,
+the four-voice chords, the held lead, echo and reverb) at 240 BPM with the drums' pattern replaced by one at the
+cap, six sounds (BD SD1 HH CY1 CY2 CB) and five hits on every step in 32nds, so every sound is struck every 31.25
+ms (its high band's envelope correlates at every multiple of 31.25 ms and anti-correlates between them):
+**worst block of the run 60.6 %, 0 overruns** in fifteen seconds in fm1-emu, the last block 29.2 %. The worst is
+the whole run's, its start included: the reviewer's variants with other drums reached the same 60.2 .. 60.6 %, so
+the start sets it, and every block at the cap is below it. The effects box is held to MONO patterns (one sound a
+step, as PERFORM plays it: a drum pattern at the cap on it took a typical block from 29.2 to 41.8 % in the
+reviewer's run), and chord patterns may not overlap the next chord (eight string voices). The shipped demo with STUDIO opened and edited
+while the band plays (tests/integration/orrery_emu.py): 53.6 %. Ten-minute runs were not made for variant 18.
+
 ## Limits
 
 - Emulator timing only; hardware cost unverified.

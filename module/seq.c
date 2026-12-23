@@ -52,6 +52,7 @@ int md_seq_start(md_seq_t *s,md_position_t p)
     s->running=1;s->flush_mask=MD_ALL_TRACK_MASK;
     for(uint32_t t=0;t<MD_TRACKS;t++){
         s->track[t].next=p;s->track[t].cursor=0;s->track[t].visits=0;s->track[t].queued=0;
+        s->track[t].changing=0;s->track[t].silent=0;s->track[t].relock=0;s->track[t].transpose=0;
     }
     return MD_OK;
 }
@@ -87,6 +88,32 @@ int md_seq_launch(md_seq_t *s,const md_transport_t *clock,uint8_t track,uint8_t 
     else{t->launch_at.quarter+=4u-t->launch_at.quarter%4u;t->launch_at.unit=0;}
     t->queued=1;t->requested=pattern;return MD_OK;
 }
+int md_seq_change(md_seq_t *s,uint8_t track,const md_seq_change_t *c)
+{
+    if(!idle(s))return MD_ERR_STATE;
+    if(track>=MD_TRACKS)return MD_ERR_RANGE;
+    if(!c){s->track[track].changing=0;return MD_OK;}   /* withdrawn */
+    if(!pos_valid(c->at) || c->reserved || c->silent>1 || c->transpose<-48 || c->transpose>48 ||
+        (c->pattern>=MD_PATTERNS_PER_TRACK && c->pattern!=MD_PATTERN_HOLD))return MD_ERR_RANGE;
+    s->track[track].change=*c;s->track[track].changing=1;return MD_OK;
+}
+int md_seq_place(md_seq_t *s,uint8_t track,const md_seq_place_t *p)
+{
+    if(!idle(s))return MD_ERR_STATE;
+    if(!p || track>=MD_TRACKS || !pos_valid(p->next) || p->pattern>=MD_PATTERNS_PER_TRACK || p->silent>1 || p->inside>1 ||
+        (p->inside && !p->visits) ||
+        p->transpose<-48 || p->transpose>48 || p->cursor>=s->bank->pattern[track][p->pattern].meta.length)return MD_ERR_RANGE;
+    md_seq_track_t *t=&s->track[track];
+    t->pattern=p->pattern;t->cursor=p->cursor;t->visits=p->visits;t->next=p->next;t->silent=p->silent;
+    t->transpose=p->transpose;t->queued=0;t->changing=0;t->relock=p->inside;
+    s->flush_mask|=(uint8_t)(1u<<track);return MD_OK;
+}
+int md_seq_song_off(md_seq_t *s)
+{
+    if(!idle(s))return MD_ERR_STATE;
+    for(uint32_t t=0;t<MD_TRACKS;t++){s->track[t].changing=0;s->track[t].silent=0;s->track[t].transpose=0;}
+    return MD_OK;
+}
 int md_seq_begin(md_seq_t *s,const md_transport_t *clock,uint32_t frames)
 {
     if(!idle(s))return MD_ERR_STATE;
@@ -114,16 +141,17 @@ static int restore(md_seq_t *s,uint8_t track)
     }
     int status=add(s,param(track,l->target,base),MD_SEQ_RESTORE);if(!status)l->active=0;return status;
 }
-static int flush_notes(md_seq_t *s,uint8_t track)
+static int release_notes(md_seq_t *s,uint8_t track,uint8_t priority)
 {
     md_event_t e={.kind=MD_EVENT_SOURCE_RELEASE,.track=track,.source=track};
-    int status=add(s,e,MD_SEQ_RELEASE);if(status)return status;
+    int status=add(s,e,priority);if(status)return status;
     for(uint32_t i=0;i<MD_MAX_OWNED_NOTES;i++)if(s->notes[i].used && s->notes[i].track==track)s->notes[i]=(md_seq_note_t){0};
     s->track[track].last_count=0;return MD_OK;
 }
-static int flush(md_seq_t *s,uint8_t track)
+static int flush_notes(md_seq_t *s,uint8_t track){return release_notes(s,track,MD_SEQ_RELEASE);}
+static int flush(md_seq_t *s,uint8_t track)   /* a transition: its release goes before the timestamp's locks */
 {
-    int status=restore(s,track);return status?status:flush_notes(s,track);
+    int status=restore(s,track);return status?status:release_notes(s,track,MD_SEQ_FLUSH);
 }
 static int due(const md_seq_t *s,md_position_t p,uint32_t offset)
 {
@@ -137,6 +165,7 @@ static int earliest(const md_seq_t *s,uint32_t *offset)
     for(uint32_t t=0;t<MD_TRACKS;t++){
         if(md_transport_offset(&s->clock,s->track[t].next,s->frames,&at)==MD_OK && at<min)min=at;
         if(s->track[t].queued && md_transport_offset(&s->clock,s->track[t].launch_at,s->frames,&at)==MD_OK && at<min)min=at;
+        if(s->track[t].changing && md_transport_offset(&s->clock,s->track[t].change.at,s->frames,&at)==MD_OK && at<min)min=at;
     }
     for(uint32_t i=0;i<MD_MAX_OWNED_NOTES;i++)if(s->notes[i].used &&
         md_transport_offset(&s->clock,s->notes[i].off,s->frames,&at)==MD_OK && at<min)min=at;
@@ -152,6 +181,13 @@ static const md_lock_t *find_lock(const md_seq_t *s,uint8_t track,uint8_t step)
     uint32_t ref=(track*MD_PATTERNS_PER_TRACK+s->track[track].pattern)*MD_STEPS_PER_PATTERN+step;
     for(uint32_t i=0;i<s->bank->lock_count;i++)if(s->bank->locks[i].step==ref)return &s->bank->locks[i];
     return NULL;
+}
+static int apply_lock(md_seq_t *s,uint8_t track,const md_lock_t *lock)
+{
+    int32_t base;
+    if(!s->callbacks.base_value || s->callbacks.base_value(s->callbacks.context,track,lock->target,&base)){s->base_errors++;return MD_OK;}
+    int status=add(s,param(track,lock->target,lock->value),MD_SEQ_LOCK);if(status)return status;
+    s->track[track].lock=(md_seq_lock_state_t){.target=lock->target,.active=1,.base=base};return MD_OK;
 }
 static int latest(const md_seq_track_t *t,md_note_token_t token)
 {
@@ -179,15 +215,9 @@ static int prepare(md_seq_t *s,uint8_t track,uint32_t offset,step_plan_t *plan)
     int play=chance(s->bank->seed,track,t->pattern,t->visits)<step->probability;t->visits++;
     int status=restore(s,track);if(status)return status;
     const md_lock_t *lock=find_lock(s,track,cursor);
-    if(lock && !t->muted){
-        int32_t base;
-        if(!s->callbacks.base_value || s->callbacks.base_value(s->callbacks.context,track,lock->target,&base))s->base_errors++;
-        else{
-            status=add(s,param(track,lock->target,lock->value),MD_SEQ_LOCK);if(status)return status;
-            t->lock=(md_seq_lock_state_t){.target=lock->target,.active=1,.base=base};
-        }
-    }
-    if(t->muted)return MD_OK;
+    int quiet=t->muted || t->silent;
+    if(lock && !quiet){status=apply_lock(s,track,lock);if(status)return status;}
+    if(quiet)return MD_OK;
     if(!play || !step->gate)return flush_notes(s,track);
     md_position_t off;md_position_add(on,md_step_straight_units(p->meta.division)*step->gate/100u,&off);
     const md_step_t *next=&p->step[t->cursor];
@@ -209,7 +239,8 @@ static int prepare(md_seq_t *s,uint8_t track,uint32_t offset,step_plan_t *plan)
         s->notes[i].off=on;s->notes[i].cleanup=1;predecessor=1;
     }
     md_step_t planned=*step;if(slide && !predecessor)planned.flags&=(uint8_t)~MD_STEP_SLIDE;
-    *plan=(step_plan_t){.step=planned,.on=on,.off=off,.mode=p->meta.mode,.trigger=1,.transpose=p->meta.transpose,
+    *plan=(step_plan_t){.step=planned,.on=on,.off=off,.mode=p->meta.mode,.trigger=1,
+        .transpose=(int8_t)(p->meta.mode==MD_PATTERN_DRUM ? 0 : p->meta.transpose+t->transpose),
         .common=p->meta.mode==MD_PATTERN_CHORD && (p->meta.flags & MD_PATTERN_COMMON_TONES)};
     (void)offset;return MD_OK;
 }
@@ -278,8 +309,22 @@ static int build_batch(md_seq_t *s,uint32_t offset)
     step_plan_t plans[MD_TRACKS]={0};s->batch_count=0;s->batch_index=0;s->offset=offset;
     for(uint8_t t=0;t<MD_TRACKS;t++)if(s->flush_mask & (1u<<t)){int status=flush(s,t);if(status)return status;}
     s->flush_mask=0;
+    for(uint8_t t=0;t<MD_TRACKS;t++){
+        md_seq_track_t *track=&s->track[t];
+        if(!track->relock)continue;
+        track->relock=0;
+        uint8_t length=s->bank->pattern[t][track->pattern].meta.length;
+        const md_lock_t *lock=find_lock(s,t,(uint8_t)(track->cursor?track->cursor-1u:length-1u));
+        if(lock && !track->muted && !track->silent){int status=apply_lock(s,t,lock);if(status)return status;}
+    }
     if(s->running && s->clock.running)for(uint8_t t=0;t<MD_TRACKS;t++){
         md_seq_track_t *track=&s->track[t];
+        if(track->changing && due(s,track->change.at,offset)){
+            const md_seq_change_t *c=&track->change;track->changing=0;
+            if(c->pattern!=MD_PATTERN_HOLD || (c->silent && !track->silent)){int status=flush(s,t);if(status)return status;}
+            if(c->pattern!=MD_PATTERN_HOLD){track->pattern=c->pattern;track->cursor=0;track->visits=0;track->next=c->at;}
+            track->silent=c->silent;track->transpose=c->transpose;
+        }
         if(track->queued && due(s,track->launch_at,offset)){
             int status=flush(s,t);if(status)return status;
             track->pattern=track->requested;track->cursor=0;track->visits=0;track->next=track->launch_at;track->queued=0;
@@ -293,7 +338,7 @@ static int build_batch(md_seq_t *s,uint32_t offset)
     }
     for(uint8_t t=0;t<MD_TRACKS;t++){int status=triggers(s,t,&plans[t]);if(status)return status;}
     uint32_t index=0;
-    for(uint8_t priority=MD_SEQ_RESTORE;priority<=MD_SEQ_LEGATO_CLEANUP;priority++)
+    for(uint8_t priority=MD_SEQ_FLUSH;priority<=MD_SEQ_LEGATO_CLEANUP;priority++)
         for(uint32_t i=0;i<s->batch_count;i++)if(s->priority[i]==priority)s->order[index++]=(uint16_t)i;
     return MD_OK;
 }

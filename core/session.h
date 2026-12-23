@@ -5,6 +5,7 @@
 #include "mixer.h"
 #include "router.h"
 #include "module/seq.h"
+#include "song.h"
 
 /* The audio session: one owner of live engine state, transport, sequencer, note
  * ownership and mix. PLAN.md "Audio ownership and event scheduling".
@@ -50,7 +51,9 @@
  *
  * Bindings. A track may name an alternate instrument at init, and a third; MD_CMD_BIND switches between them at a
  * block start, after a panic of that track (its notes released, the outgoing instrument reset), and reads the
- * incoming instrument's parameters as the track's new bases. Both instances stay owned by the caller.
+ * incoming instrument's parameters as the track's new bases. Both instances stay owned by the caller. A sound
+ * staged after a bind is checked against the instrument it names (the main loop never reads which one audio has
+ * bound; a bind naming no choice changes nothing, and audio counts it in command_errors).
  *
  * Releases. A quarter of the ring (MD_RELEASE_RESERVE) is kept for note-offs, source
  * releases, panic, stop and sustain-up. If even a release does not fit, the session
@@ -103,6 +106,13 @@ typedef struct {
     uint16_t bpm_q8;
     uint8_t running, mute_mask, solo_mask;
     uint8_t pattern[MD_TRACKS], cursor[MD_TRACKS], queued[MD_TRACKS], requested[MD_TRACKS];
+    md_position_t next[MD_TRACKS];         /* where each track's next step starts (cursor: its index) */
+    uint8_t odd[MD_TRACKS];                /* that step's visit is odd (the swing's short one) */
+    /* the song: playing, the section playing and the next (MD_SONG_NONE: the end), a launch asked for (the next is
+     * it), the bar in the section playing and its bars, songs ended (a count) */
+    uint8_t song_playing, song_current, song_next, song_launched, song_bars;
+    uint16_t song_bar;
+    uint32_t song_ends;
     uint32_t blocks;
     uint32_t commands, command_errors;     /* applied / refused by audio */
     int32_t last_error;                    /* most recent negative status seen by audio */
@@ -117,6 +127,26 @@ typedef struct {
     md_mixer_meters_t meters;
 } md_session_snapshot_t;
 
+/* A song's table as it is staged and played: it goes with the bank (md_session_stage_song), so the two change in the
+ * same block. */
+typedef struct {
+    md_section_t section[MD_MAX_SECTIONS];
+    uint8_t tag[MD_MAX_SECTIONS];   /* each section's tag (the editor's; 0.. by default): how a song playing finds its own */
+    uint8_t count, loop;
+} md_song_table_t;
+
+/* What audio plays, copied by audio at a block start on request: every slot's base values (what the panel set, not
+ * a lock's; slots: tracks' instruments, then each track's inserts, the echo, the reverb, the master filter, in
+ * their descriptors' order), the mixer's track parameters (md_mixer_track_params' order), the return levels, the
+ * bypasses and which of its choices each track has bound. A main loop that builds a project from what plays
+ * (alongside the sounds it staged itself) reads it, never the instances. */
+typedef struct {
+    int32_t base[MD_SESSION_SLOTS][MD_SESSION_MAX_PARAMS];
+    int32_t mix[MD_TRACKS][MD_MIX_TRACK_PARAM_COUNT];
+    int32_t return_level[MD_MIX_BUSES];
+    uint8_t bypass[MD_TRACKS][MD_MIX_INSERTS], master_bypass;
+    uint8_t choice[MD_TRACKS];   /* 0 the init's instrument, 1 its alternate, 2 its third */
+} md_session_capture_t;
 typedef struct {
     /* shared words: one writer each */
     md_command_ring_t ring;
@@ -126,16 +156,22 @@ typedef struct {
     volatile uint8_t flush_seen[MD_MAX_SOURCES];       /* audio */
     volatile uint8_t control_request[2], control_seen[2]; /* stop, panic: main / audio */
     volatile uint32_t bank_ack, sound_ack;             /* audio writes generations */
+    volatile uint32_t capture_ack;                     /* audio: the capture generation written */
+    md_session_capture_t capture;                      /* audio writes on MD_CMD_CAPTURE; main reads after the ack */
+    uint32_t capture_generation;                       /* main */
     volatile uint32_t snapshot_sequence;               /* audio: odd while writing */
     md_session_snapshot_t snapshot;
 
     /* staging: main writes while not published, audio reads only after the command */
     md_seq_bank_t bank[2];
+    md_song_table_t song_table[2];                     /* with bank[i] */
     uint8_t sound[MD_SESSION_SOUND_BYTES];
     uint16_t sound_bytes, sound_version;
 
     /* main only */
     uint32_t bank_generation, sound_generation;
+    uint8_t main_choice[MD_TRACKS];   /* the choice the last MD_CMD_BIND submitted names: a sound staged after it is
+                                       * checked against that instrument (commands run in order) */
     md_note_token_t live_token;
     uint8_t main_live, staging_open, staged;
 
@@ -150,6 +186,9 @@ typedef struct {
     md_seq_t seq;
     md_command_t bank_wait;                               /* a bank published for the next bar line */
     uint8_t bank_waiting;
+    md_song_t song;
+    uint8_t song_live, song_retable;                      /* the table playing (an index); a new one to take */
+    uint32_t song_ack;                                    /* the bank's generation, acknowledged once it is taken */
     md_mixer_t mixer;
     int32_t base[MD_SESSION_SLOTS][MD_SESSION_MAX_PARAMS];
     int32_t mix_base[MD_TRACKS][MD_MIX_TRACK_PARAM_COUNT];
@@ -194,8 +233,27 @@ int md_session_publish_bank(md_session_t *);
  * it), so the new bank plays from the bar's first step and the old one to its last. Stopped, or the transport
  * stopped while it waits: at once. The publish is pending (and the staging closed) until then. */
 int md_session_publish_bank_at_bar(md_session_t *);
+/* MAIN. Staging open (after md_session_edit_bank, before the publish): the song table that goes with the bank. A
+ * song playing takes it where the bank is taken (md_song_retable: the section playing goes on to its end, what
+ * follows is the new table's; none: the song is switched off). Until one is staged, the live one goes with it. */
+int md_session_stage_song(md_session_t *, const md_section_t *sections, const uint8_t *tags, uint8_t count,
+                          uint8_t loop);   /* tags NULL: 0, 1, .. (a section is found again by its place) */
+/* Stage a sound for a track: validated against the instrument the last submitted bind names (the init's first
+ * choice before any), which takes it at a block start. MD_ERR_STATE while one is in flight. */
 int md_session_stage_sound(md_session_t *, uint8_t track, uint16_t version, const uint8_t *src,
                            uint32_t bytes);
+/* MAIN. Ask audio for a capture of what plays (md_session_capture_t), taken at the next block's start in order with
+ * the commands before it; md_session_capture gives it once audio has written it (MD_ERR_STATE until then, or with
+ * none asked). A later request replaces an earlier one. */
+int md_session_capture_request(md_session_t *);
+int md_session_capture(const md_session_t *, const md_session_capture_t **out);
+/* MAIN. Bring the session back to a capture `to` from what it is now (`now`, a capture taken later): every base
+ * parameter, mixer setting, return level and bypass that differs is sent, in order. A track bound to another choice
+ * than in `to` keeps its instrument's parameters (bind it back first: its row is another instrument's). *cursor is
+ * where it got to (0 to begin): MD_ERR_CAPACITY when the command ring is full (call again with it), MD_OK when
+ * all is sent. A command the session refuses for another reason is skipped and counted in *skipped. */
+int md_session_restore(md_session_t *, const md_session_capture_t *to, const md_session_capture_t *now, uint32_t *cursor,
+                       uint32_t *skipped);
 /* MAIN. Bits: 1 bank swap pending, 2 sound pending. */
 uint32_t md_session_pending(md_session_t *);
 /* MAIN. Copy a consistent snapshot; MD_ERR_STATE if audio kept rewriting it. */

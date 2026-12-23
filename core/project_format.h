@@ -8,26 +8,34 @@
 #define MD_STEPS_PER_PATTERN 64u
 #define MD_MAX_SECTIONS 32u
 #define MD_MAX_LOCKS 48u
-#define MD_PROJECT_HEADER_BYTES 128u
+/* The v1 wire (decision 003; it revises decision 002's regions to hold the five tracks in the same 8096 bytes) */
+#define MD_PROJECT_WIRE_TRACKS 5u        /* MD_TRACKS: tracks, patterns and steps of all five */
+#define MD_PROJECT_HEADER_BYTES 64u
 #define MD_PROJECT_TRACK_BYTES 32u
 #define MD_PROJECT_PATTERN_BYTES 8u
-#define MD_PROJECT_STEP_BYTES 6u
-#define MD_PROJECT_SECTION_BYTES 16u
+#define MD_PROJECT_STEP_BYTES 5u         /* 40 bits: payload 15, velocity 7, gate 8, flags 3, probability 7 */
+#define MD_PROJECT_SECTION_BYTES 8u
 #define MD_PROJECT_LOCK_BYTES 6u
 #define MD_PROJECT_SOUND_BYTES 512u
-#define MD_PROJECT_EFFECT_BYTES 256u
+#define MD_PROJECT_FX_SLOTS 13u          /* five tracks' two inserts, echo, reverb, master */
+#define MD_PROJECT_FX_RECORD_BYTES 10u
+#define MD_PROJECT_FX_PAYLOAD_BYTES 124u
+#define MD_PROJECT_EFFECT_BYTES 256u     /* 13 records, 124 payload, 2 reserved */
 #define MD_PROJECT_BANK_LIMIT 8176u
 
 enum {
     MD_PROJECT_TRACK_OFFSET = MD_PROJECT_HEADER_BYTES,
-    MD_PROJECT_PATTERN_OFFSET = MD_PROJECT_TRACK_OFFSET + MD_PROJECT_TRACKS * MD_PROJECT_TRACK_BYTES,
-    MD_PROJECT_STEP_OFFSET = MD_PROJECT_PATTERN_OFFSET + MD_PROJECT_TRACKS * MD_PATTERNS_PER_TRACK * MD_PROJECT_PATTERN_BYTES,
-    MD_PROJECT_SECTION_OFFSET = MD_PROJECT_STEP_OFFSET + MD_PROJECT_TRACKS * MD_PATTERNS_PER_TRACK * MD_STEPS_PER_PATTERN * MD_PROJECT_STEP_BYTES,
+    MD_PROJECT_PATTERN_OFFSET = MD_PROJECT_TRACK_OFFSET + MD_PROJECT_WIRE_TRACKS * MD_PROJECT_TRACK_BYTES,
+    MD_PROJECT_STEP_OFFSET = MD_PROJECT_PATTERN_OFFSET + MD_PROJECT_WIRE_TRACKS * MD_PATTERNS_PER_TRACK * MD_PROJECT_PATTERN_BYTES,
+    MD_PROJECT_SECTION_OFFSET = MD_PROJECT_STEP_OFFSET + MD_PROJECT_WIRE_TRACKS * MD_PATTERNS_PER_TRACK * MD_STEPS_PER_PATTERN * MD_PROJECT_STEP_BYTES,
     MD_PROJECT_LOCK_OFFSET = MD_PROJECT_SECTION_OFFSET + MD_MAX_SECTIONS * MD_PROJECT_SECTION_BYTES,
     MD_PROJECT_SOUND_OFFSET = MD_PROJECT_LOCK_OFFSET + MD_MAX_LOCKS * MD_PROJECT_LOCK_BYTES,
     MD_PROJECT_EFFECT_OFFSET = MD_PROJECT_SOUND_OFFSET + MD_PROJECT_SOUND_BYTES,
     MD_PROJECT_BYTES = MD_PROJECT_EFFECT_OFFSET + MD_PROJECT_EFFECT_BYTES
 };
+_Static_assert(MD_PROJECT_WIRE_TRACKS == MD_TRACKS, "the wire holds every runtime track");
+_Static_assert(MD_PROJECT_FX_SLOTS * MD_PROJECT_FX_RECORD_BYTES + MD_PROJECT_FX_PAYLOAD_BYTES <= MD_PROJECT_EFFECT_BYTES,
+               "effect directory and payload exceed their region");
 _Static_assert(MD_PROJECT_BYTES == 8096u, "v1 wire budget changed: review schema/plan");
 _Static_assert(MD_PROJECT_BYTES <= MD_PROJECT_BANK_LIMIT, "project exceeds primary bank");
 
@@ -57,7 +65,7 @@ enum {
 #define MD_AUTOMATION_UNOWNED 0xffu
 #define MD_DRUM_VOICES 14u
 
-/* Logical model fields only: explicit byte encoders follow in M5-01. Never memcpy
+/* Logical model fields only: core/project_codec.c encodes them field by field. Never memcpy
  * these runtime structs into project storage, even when sizeof happens to match. */
 typedef struct {
     uint16_t payload; /* mono: pitch 0..127; chord: pitch | quality<<8 | MD_CHORD_RAISE bits (12..14); drum: 14-hit mask */
@@ -83,11 +91,12 @@ typedef struct {
     uint16_t target; /* session namespace | local parameter ID */
     int16_t value;
 } md_lock_t;
-_Static_assert(sizeof(md_step_t) == MD_PROJECT_STEP_BYTES, "unexpected step model padding");
-_Static_assert(sizeof(md_pattern_meta_t) == MD_PROJECT_PATTERN_BYTES, "unexpected pattern padding");
-_Static_assert(sizeof(md_section_t) == MD_PROJECT_SECTION_BYTES, "unexpected section padding");
-_Static_assert(sizeof(md_lock_t) == MD_PROJECT_LOCK_BYTES, "unexpected lock padding");
+/* the model's own sizes (not the wire's: the codec writes fields) */
+_Static_assert(sizeof(md_step_t) == 6u, "unexpected step model padding");
+_Static_assert(sizeof(md_pattern_meta_t) == 8u, "unexpected pattern padding");
+_Static_assert(sizeof(md_section_t) == 16u, "unexpected section padding");
+_Static_assert(sizeof(md_lock_t) == 6u, "unexpected lock padding");
 
 /* Header/track/directory offsets, reserved-byte rules, checksums and sound-pool
- * ownership are specified in decision 002; fields are not a C packing ABI. */
+ * ownership are specified in decision 003 (revising 002's regions); fields are not a C packing ABI. */
 #endif

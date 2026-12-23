@@ -21,6 +21,12 @@ typedef struct md_effect_desc {
     int (*encode)(const void *state, uint8_t *dst, uint32_t capacity);
     int (*validate)(const uint8_t *src, uint32_t bytes);
     int (*apply)(void *state, const uint8_t *src, uint32_t bytes);
+    /* API 3, optional (NULL: not offered). A parameter inside a settings payload of this settings_version,
+     * with no instance: its value, and the payload with that value changed (decision 008). Pure: no state,
+     * host call or allocation. NOT_FOUND for a declared parameter the payload does not hold (a live control);
+     * the wrappers validate the payload before and after, check ranges and read-only. */
+    int (*settings_get)(const uint8_t *src, uint32_t bytes, md_param_id_t id, int32_t *value);
+    int (*settings_set)(uint8_t *dst, uint32_t bytes, md_param_id_t id, int32_t value);
 } md_effect_desc_t;
 typedef struct {
     const md_effect_desc_t *desc;
@@ -44,6 +50,11 @@ void md_effect_process_wet(md_effect_t *, const int32_t *input, int32_t *wet, ui
 void md_effect_reset(md_effect_t *);
 int md_effect_encode(const md_effect_t *, uint8_t *dst, uint32_t capacity);
 int md_effect_validate(const md_effect_desc_t *, uint16_t version, const uint8_t *, uint32_t bytes);
+/* The same as md_sound_param_get / md_sound_param_set, for an effect's settings payload. */
+int md_effect_settings_get(const md_effect_desc_t *, uint16_t version, const uint8_t *src, uint32_t bytes,
+                           md_param_id_t id, int32_t *value);
+int md_effect_settings_set(const md_effect_desc_t *, uint16_t version, uint8_t *buf, uint32_t bytes,
+                           md_param_id_t id, int32_t value);
 int md_effect_apply(md_effect_t *, uint16_t version, const uint8_t *, uint32_t bytes);
 
 /* Common descriptor/init/settings/error/render rules match instrument.h.

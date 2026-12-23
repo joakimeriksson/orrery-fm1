@@ -1,0 +1,848 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+// MD_TEST_SOURCES: module/studio.c core/record.c core/edit.c core/project_codec.c core/project.c core/session.c core/song.c core/commands.c core/mixer.c core/effect.c core/router.c core/instrument.c core/transport.c module/seq.c instruments/arp.c instruments/electronic_fx.c instruments/eminent.c instruments/ensemble.c instruments/harmonic.c instruments/minipops.c instruments/synthex.c instruments/synthex_synth.c instruments/synthex_voice.c engines/arp_engine.c engines/em_engine.c engines/mp_engine.c engines/ens_engine.c effects/echo.c effects/filter.c effects/phaser.c effects/reverb.c effects/registry.c
+/* STUDIO (module/studio.c) on the real instruments and effects as ORRERY binds them: the project built from what
+ * the session plays, then the panel driven by its controls with the edits checked in the project and in audio. */
+#include <stdio.h>
+#include <string.h>
+#include <stddef.h>
+#include "module/studio.h"
+#include "core/project_codec.h"
+#include "instruments/arp.h"
+#include "instruments/electronic_fx.h"
+#include "instruments/eminent.h"
+#include "instruments/ensemble.h"
+#include "instruments/harmonic.h"
+#include "instruments/minipops.h"
+#include "instruments/synthex.h"
+#include "effects/effects.h"
+#include "tests/native/test.h"
+
+/* ---- the band as ORRERY binds it ---- */
+static _Alignas(64) uint8_t pool[3u << 20];
+static uint32_t pool_used;
+static void *take(uint32_t bytes)
+{
+    void *p = &pool[pool_used];
+    pool_used += (bytes + 63u) & ~63u;
+    return pool_used <= sizeof pool ? p : NULL;
+}
+static md_instrument_t inst[MD_TRACKS], sx, hm, ens;
+static md_effect_t warm, lead_ph, box_ph, echo, reverb, master;
+static const md_instrument_desc_t *const items[] = {&MD_ARP2600, &MD_SYNTHEX, &MD_HARMONIC, &MD_EMINENT, &MD_ENSEMBLE,
+                                                    &MD_MINIPOPS, &MD_ELECTRONIC_FX};
+static const md_instrument_registry_t reg = {items, 7};
+static const md_project_env_t env = {&reg, &MD_FX_REGISTRY};
+static md_session_t S;
+static md_editor_t E;
+static md_record_t R;
+static st_t ST;
+static md_project_t P;
+static st_sounds_t sounds;
+static st_budget_t budget;
+static uint8_t payload[MD_TRACKS * 3 + MD_FX_SLOTS][MD_SETTINGS_EDIT_MAX];
+static md_instrument_t *choices[MD_TRACKS][3];
+static md_effect_t *slots[MD_FX_SLOTS];
+
+static int new_inst(md_instrument_t *i, const md_instrument_desc_t *d)
+{
+    return md_instrument_init(i, d, take(d->processor.state_bytes), d->processor.state_bytes, MD_SAMPLE_RATE);
+}
+static int new_fx(md_effect_t *f, const md_effect_desc_t *d)
+{
+    return md_effect_init(f, d, take(d->processor.state_bytes), d->processor.state_bytes, MD_SAMPLE_RATE);
+}
+static int keep_sound(st_payload_t *p, uint8_t *buf, const md_instrument_t *i)
+{
+    int n = md_sound_encode(i, buf, MD_SETTINGS_EDIT_MAX);
+    if (n < 0) return n;
+    *p = (st_payload_t){buf, i->desc->processor.settings_version, (uint16_t)n};
+    return MD_OK;
+}
+static int keep_fx(st_payload_t *p, uint8_t *buf, const md_effect_t *f)
+{
+    int n = md_effect_encode(f, buf, MD_SETTINGS_EDIT_MAX);
+    if (n < 0) return n;
+    *p = (st_payload_t){buf, f->desc->processor.settings_version, (uint16_t)n};
+    return MD_OK;
+}
+static int band(void)
+{
+    pool_used = 0;
+    if (new_inst(&inst[0], &MD_ARP2600) || new_inst(&inst[1], &MD_ARP2600) || new_inst(&inst[2], &MD_EMINENT) ||
+        new_inst(&inst[3], &MD_MINIPOPS) || new_inst(&inst[4], &MD_ELECTRONIC_FX) || new_inst(&sx, &MD_SYNTHEX) ||
+        new_inst(&hm, &MD_HARMONIC) || new_inst(&ens, &MD_ENSEMBLE)) return 1;
+    if (new_fx(&warm, &MD_FX_FILTER) || new_fx(&lead_ph, &MD_FX_PHASER) || new_fx(&box_ph, &MD_FX_PHASER) ||
+        new_fx(&echo, &MD_FX_ECHO) || new_fx(&reverb, &MD_FX_REVERB) || new_fx(&master, &MD_FX_FILTER)) return 1;
+    md_session_config_t c = {.bpm_q8 = 120u * 256u};
+    for (uint32_t t = 0; t < MD_TRACKS; t++) { c.instrument[t] = &inst[t]; choices[t][0] = &inst[t]; }
+    c.alternate[1] = &sx; c.third[1] = &hm; c.alternate[2] = &ens;
+    choices[1][1] = &sx; choices[1][2] = &hm; choices[2][1] = &ens;
+    c.insert[2][0] = &warm; c.insert[1][0] = &lead_ph; c.insert[4][0] = &box_ph;
+    c.bus[MD_MIX_BUS_ECHO] = &echo; c.bus[MD_MIX_BUS_REVERB] = &reverb; c.master = &master;
+    memset(slots, 0, sizeof slots);
+    slots[MD_FX_SLOT_INSERT(2, 0)] = &warm; slots[MD_FX_SLOT_INSERT(1, 0)] = &lead_ph; slots[MD_FX_SLOT_INSERT(4, 0)] = &box_ph;
+    slots[MD_FX_SLOT_ECHO] = &echo; slots[MD_FX_SLOT_REVERB] = &reverb; slots[MD_FX_SLOT_MASTER] = &master;
+    /* the sounds as they were before audio started (stopped: encode is allowed) */
+    memset(&sounds, 0, sizeof sounds);
+    for (uint32_t t = 0; t < MD_TRACKS; t++)
+        for (uint32_t k = 0; k < 3u; k++)
+            if (choices[t][k] && keep_sound(&sounds.choice[t][k], payload[t * 3 + k], choices[t][k])) return 1;
+    for (uint32_t s = 0; s < MD_FX_SLOTS; s++)
+        if (slots[s] && keep_fx(&sounds.slot[s], payload[MD_TRACKS * 3 + s], slots[s])) return 1;
+    uint32_t ids[MD_TRACKS];
+    for (uint32_t t = 0; t < MD_TRACKS; t++) ids[t] = inst[t].desc->processor.id;
+    static md_project_t blank;
+    if (md_project_init(&blank, &env, ids, 1)) return 1;
+    c.bank = &blank.bank;
+    return md_session_init(&S, &c) != MD_OK;
+}
+static int32_t out[2 * MD_MAX_RENDER_FRAMES];
+static uint32_t now_ms;
+static int blocks(uint32_t n)
+{
+    for (uint32_t i = 0; i < n; i++) {
+        memset(out, 0, sizeof out);
+        if (md_session_render(&S, out, MD_MAX_RENDER_FRAMES)) return 1;
+        now_ms += 6u;
+    }
+    return 0;
+}
+static int capture(const md_session_capture_t **cap)
+{
+    if (md_session_capture_request(&S)) return 1;
+    if (blocks(1)) return 1;
+    return md_session_capture(&S, cap) != MD_OK;
+}
+
+/* ---- the host: the screen's text by position, the lights ---- */
+typedef struct { int16_t x, y; char s[40]; } shown_t;
+static shown_t screen[256];
+static uint32_t screen_n;
+static uint8_t led[64], smk;
+static uint32_t painted;
+static uint32_t h_ms(void) { return now_ms; }
+static void h_fill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
+{
+    (void)c;
+    for (uint32_t i = 0; i < screen_n; i++)   /* what a fill covers is gone */
+        if (screen[i].x >= x && screen[i].x < x + w && screen[i].y >= y && screen[i].y < y + h) screen[i] = screen[--screen_n], i--;
+}
+static void h_text(int32_t x, int32_t y, int32_t w, uint32_t big, const char *s, uint16_t fg, uint32_t center)
+{
+    (void)w; (void)big; (void)fg; (void)center;
+    painted++;
+    for (uint32_t i = 0; i < screen_n; i++) if (screen[i].x == x && screen[i].y == y) { screen[i] = screen[--screen_n]; break; }
+    if (screen_n < 256u) { screen[screen_n].x = (int16_t)x; screen[screen_n].y = (int16_t)y; snprintf(screen[screen_n].s, sizeof screen[0].s, "%s", s); screen_n++; }
+}
+static void h_led(uint32_t id, uint32_t on) { if (id < 64u) led[id] = (uint8_t)on; }
+/* the module's primary bank, as the dock keeps it: a load gives exactly the length saved (the host's CRC is the
+ * dock's; a byte changed here is one that CRC would have missed, for the project's own to find) */
+static uint8_t bank[8176];
+static uint32_t bank_n, bank_saves, bank_fail;
+static int h_bank_load(void *p, uint32_t n)
+{
+    if (!bank_n || n != bank_n) return -1;
+    memcpy(p, bank, n);
+    return 0;
+}
+static int h_bank_save(const void *p, uint32_t n)
+{
+    if (bank_fail) return -1;
+    if (n > sizeof bank) return -1;
+    memcpy(bank, p, n);
+    bank_n = n;
+    bank_saves++;
+    return 0;
+}
+static st_host_t host = {h_ms, h_fill, h_text, h_led, h_bank_load, h_bank_save};
+static const char *at(int x, int y)
+{
+    for (uint32_t i = 0; i < screen_n; i++) if (screen[i].x == x && screen[i].y == y) return screen[i].s;
+    return "";
+}
+static int has(const char *s)
+{
+    for (uint32_t i = 0; i < screen_n; i++) if (strstr(screen[i].s, s)) return 1;
+    return 0;
+}
+static void dump(void)
+{
+    for (uint32_t i = 0; i < screen_n; i++) printf("    %3d,%3d %s\n", screen[i].x, screen[i].y, screen[i].s);
+}
+/* a frame of the main loop: the studio's turn and a block of audio */
+static int frame(void) { st_draw(&ST, 0); return blocks(1); }
+static int frames(uint32_t n) { for (uint32_t i = 0; i < n; i++) if (frame()) return 1; return 0; }
+static int press(uint32_t id) { int r = st_ui(&ST, ST_EV_BTN_DOWN, id, 0); r |= st_ui(&ST, ST_EV_BTN_UP, id, 0); (void)frame(); return r; }
+static void turn(uint32_t id, int32_t clicks) { (void)st_ui(&ST, ST_EV_ENC, id, clicks); (void)frame(); }
+static void key(uint32_t k) { (void)st_ui(&ST, ST_EV_KEY_DOWN, k, 100); (void)frame(); (void)st_ui(&ST, ST_EV_KEY_UP, k, 0); (void)frame(); }
+static const md_project_t *proj(void) { return md_edit_project(&E); }
+static uint32_t pop16(uint32_t m) { uint32_t n = 0; for (; m; m &= m - 1u) n++; return n; }
+static uint32_t drum_mask(const md_seq_pattern_t *q, uint32_t *most)
+{
+    uint32_t all = 0;
+    (void)most;
+    for (uint32_t i = 0; i < q->meta.length; i++) if (q->step[i].gate) all |= q->step[i].payload;
+    return all;
+}
+
+static int studio(void)
+{
+    const md_session_capture_t *cap;
+    md_session_snapshot_t snap;
+    if (capture(&cap) || md_session_snapshot(&S, &snap)) return 1;
+    if (st_project_from(&P, &env, &S, cap, &sounds, &S.bank[0], &snap)) return 1;
+    md_edit_sink_t sink = st_budget_sink(&budget, md_edit_session_sink(&S), &P);
+    budget.live_cap[2] = 4u; budget.live_cap[3] = ST_DRUM_SOUNDS; budget.mono_only = 1u << 4;
+    if (md_edit_init(&E, &P, &env, sink) || md_edit_adopt(&E)) return 1;
+    memset(&R, 0, sizeof R);
+    st_config_t c = {&host, &S, &E, &R, &env, choices, slots, smk, &budget};
+    st_init(&ST, &c);
+    st_enter(&ST);
+    screen_n = 0;
+    st_draw(&ST, 1);
+    return 0;
+}
+
+/* What plays, changed through the session as the module changes it (parameters, a bind, the mixer, a bypass), is the
+ * project: each sound applied to a fresh instance reads back every base the session holds */
+static int test_capture(void)
+{
+    CHECK(band() == 0);
+    CHECK(md_session_param(&S, 0, MD_TARGET_INSTRUMENT | MD_ARP2600.processor.params[3].id, MD_ARP2600.processor.params[3].min) == MD_OK);
+    CHECK(md_session_param(&S, 2, MD_TARGET_INSTRUMENT | MD_EMINENT.processor.params[1].id, MD_EMINENT.processor.params[1].max) == MD_OK);
+    CHECK(md_session_param(&S, 0, MD_TARGET_ECHO | MD_FX_ECHO.processor.params[1].id, MD_FX_ECHO.processor.params[1].max) == MD_OK);
+    CHECK(md_session_param(&S, 3, MD_TARGET_MIXER | MD_MIX_LEVEL, 12000) == MD_OK);
+    md_command_t bind = {.kind = MD_CMD_BIND, .track = 1, .value = 1};   /* the lead: the Synthex */
+    CHECK(md_session_submit(&S, &bind) == MD_OK);
+    md_command_t on = {.kind = MD_CMD_BYPASS, .track = 2, .arg = 0, .value = 1};
+    CHECK(md_session_submit(&S, &on) == MD_OK);
+    CHECK(blocks(4) == 0);
+    CHECK(md_session_param(&S, 1, MD_TARGET_INSTRUMENT | MD_SYNTHEX.processor.params[MD_SYNTHEX.processor.param_count - 1u].id, MD_SYNTHEX.processor.params[MD_SYNTHEX.processor.param_count - 1u].max) == MD_OK);
+    CHECK(blocks(2) == 0);
+    const md_session_capture_t *cap;
+    md_session_snapshot_t snap;
+    CHECK(capture(&cap) == 0 && cap->choice[1] == 1 && cap->choice[2] == 0 && cap->bypass[2][0] == 1);
+    CHECK(md_session_snapshot(&S, &snap) == MD_OK);
+    CHECK(st_project_from(&P, &env, &S, cap, &sounds, &S.bank[0], &snap) == MD_OK);
+    CHECK(P.track[1].instrument == MD_SYNTHEX.processor.id && P.track[3].level == 12000);
+    CHECK(P.fx[MD_FX_SLOT_INSERT(2, 0)].flags & MD_FX_BYPASS);
+    {   /* PR #22 review: PERFORM's lead ties to a new key as SLIDE; on the Synthex (no slide) STUDIO still opens, a note */
+        static md_seq_bank_t slid;
+        slid = S.bank[0];
+        for (uint32_t t = 0; t < 2u; t++) {
+            md_step_t *a = &slid.pattern[t][0].step[0], *b = &slid.pattern[t][0].step[1];
+            *a = (md_step_t){.payload = 60, .velocity = 100, .gate = 100, .probability = 100};
+            *b = (md_step_t){.payload = 62, .velocity = 100, .gate = 100, .probability = 100, .flags = MD_STEP_SLIDE};
+        }
+        static md_project_t Q;
+        CHECK(st_project_from(&Q, &env, &S, cap, &sounds, &slid, &snap) == MD_OK);
+        CHECK(!(Q.bank.pattern[1][0].step[1].flags & MD_STEP_SLIDE) && Q.bank.pattern[1][0].step[1].gate == 100);
+        CHECK(Q.bank.pattern[0][0].step[1].flags & MD_STEP_SLIDE);   /* the 2600 bass slides */
+    }
+    uint32_t checked = 0;
+    for (uint32_t t = 0; t < MD_TRACKS; t++) {
+        const md_instrument_desc_t *d = md_instrument_find(&reg, P.track[t].instrument);
+        md_instrument_t fresh;
+        CHECK(d && new_inst(&fresh, d) == MD_OK);
+        CHECK(md_sound_apply(&fresh, P.track[t].sound_version, &P.sound[md_project_sound_offset(&P, t)], P.track[t].sound_bytes) == MD_OK);
+        for (uint32_t i = 0; i < d->processor.param_count; i++) {
+            int32_t v, in_payload;
+            if (md_sound_param_get(d, P.track[t].sound_version, &P.sound[md_project_sound_offset(&P, t)], P.track[t].sound_bytes,
+                                   d->processor.params[i].id, &in_payload)) continue;   /* a live control */
+            CHECK(md_instrument_param_get(&fresh, d->processor.params[i].id, &v) == MD_OK);
+            if (v != cap->base[t][i]) {
+                printf("track %u %s: %d, the session's %d\n", t, d->processor.params[i].name, v, cap->base[t][i]);
+                return 1;
+            }
+            checked++;
+        }
+    }
+    for (uint32_t s = 0; s < MD_FX_SLOTS; s++) {
+        if (!P.fx[s].id) continue;
+        const md_effect_desc_t *d = slots[s]->desc;
+        md_effect_t fresh;
+        CHECK(new_fx(&fresh, d) == MD_OK);
+        CHECK(md_effect_apply(&fresh, P.fx[s].version, &P.fx_payload[md_project_fx_offset(&P, s)], P.fx[s].bytes) == MD_OK);
+        for (uint32_t i = 0; i < d->processor.param_count; i++) {
+            int32_t v;
+            CHECK(md_effect_param_get(&fresh, d->processor.params[i].id, &v) == MD_OK);
+            int32_t want = s == MD_FX_SLOT_ECHO && i == 1u ? MD_FX_ECHO.processor.params[1].max : v;
+            CHECK(v == want);
+            checked++;
+        }
+    }
+    printf("    %u parameters of the project read back as the session plays them\n", checked);
+    return 0;
+}
+
+/* the pages: each sound from its descriptor, a knob a parameter that reaches audio, an instrument choice */
+static int test_sound_pages(void)
+{
+    CHECK(band() == 0 && studio() == 0);
+    CHECK(!strcmp(at(4, 2), "STUDIO LIVE"));
+    CHECK(press(ST_BTN_ENV) == 0 && !strcmp(at(4, 2), "STUDIO BASS SOUND"));
+    char name[12];
+    snprintf(name, sizeof name, "%.8s", MD_ARP2600.processor.params[0].name);
+    for (char *q = name; *q; q++) if (*q >= 'a' && *q <= 'z') *q = (char)(*q - 32);
+    CHECK(!strcmp(at(4, 56), name));
+    const md_param_desc_t *pd = &MD_ARP2600.processor.params[1];
+    int32_t before, after;
+    CHECK(md_edit_param_get(&E, 0, pd->id, &before) == MD_OK);
+    int32_t clicks = before + 3 <= pd->max ? 3 : -3;
+    turn(ST_ENC_KNOB2, clicks);
+    CHECK(md_edit_param_get(&E, 0, pd->id, &after) == MD_OK && after != before && md_edit_can_undo(&E));
+    CHECK(frames(3) == 0);
+    const md_session_capture_t *cap;
+    CHECK(capture(&cap) == 0 && cap->base[0][1] == after);   /* heard */
+    CHECK(has("EDITED"));
+    /* the rows: SELECT, then back */
+    turn(ST_ENC_SELECT, 1);
+    CHECK(has("ROW 2/"));
+    /* the lead's instrument: its choices, ALGORITHM */
+    CHECK(press(ST_BTN_GLO) == 0 && !strcmp(at(4, 2), "STUDIO LEAD SOUND"));
+    turn(ST_ENC_ALGORITHM, 1);
+    CHECK(proj()->track[1].instrument == MD_SYNTHEX.processor.id);
+    CHECK(frames(4) == 0 && capture(&cap) == 0 && cap->choice[1] == 1);
+    turn(ST_ENC_ALGORITHM, 1);
+    CHECK(proj()->track[1].instrument == MD_HARMONIC.processor.id);
+    CHECK(press(ST_BTN_ENV) == 0);
+    turn(ST_ENC_ALGORITHM, 1);
+    CHECK(has("ONE INSTRUMENT HERE"));
+    /* LFO, LFO again: the drums, then the effects box */
+    CHECK(press(ST_BTN_LFO) == 0 && !strcmp(at(4, 2), "STUDIO DRUMS SOUND"));
+    CHECK(press(ST_BTN_LFO) == 0 && !strcmp(at(4, 2), "STUDIO BOX SOUND") && led[ST_BTN_LFO] == 1);
+    return 0;
+}
+
+/* STEPS: a key a step, the rows, the edit operations and undo; the playhead on the lights */
+static int test_steps(void)
+{
+    CHECK(band() == 0 && studio() == 0);
+    CHECK(press(ST_BTN_SEQ) == 0 && !strcmp(at(4, 2), "STUDIO BASS A") && led[ST_BTN_SEQ] == 1);
+    key(0);
+#define p (&proj()->bank.pattern[0][0]) /* (the editor's project moves between its buffers: fetched afresh) */
+    CHECK(p->step[0].gate == 75 && p->step[0].payload == 60 && led[ST_LED_KEY(0)] == 1);
+    key(3);
+    CHECK(p->step[3].gate && ST.cursor == 3);
+    turn(ST_ENC_KNOB1, 2);                                   /* the pitch of the step under the cursor */
+    CHECK(p->step[3].payload == 62 && !strcmp(at(4, 78), "D4"));
+    turn(ST_ENC_KNOB2, -3);                                  /* its gate */
+    CHECK(p->step[3].gate == 60);
+    key(0);                                                  /* a note again: a rest */
+    CHECK(!p->step[0].gate && led[ST_LED_KEY(0)] == 0);
+    turn(ST_ENC_SELECT, 3);                                  /* the cursor back to step 4 */
+    CHECK(ST.cursor == 3);
+    /* rows: SEL; the mono pattern has no CHORD row */
+    CHECK(press(ST_BTN_SEL) == 0 && ST.step_row == ST_ROW_FLAGS && has("FLAGS  STEP 4/16"));
+    turn(ST_ENC_KNOB1, 1);
+    CHECK(p->step[3].flags == MD_STEP_TIE);
+    (void)press(ST_BTN_SEL);                                 /* LOCK */
+    turn(ST_ENC_KNOB2, 1);
+    CHECK(proj()->bank.lock_count == 1 && proj()->bank.locks[0].step == MD_LOCK_STEP(0, 0, 3));
+    (void)press(ST_BTN_SEL);                                 /* PATTERN */
+    turn(ST_ENC_KNOB1, -8);
+    CHECK(p->meta.length == 8);
+    turn(ST_ENC_ALGORITHM, 1);                               /* the division */
+    CHECK(p->meta.division == MD_DIV_8TH);
+    (void)press(ST_BTN_SEL);                                 /* EDIT: COPY, then to B and PASTE */
+    CHECK(ST.step_row == ST_ROW_EDIT);
+    CHECK(press(ST_BTN_REC) == 0 && has("COPIED"));
+    turn(ST_ENC_PRESETS, 1);
+    CHECK(!strcmp(at(4, 2), "STUDIO BASS B"));
+    turn(ST_ENC_KNOB1, 1);
+    CHECK(press(ST_BTN_REC) == 0 && proj()->bank.pattern[0][1].step[3].payload == 62 && proj()->bank.pattern[0][1].meta.length == 8);
+    turn(ST_ENC_KNOB1, 9);                                   /* UNDO: the paste goes */
+    CHECK(press(ST_BTN_REC) == 0 && !proj()->bank.pattern[0][1].step[3].gate && has("UNDONE"));
+    /* a mode the instrument cannot play is refused, saying so */
+    CHECK(press(ST_BTN_SEL) == 0 && ST.step_row == ST_ROW_REC && has("RECORD  STEP"));
+    (void)press(ST_BTN_SEL); (void)press(ST_BTN_SEL); (void)press(ST_BTN_SEL); (void)press(ST_BTN_SEL);   /* to PATTERN */
+    CHECK(ST.step_row == ST_ROW_PATTERN);
+    turn(ST_ENC_KNOB4, 1);
+    CHECK(has("MODE: THE PATTERN CLEARED") || has("NOT ON THIS PART"));
+    /* the playhead: running, one lit key goes dark or a dark one glows */
+    turn(ST_ENC_PRESETS, -1);
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(40) == 0 && ST.running && led[ST_BTN_PLAY] == 1);
+    uint32_t glow = 0;
+    for (uint32_t i = 0; i < 8u; i++) glow += led[ST_LED_KEY(i)] == 2u || (p->step[i].gate && !led[ST_LED_KEY(i)]);
+    CHECK(glow == 1u);
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(2) == 0 && !ST.running);
+    return 0;
+#undef p
+}
+
+/* a key's release goes to what its press did; SEL's map and hold; FX held; HOME */
+static int test_modifiers(void)
+{
+    CHECK(band() == 0 && studio() == 0);
+    md_session_snapshot_t snap;
+    /* a live note on the lead, the page and octave changed under it: its release still ends it */
+    CHECK(press(ST_BTN_GLO) == 0);
+    (void)st_ui(&ST, ST_EV_KEY_DOWN, 5, 100);
+    CHECK(frames(2) == 0 && md_session_snapshot(&S, &snap) == MD_OK && snap.owned_notes == 1u);
+    CHECK(press(ST_BTN_SEQ) == 0 && press(ST_BTN_OCT_UP) == 0);
+    (void)st_ui(&ST, ST_EV_KEY_UP, 5, 0);
+    CHECK(frames(2) == 0 && md_session_snapshot(&S, &snap) == MD_OK && snap.owned_notes == 0u);
+    /* SEL held: the map on screen; key 1 mutes the bass, key 12 launches the bass's B; the release changes no row */
+    uint8_t row = ST.step_row;
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
+    CHECK(frame() == 0);
+    key(0);
+    key(11);
+    CHECK(proj()->track[0].flags & MD_TRACK_MUTE);
+    CHECK(proj()->track[0].pattern == 1);
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+    CHECK(frame() == 0 && ST.step_row == row && ST.page == ST_STEPS);
+    CHECK(frames(2) == 0 && md_session_snapshot(&S, &snap) == MD_OK && (snap.mute_mask & 1u));
+    /* held 0.6 s: LIVE, with the map; let go: LIVE stays; SEL short: back */
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
+    CHECK(frames(110) == 0 && ST.page == ST_LIVE && has("KEYS 1-5 MUTE"));
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+    CHECK(frame() == 0 && ST.page == ST_LIVE && !has("KEYS 1-5 MUTE"));
+    CHECK(press(ST_BTN_SEL) == 0 && ST.page == ST_STEPS);
+    /* FX held + KNOB1: the master's cutoff, the master on; FX's release opens no page */
+    int32_t cut;
+    CHECK(proj()->fx[MD_FX_SLOT_MASTER].flags & MD_FX_BYPASS);
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_FX, 0);
+    turn(ST_ENC_KNOB1, -10);
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_FX, 0);
+    CHECK(frame() == 0 && ST.page == ST_STEPS && !(proj()->fx[MD_FX_SLOT_MASTER].flags & MD_FX_BYPASS));
+    CHECK(md_edit_param_get(&E, 0, MD_TARGET_MASTER_FILTER | MD_FX_FILTER.processor.params[1].id, &cut) == MD_OK);
+    CHECK(cut < MD_FX_FILTER.processor.params[1].initial || cut == MD_FX_FILTER.processor.params[1].min);
+    /* FX short: MIX, INSERTS, RETURNS, MASTER, round */
+    CHECK(press(ST_BTN_FX) == 0 && ST.page == ST_MIX && led[ST_BTN_FX] == 1);
+    turn(ST_ENC_KNOB4, 10);
+    CHECK(ST.track == 1 && proj()->track[1].send[MD_MIX_BUS_REVERB] == 3280u);   /* the track the pages had: the lead */
+    CHECK(press(ST_BTN_FX) == 0 && ST.page == ST_INSERTS);
+    turn(ST_ENC_SELECT, -1);
+    turn(ST_ENC_PRESETS, 1);
+    CHECK(ST.track == 0 && has("NONE: THE GRAPH IS FIXED"));   /* the bass has no insert: refused, and why */
+    turn(ST_ENC_SELECT, 1);                            /* the lead's phaser */
+    CHECK(has("PHASER"));
+    turn(ST_ENC_KNOB1, 2);
+    CHECK(md_edit_can_undo(&E));
+    CHECK(press(ST_BTN_FX) == 0 && ST.page == ST_RETURNS && press(ST_BTN_FX) == 0 && ST.page == ST_MASTER);
+    CHECK(press(ST_BTN_FX) == 0 && ST.page == ST_MIX);
+    /* HOME + PLAY: everything silent, HOME's release stays; a short HOME: back to PERFORM */
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_HOME, 0);
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_PLAY, 0);
+    CHECK(st_ui(&ST, ST_EV_BTN_UP, ST_BTN_PLAY, 0) == 0 && st_ui(&ST, ST_EV_BTN_UP, ST_BTN_HOME, 0) == 0 && !ST.running);
+    CHECK(frame() == 0 && has("ALL SILENT"));
+    CHECK(press(ST_BTN_HOME) == 1);
+    return 0;
+}
+
+/* step entry: the keys write the cursor's step and move it on; a rest, a tie, undo; a chord on the strings */
+static int test_entry(void)
+{
+    CHECK(band() == 0 && studio() == 0);
+    CHECK(press(ST_BTN_SEQ) == 0 && press(ST_BTN_REC) == 0 && ST.entry && led[ST_BTN_REC] == 1);
+    key(7);                                                  /* C4 */
+#define p (&proj()->bank.pattern[0][0]) /* (the editor's project moves between its buffers: fetched afresh) */
+    CHECK(p->step[0].payload == 60 && ST.cursor == 1);
+    CHECK(press(ST_BTN_OCT_UP) == 0 && p->step[1].flags == MD_STEP_TIE && ST.cursor == 2);   /* a tie */
+    CHECK(press(ST_BTN_ARP) == 0 && !p->step[2].gate && ST.cursor == 3);                       /* a rest */
+    key(9);
+    CHECK(p->step[3].payload == 62 && ST.cursor == 4);
+    CHECK(press(ST_BTN_OCT_DOWN) == 0 && !p->step[3].gate);                                    /* undo: the last */
+    CHECK(press(ST_BTN_REC) == 0 && !ST.entry);
+    /* the strings' pattern made a chord pattern, a minor chord held and let go */
+    CHECK(press(ST_BTN_SEQ) == 0 && press(ST_BTN_SEQ) == 0 && ST.track == 2);
+    (void)press(ST_BTN_SEL); (void)press(ST_BTN_SEL); (void)press(ST_BTN_SEL);              /* PATTERN */
+    turn(ST_ENC_KNOB4, 1);
+    CHECK(proj()->bank.pattern[2][0].meta.mode == MD_PATTERN_CHORD);
+    CHECK(press(ST_BTN_REC) == 0 && ST.entry);
+    uint32_t c0 = ST.cursor;                                 /* (one cursor for every track) */
+    const uint32_t chord[3] = {4, 7, 11};                   /* A3 C4 E4 */
+    for (uint32_t i = 0; i < 3u; i++) (void)st_ui(&ST, ST_EV_KEY_DOWN, chord[i], 100);
+    CHECK(frame() == 0);
+    for (uint32_t i = 0; i < 3u; i++) (void)st_ui(&ST, ST_EV_KEY_UP, chord[i], 0);
+    CHECK(frame() == 0);
+    CHECK(proj()->bank.pattern[2][0].step[c0].payload == (57u | MD_CHORD_MINOR << 8) && ST.cursor == c0 + 1u);
+    for (uint32_t i = 0; i < 2u; i++) (void)st_ui(&ST, ST_EV_KEY_DOWN, chord[i] + 1u, 100);
+    for (uint32_t i = 0; i < 2u; i++) (void)st_ui(&ST, ST_EV_KEY_UP, chord[i] + 1u, 0);
+    CHECK(frame() == 0 && has("NOT A CHORD IT KNOWS") && ST.cursor == c0 + 1u);
+    md_session_snapshot_t snap;
+    CHECK(frames(2) == 0 && md_session_snapshot(&S, &snap) == MD_OK && snap.owned_notes == 0u);
+    /* the tempo on LIVE */
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
+    CHECK(frames(110) == 0 && ST.page == ST_LIVE && !ST.entry);
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+    turn(ST_ENC_ALGORITHM, 5);
+    CHECK(proj()->bpm_q8 == 125u * 256u && frames(3) == 0 && md_session_snapshot(&S, &snap) == MD_OK && snap.bpm_q8 == 125u * 256u);
+    (void)dump;
+    return 0;
+#undef p
+}
+
+/* SONG (ARP): sections made, set and played from the one edited, a launch, mutes and loop, the edit row, ARP held
+ * with PLAY from another page, and leaving switches the song off */
+static md_session_snapshot_t snapnow(void) { md_session_snapshot_t n; (void)md_session_snapshot(&S, &n); return n; }
+static int test_song(void)
+{
+    CHECK(band() == 0 && studio() == 0);
+    CHECK(press(ST_BTN_ARP) == 0 && ST.page == ST_SONG && has("NO SECTIONS: REC ADDS ONE") && led[ST_BTN_ARP] == 1);
+    CHECK(press(ST_BTN_PLAY) == 0 && has("NO SECTIONS: REC ADDS ONE") && !ST.running);
+    CHECK(press(ST_BTN_REC) == 0 && proj()->song_count == 1 && has("THE FIRST SECTION"));
+    const md_section_t *x = &proj()->section[0];
+    CHECK(x->bars == 4 && x->pattern[0] == 0 && x->pattern[3] == 0);
+    turn(ST_ENC_KNOB1, 5);
+    CHECK(proj()->section[0].pattern[0] == MD_PATTERN_REST && !strcmp(at(4, 78), "REST"));
+    turn(ST_ENC_KNOB1, -1);
+    CHECK(proj()->section[0].pattern[0] == MD_PATTERN_HOLD);
+    turn(ST_ENC_KNOB1, -4);
+    turn(ST_ENC_ALGORITHM, -3);
+    turn(ST_ENC_PRESETS, 2);
+    CHECK(proj()->section[0].pattern[0] == 0 && proj()->section[0].bars == 1 && proj()->section[0].transpose == 2);
+    CHECK(has("SECTION 1/1  1 BARS +2"));
+    CHECK(press(ST_BTN_REC) == 0 && proj()->song_count == 2 && ST.section == 1 && has("ADDED: A COPY AFTER IT"));
+    turn(ST_ENC_KNOB1, 1);                                   /* the bass plays B in the second */
+    turn(ST_ENC_PRESETS, -2);
+    CHECK(proj()->section[1].pattern[0] == 1 && proj()->section[0].pattern[0] == 0 && has(">") == 0);
+    /* played from the section edited (the second), looping */
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(3) == 0 && ST.running);
+    md_session_snapshot_t n = snapnow();
+    CHECK(n.song_playing && n.song_current == 1 && n.song_next == 0 && n.pattern[0] == 1);
+    CHECK(led[14 + 1] == 2 && led[14 + 0] == 1 && has("> 2  B A A A"));   /* playing: bright; the rest lit */
+    CHECK(frames(400) == 0);                                 /* past a bar at 120 BPM (two seconds; the message gone) */
+    n = snapnow();
+    CHECK(n.song_playing && n.song_current == 0 && n.pattern[0] == 0 && has("SECTION 1 BAR 1/1  NEXT 2"));
+    key(1);                                                  /* the second, from the next bar line */
+    n = snapnow();
+    CHECK(n.song_launched && n.song_next == 1 && has("NEXT, FROM THE NEXT BAR") && ST.section == 1);
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(2) == 0 && !ST.running);
+    /* mutes and the end */
+    CHECK(press(ST_BTN_SEL) == 0 && ST.row == ST_SONG_MUTES && has("MUTES  ALGO: LOOPS"));
+    turn(ST_ENC_KNOB2, 1);
+    turn(ST_ENC_ALGORITHM, -1);
+    CHECK(proj()->section[1].mute_mask == 2u && proj()->loop == 0 && has("MUTES  ALGO: ENDS") && !strcmp(at(63, 78), "MUTED"));
+    /* the edit row: delete the second, undo it */
+    CHECK(press(ST_BTN_SEL) == 0 && ST.row == ST_SONG_EDIT);
+    turn(ST_ENC_KNOB1, 2);
+    CHECK(press(ST_BTN_REC) == 0 && proj()->song_count == 1 && ST.section == 0 && has("SECTION DELETED"));
+    turn(ST_ENC_KNOB1, 1);
+    CHECK(press(ST_BTN_REC) == 0 && proj()->song_count == 2 && has("UNDONE"));
+    /* ARP held with PLAY on another page: the song from the section edited; ARP's own page change is not made */
+    CHECK(press(ST_BTN_SEQ) == 0 && ST.page == ST_STEPS);
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_ARP, 0);
+    CHECK(press(ST_BTN_PLAY) == 0);
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_ARP, 0);
+    CHECK(frames(3) == 0 && ST.page == ST_STEPS && ST.running && snapnow().song_playing && snapnow().song_current == ST.section);
+    /* not looping: the song ends, the transport stops */
+    CHECK(frames(800) == 0 && !snapnow().running && snapnow().song_ends == 1u);
+    /* leaving switches it off */
+    CHECK(press(ST_BTN_ARP) == 0 && press(ST_BTN_PLAY) == 0 && frames(3) == 0 && snapnow().song_playing);
+    st_leave(&ST);
+    CHECK(blocks(2) == 0 && !snapnow().song_playing);
+    return 0;
+}
+
+/* REC while the band plays: the record row's settings, a count-in, one pass written where it was played (quantized),
+ * the pass undone on the edit row */
+static int test_pass(void)
+{
+    CHECK(band() == 0 && studio() == 0);
+    CHECK(press(ST_BTN_SEQ) == 0 && ST.track == 0);
+    for (uint32_t i = 0; i < 5u; i++) (void)press(ST_BTN_SEL);
+    CHECK(ST.step_row == ST_ROW_REC && has("RECORD  STEP"));
+    turn(ST_ENC_KNOB2, 1);
+    CHECK(ST.count_in == 1 && !strcmp(at(63, 78), "1"));
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(20) == 0 && ST.running);
+    CHECK(press(ST_BTN_REC) == 0 && ST.rec && has("COUNT-IN: PLAY AFTER IT"));
+    uint32_t i = 0;
+    while (R.state != MD_REC_PASS && i++ < 2000u) CHECK(frame() == 0);
+    CHECK(R.state == MD_REC_PASS && (has("REC") || has("COUNT")));
+    CHECK(frames(40) == 0);
+    md_position_t at_on = snapnow().position;
+    (void)st_ui(&ST, ST_EV_KEY_DOWN, 7, 100);                /* C4, held a little */
+    CHECK(frames(10) == 0);
+    (void)st_ui(&ST, ST_EV_KEY_UP, 7, 0);
+    i = 0;
+    while (ST.rec && i++ < 2000u) CHECK(frame() == 0);
+    CHECK(!ST.rec && R.state == MD_REC_OFF && has("PASS WRITTEN"));
+    /* the step whose start is nearest (the pattern: sixteen sixteenths from the transport's start) */
+    uint32_t u = (at_on.quarter % 4u) * MD_UNITS_PER_QUARTER + at_on.unit, six = MD_UNITS_PER_QUARTER / 4u;
+    uint32_t want = (u + six / 2u) / six % 16u, found = 99, notes = 0;
+    for (uint32_t k = 0; k < 16u; k++)
+        if (proj()->bank.pattern[0][0].step[k].gate) { notes++; found = k; }
+    CHECK(notes == 1u && found == want && proj()->bank.pattern[0][0].step[found].payload == 60);
+    /* undone on the edit row */
+    for (uint32_t k = 0; k < 5u; k++) (void)press(ST_BTN_SEL);
+    CHECK(ST.step_row == ST_ROW_EDIT);
+    turn(ST_ENC_KNOB1, 5);
+    CHECK(press(ST_BTN_REC) == 0 && !proj()->bank.pattern[0][0].step[found].gate);
+    return 0;
+}
+
+/* review: arming on the pattern a song plays does not relaunch it (B1); a pass armed when a song ends by itself
+ * ends with it (B2); ARP held with a key: the key's, and no SONG (S2) */
+static int test_pass_review(void)
+{
+    CHECK(band() == 0 && studio() == 0);
+    CHECK(press(ST_BTN_ARP) == 0 && press(ST_BTN_REC) == 0);       /* [bass A, 4 bars] */
+    turn(ST_ENC_ALGORITHM, -2);                              /* 2 bars */
+    turn(ST_ENC_KNOB1, 1);                                   /* the bass's B */
+    CHECK(press(ST_BTN_REC) == 0);                           /* [B, 2 bars][B, 2 bars] */
+    turn(ST_ENC_KNOB1, -1);                                  /* the second: A */
+    CHECK(press(ST_BTN_SEL) == 0 && ST.row == ST_SONG_MUTES);
+    turn(ST_ENC_ALGORITHM, -1);                              /* the song ends */
+    CHECK(!proj()->loop);
+    (void)press(ST_BTN_SEL); (void)press(ST_BTN_SEL);      /* back to SECTION (through EDIT) */
+    turn(ST_ENC_SELECT, -1);
+    CHECK(ST.row == ST_SONG_SECTION && proj()->section[0].pattern[0] == 1 && proj()->section[1].pattern[0] == 0 && ST.section == 0);
+    turn(ST_ENC_PRESETS, 0);
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(3) == 0 && snapnow().song_playing && snapnow().pattern[0] == 1);
+    CHECK(press(ST_BTN_SEQ) == 0 && ST.track == 0);
+    turn(ST_ENC_PRESETS, 1);                                 /* the steps of B, which plays */
+    for (uint32_t i = 0; i < 8u && ST.step_row != ST_ROW_REC; i++) (void)press(ST_BTN_SEL);
+    CHECK(ST.step_row == ST_ROW_REC && ST.pattern[0] == 1);
+    CHECK(press(ST_BTN_REC) == 0 && ST.rec);
+    uint32_t i = 0;
+    while (snapnow().song_current != 1 && i++ < 2000u) CHECK(frame() == 0);
+    CHECK(frames(20) == 0 && snapnow().song_current == 1 && snapnow().pattern[0] == 0);   /* the song's A, not B again */
+    /* the song ends (it does not loop): the pass ends with the band */
+    i = 0;
+    while (snapnow().running && i++ < 3000u) CHECK(frame() == 0);
+    CHECK(frames(3) == 0 && !snapnow().running && !ST.rec && R.state == MD_REC_OFF);
+    CHECK(!ST.entry);                                        /* stopped: the keys toggle steps, nothing recorded */
+    /* a drum step written, then a step key on the bass: the bass's own last note, not the drum's mask as a pitch */
+    CHECK(press(ST_BTN_SEQ) == 0 && press(ST_BTN_SEQ) == 0 && press(ST_BTN_SEQ) == 0 && ST.track == 3);
+    for (uint32_t i = 0; i < 8u && ST.step_row != ST_ROW_NOTE; i++) (void)press(ST_BTN_SEL);
+    if (proj()->bank.pattern[3][ST.pattern[3]].step[5].gate) key(5);     /* (a step of the scene's: off first) */
+    key(5);
+    CHECK(ST.page == ST_STEPS && proj()->bank.pattern[3][ST.pattern[3]].step[5].gate != 0);
+    CHECK(press(ST_BTN_SEQ) == 0 && press(ST_BTN_SEQ) == 0 && ST.track == 0);
+    turn(ST_ENC_PRESETS, 1);
+    if (proj()->bank.pattern[0][ST.pattern[0]].step[12].gate) key(12);
+    key(12);
+    const md_step_t *bass = &proj()->bank.pattern[0][ST.pattern[0]].step[12];
+    CHECK(bass->gate && bass->payload >= 24u);
+    /* ARP held with a key on STEPS: the step toggled, the page stays */
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_ARP, 0);
+    key(3);
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_ARP, 0);
+    CHECK(frame() == 0 && ST.page == ST_STEPS);
+    return 0;
+}
+
+/* an SMK-37: nothing painted while the band plays, though the controls and lights work; all of it when it stops */
+static int test_smk_lcd(void)
+{
+    smk = 1;
+    CHECK(band() == 0 && studio() == 0);
+    CHECK(press(ST_BTN_SEQ) == 0 && press(ST_BTN_PLAY) == 0 && frames(4) == 0 && ST.running);
+    painted = 0;
+    key(2);
+    turn(ST_ENC_KNOB1, 1);
+    CHECK(frames(20) == 0 && painted == 0);
+    CHECK(proj()->bank.pattern[0][0].step[2].payload == 61 && led[ST_LED_KEY(2)] != 0);   /* edited and lit */
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(3) == 0 && !ST.running);
+    CHECK(painted > 20u && has("C#4"));
+    smk = 0;
+    return 0;
+}
+
+/* the budget: a drum pattern no denser than the densest rhythm, from keys, the HIT knob and a paste; the strings'
+ * live keys within four voices with the chord pattern playing; a MIDI note released where it sounded */
+static int test_budget(void)
+{
+    CHECK(band() == 0 && studio() == 0);
+    for (uint32_t i = 0; i < 4u; i++) CHECK(press(ST_BTN_SEQ) == 0);
+    CHECK(ST.page == ST_STEPS && ST.track == 3);
+    CHECK(proj()->bank.pattern[3][0].meta.mode == MD_PATTERN_DRUM);
+    /* pattern D (empty in the band's bank): sounds 0..5 on steps 0..5, a key each */
+    turn(ST_ENC_PRESETS, 3);
+    CHECK(!strcmp(at(4, 2), "STUDIO DRUMS D"));
+    const md_seq_pattern_t *d = &proj()->bank.pattern[3][3];
+    CHECK(pop16(drum_mask(d, 0)) == 0u);
+    for (uint32_t v = 0; v < 6u; v++) {
+        turn(ST_ENC_KNOB1, v ? 1 : 0);                       /* the sound (KNOB1 on a drum pattern) */
+        CHECK(ST.drum_voice == v);
+        key(v);
+        d = &proj()->bank.pattern[3][3];
+        CHECK(d->step[v].gate && (d->step[v].payload >> v & 1u));
+    }
+    turn(ST_ENC_KNOB1, 1);                                   /* a seventh sound: refused, and why */
+    key(6);
+    d = &proj()->bank.pattern[3][3];
+    CHECK(!d->step[6].gate && has("DRUMS: 6 SOUNDS MAX (CPU)"));
+    /* five hits on step 0 with the HIT knob (sounds 0..4), a sixth refused */
+    turn(ST_ENC_SELECT, -6);
+    CHECK(ST.cursor == 0);
+    for (uint32_t v = 1; v < 5u; v++) { ST.drum_voice = (uint8_t)v; turn(ST_ENC_KNOB2, 1); }
+    d = &proj()->bank.pattern[3][3];
+    CHECK(pop16(d->step[0].payload) == 5u);
+    ST.drum_voice = 5; turn(ST_ENC_KNOB2, 1);
+    d = &proj()->bank.pattern[3][3];
+    CHECK(pop16(d->step[0].payload) == 5u && has("DRUMS: 5 HITS A STEP (CPU)"));
+    /* the box: its patterns stay one sound a step */
+    CHECK(md_edit_mode(&E, 4, 1, MD_PATTERN_DRUM) == ST_ERR_BUDGET && !strcmp(budget.why, "BOX: ONE SOUND A STEP (CPU)"));
+    CHECK(md_edit_mode(&E, 4, 1, MD_PATTERN_CHORD) == ST_ERR_BUDGET && proj()->bank.pattern[4][1].meta.mode == MD_PATTERN_MONO);
+    /* the band's own A, as dense as it was, may be pasted onto itself and edited lighter */
+    CHECK(budget.sounds[3][0] == pop16(drum_mask(&proj()->bank.pattern[3][0], 0)));
+    /* the strings: the chord pattern playing, a live key refused; stopped, four keys and no fifth */
+    CHECK(press(ST_BTN_EDIT) == 0 && ST.track == 2);
+    md_step_t ch = {.payload = 57u | MD_CHORD_MINOR7 << 8, .velocity = 100, .gate = 100, .probability = 100};
+    CHECK(md_edit_mode(&E, 2, 0, MD_PATTERN_CHORD) == MD_OK && md_edit_step(&E, 2, 0, 0, &ch) == MD_OK);
+    CHECK(proj()->bank.pattern[2][0].meta.mode == MD_PATTERN_CHORD);
+    /* a chord held into the next chord's attack (gate over 100 %): refused; into a tied step it may */
+    md_step_t ch2 = ch; ch2.payload = 60u | MD_CHORD_MAJOR << 8;
+    CHECK(md_edit_step(&E, 2, 0, 1, &ch2) == MD_OK);
+    ch.gate = 150;
+    CHECK(md_edit_step(&E, 2, 0, 0, &ch) == ST_ERR_BUDGET && !strcmp(budget.why, "CHORDS: NO OVERLAP (CPU)"));
+    ch2.flags = MD_STEP_TIE;
+    CHECK(md_edit_step(&E, 2, 0, 1, &ch2) == MD_OK && md_edit_step(&E, 2, 0, 0, &ch) == MD_OK);
+    ch.gate = 100; ch2.flags = 0;
+    CHECK(md_edit_step(&E, 2, 0, 0, &ch) == MD_OK && md_edit_step(&E, 2, 0, 1, &ch2) == MD_OK);
+    /* swung: a step may be 2 x (100 - swing) % long, so a gate of 75 overlaps at swing 70 (60 %) */
+    ch.gate = 60;
+    CHECK(md_edit_step(&E, 2, 0, 0, &ch) == MD_OK);
+    CHECK(md_edit_pattern(&E, 2, 0, MD_PAT_SWING, 70) == MD_OK);
+    ch.gate = 75;
+    CHECK(md_edit_step(&E, 2, 0, 0, &ch) == ST_ERR_BUDGET && !strcmp(budget.why, "CHORDS: NO OVERLAP (CPU)"));
+    ch.gate = 60;
+    CHECK(md_edit_step(&E, 2, 0, 0, &ch) == MD_OK);
+    CHECK(md_edit_pattern(&E, 2, 0, MD_PAT_SWING, 50) == MD_OK);
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(4) == 0 && ST.running);
+    md_session_snapshot_t snap;
+    (void)st_ui(&ST, ST_EV_KEY_DOWN, 20, 100);
+    CHECK(frame() == 0 && has("STRINGS: 4 VOICES (CPU)") && ST.key[20].token == 0);
+    (void)st_ui(&ST, ST_EV_KEY_UP, 20, 0);
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(40) == 0 && !ST.running);
+    for (uint32_t k = 0; k < 5u; k++) (void)st_ui(&ST, ST_EV_KEY_DOWN, 12u + k, 100);
+    CHECK(frames(2) == 0 && md_session_snapshot(&S, &snap) == MD_OK && snap.owned_notes == 4u);
+    for (uint32_t k = 0; k < 5u; k++) (void)st_ui(&ST, ST_EV_KEY_UP, 12u + k, 0);
+    CHECK(frames(2) == 0 && md_session_snapshot(&S, &snap) == MD_OK && snap.owned_notes == 0u);
+    /* a MIDI note on the strings, the live track changed, its release: no note left */
+    st_midi_note(&ST, 60, 100);
+    CHECK(frames(2) == 0 && md_session_snapshot(&S, &snap) == MD_OK && snap.owned_notes == 1u);
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
+    CHECK(frames(110) == 0 && ST.page == ST_LIVE);
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+    turn(ST_ENC_SELECT, -2);
+    CHECK(ST.live_track == 0);
+    st_midi_note(&ST, 60, 0);
+    CHECK(frames(2) == 0 && md_session_snapshot(&S, &snap) == MD_OK && snap.owned_notes == 0u);
+    /* and one held when STUDIO is left */
+    st_midi_note(&ST, 62, 100);
+    CHECK(frames(2) == 0 && md_session_snapshot(&S, &snap) == MD_OK && snap.owned_notes == 1u);
+    st_leave(&ST);
+    CHECK(frames(2) == 0 && md_session_snapshot(&S, &snap) == MD_OK && snap.owned_notes == 0u);
+    return 0;
+}
+
+/* M5-02: SAVE and SEL + SAVE (decision 013): stopped only, a pending save while the band plays, the unsaved mark,
+ * a refused load keeps the project */
+static void sel_save(void)
+{
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SAVE, 0);
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SAVE, 0);
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+    (void)frame();
+}
+static int unsaved_mark(void) { return at(150, 2)[0] == '*'; }
+static md_project_t before;
+static int test_storage(void)
+{
+    bank_n = bank_saves = bank_fail = 0;
+    CHECK(band() == 0 && studio() == 0);
+    CHECK(frame() == 0 && !unsaved_mark());
+    /* nothing saved yet: the project stays */
+    before = *proj();
+    sel_save();
+    CHECK(frames(2) == 0 && has("NONE SAVED") && !memcmp(&before, proj(), sizeof before));
+    CHECK(ST.page == ST_LIVE);                               /* (SEL's release was the chord's: no next row) */
+    /* an edit: marked; SAVE while the band plays waits for the stop and never stops it */
+    uint16_t bpm = proj()->bpm_q8;
+    turn(ST_ENC_ALGORITHM, 3);                               /* LIVE: the tempo */
+    CHECK(proj()->bpm_q8 != bpm && frame() == 0 && unsaved_mark());
+    uint16_t saved_bpm = proj()->bpm_q8;
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(3) == 0 && snapnow().running);
+    CHECK(press(ST_BTN_SAVE) == 0 && has("STOP TO SAVE"));
+    CHECK(frames(20) == 0 && snapnow().running && bank_saves == 0);
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(4) == 0 && !snapnow().running);
+    CHECK(bank_saves == 1 && bank_n == MD_PROJECT_BYTES && has("SAVED") && !unsaved_mark());
+    {   /* what the bank holds is the project */
+        md_project_t *back = &P;
+        CHECK(md_project_decode(bank, bank_n, &env, back) == MD_OK);
+        for (uint32_t i = 0; i < MD_MAX_SECTIONS; i++) back->section_tag[i] = proj()->section_tag[i];
+        CHECK(!memcmp(back, proj(), sizeof *back));
+    }
+    /* changed again: SEL + SAVE asks first, then loads the saved one; undo goes back to the change */
+    turn(ST_ENC_ALGORITHM, 2);
+    uint16_t changed_bpm = proj()->bpm_q8;
+    CHECK(changed_bpm != saved_bpm && frame() == 0 && unsaved_mark());
+    sel_save();
+    CHECK(has("UNSAVED: SEL+SAVE AGAIN") && proj()->bpm_q8 == changed_bpm);
+    sel_save();
+    CHECK(frames(2) == 0 && proj()->bpm_q8 == saved_bpm && has("LOADED") && !unsaved_mark());
+    CHECK(md_edit_can_undo(&E) && md_edit_undo(&E) == MD_OK && proj()->bpm_q8 == changed_bpm);
+    CHECK(frame() == 0 && unsaved_mark());
+    /* the question lapses: after four seconds it is asked again */
+    sel_save();
+    CHECK(has("UNSAVED: SEL+SAVE AGAIN"));
+    now_ms += 5000u;
+    sel_save();
+    CHECK(has("UNSAVED: SEL+SAVE AGAIN") && proj()->bpm_q8 == changed_bpm);
+    /* running: no load */
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(3) == 0 && snapnow().running);
+    sel_save();
+    CHECK(has("STOP TO LOAD") && snapnow().running && !ST.load_ask);   /* (PLAY dropped the question) */
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(3) == 0 && !snapnow().running);
+    /* a damaged save (a byte the host's CRC did not catch): refused, the project kept */
+    bank[1234] ^= 0x01u;
+    before = *proj();
+    sel_save(); sel_save();
+    CHECK(frames(2) == 0 && has("DAMAGED: KEPT") && !memcmp(&before, proj(), sizeof before));
+    bank[1234] ^= 0x01u;
+    /* the flash refuses: said, and still unsaved */
+    bank_fail = 1;
+    uint32_t saves = bank_saves;
+    CHECK(press(ST_BTN_SAVE) == 0 && frames(2) == 0 && has("NOT SAVED") && unsaved_mark() && bank_saves == saves);
+    bank_fail = 0;
+    CHECK(press(ST_BTN_SAVE) == 0 && frames(2) == 0 && has("SAVED") && !unsaved_mark() && bank_saves == saves + 1u);
+    /* the review's B1: asked stopped and started before the next frame; asked running, stopped and started again at
+     * once: never written while the band plays, saved at the next stop */
+    turn(ST_ENC_ALGORITHM, 1);
+    saves = bank_saves;
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SAVE, 0); (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SAVE, 0);
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(10) == 0 && snapnow().running && bank_saves == saves && has("STOP TO SAVE"));
+    CHECK(press(ST_BTN_PLAY) == 0);                          /* stop ... */
+    for (uint32_t i = 0; i < 6u && !ST.save_now; i++) CHECK(frame() == 0);
+    CHECK(ST.save_now && bank_saves == saves);
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(10) == 0 && snapnow().running && bank_saves == saves);   /* ... and again */
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(6) == 0 && !snapnow().running && bank_saves == saves + 1u && !unsaved_mark());
+    /* a load asked stopped, then PLAY: not loaded */
+    turn(ST_ENC_ALGORITHM, 1);
+    uint16_t kept = proj()->bpm_q8;
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0); (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SAVE, 0);
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SAVE, 0); (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0); (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SAVE, 0);
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SAVE, 0); (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+    CHECK(ST.load_now);
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(6) == 0 && snapnow().running && proj()->bpm_q8 == kept && !ST.load_now);
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(4) == 0 && !snapnow().running);
+    /* a host without a bank */
+    host.bank_load = 0; host.bank_save = 0;
+    CHECK(press(ST_BTN_SAVE) == 0 && has("NO PROJECT STORAGE"));
+    sel_save();
+    CHECK(has("NO PROJECT STORAGE"));
+    host.bank_load = h_bank_load; host.bank_save = h_bank_save;
+    return 0;
+}
+
+int main(void)
+{
+    RUN(test_capture);
+    RUN(test_sound_pages);
+    RUN(test_steps);
+    RUN(test_modifiers);
+    RUN(test_entry);
+    RUN(test_song);
+    RUN(test_pass);
+    RUN(test_pass_review);
+    RUN(test_smk_lcd);
+    RUN(test_budget);
+    RUN(test_storage);
+    return 0;
+}

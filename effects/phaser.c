@@ -110,6 +110,14 @@ static int encode(const void *state, uint8_t *dst, uint32_t capacity)
 {
     return fx_settings_encode(params, COUNT, state, get_param, dst, capacity);
 }
+static int settings_get(const uint8_t *src, uint32_t bytes, md_param_id_t id, int32_t *v)
+{
+    return fx_settings_param(params, COUNT, src, bytes, id, v);
+}
+static int settings_set(uint8_t *dst, uint32_t bytes, md_param_id_t id, int32_t v)
+{
+    return fx_settings_store(params, COUNT, dst, bytes, id, v);
+}
 static int validate(const uint8_t *src, uint32_t bytes) { return fx_settings_validate(params, COUNT, src, bytes); }
 static int apply(void *state, const uint8_t *src, uint32_t bytes)
 {
@@ -125,5 +133,5 @@ const md_effect_desc_t MD_FX_PHASER = {
                   .sample_rates = rates, .sample_rate_count = 1, .param_count = COUNT, .params = params,
                   .max_settings_bytes = 2u * COUNT},
     .capabilities = MD_EFFECT_INSERT, .init = init, .set_param = set_param, .get_param = get_param,
-    .process_replace = process, .reset = reset, .encode = encode, .validate = validate, .apply = apply,
+    .process_replace = process, .reset = reset, .encode = encode, .validate = validate, .apply = apply, .settings_get = settings_get, .settings_set = settings_set,
 };

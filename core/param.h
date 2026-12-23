@@ -4,17 +4,18 @@
 #include <stdint.h>
 #include "hot.h"
 
-#define MD_API_VERSION 2u /* source contract: current parameter readback added */
+#define MD_API_VERSION 3u /* source contract: optional settings access added (decision 008); 2 added readback */
 #define MD_SAMPLE_RATE 44100u
 #define MD_MAX_RENDER_FRAMES 256u
-#define MD_TRACKS 5u /* runtime tracks (sequencer sources 0..4); see MD_PROJECT_TRACKS for the v1 wire layout */
-#define MD_PROJECT_TRACKS 4u /* tracks the v1 project wire layout holds: six need a schema decision (M5-01) */
+#define MD_TRACKS 5u /* runtime tracks (sequencer sources 0..4), all five in the v1 project wire (decision 003) */
+#define MD_PROJECT_TRACKS 4u /* tracks a song section addresses (the first four; the fifth plays through a song) */
 #define MD_ALL_TRACK_MASK ((1u << MD_TRACKS) - 1u)
 #define MD_MAX_SOURCES 64u
 #define MD_MAX_OWNED_NOTES 128u
 #define MD_COMMAND_CAPACITY 128u
 #define MD_RELEASE_RESERVE 32u
 #define MD_BLOCK_EVENT_LIMIT 512u
+#define MD_SETTINGS_EDIT_MAX 256u /* the longest settings payload a parameter can be edited in (decision 008) */
 
 /* Success is zero; positive byte counts are returned only by encode operations. */
 typedef enum {

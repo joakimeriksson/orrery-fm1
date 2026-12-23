@@ -3,6 +3,7 @@
 #define MD_PROCESSOR_INTERNAL_H
 #include "event.h"
 #include <stddef.h>
+#include <string.h>
 
 static inline int md_internal_source_valid(uint16_t source)
 {
@@ -58,5 +59,45 @@ static inline int md_internal_param_check(const md_processor_desc_t *d, uint16_t
         return value<d->params[i].min || value>d->params[i].max ? MD_ERR_RANGE : MD_OK;
     }
     return MD_ERR_NOT_FOUND;
+}
+/* settings access (decision 008): the descriptor's pure callbacks, checked. The payload was validated before. */
+static inline const md_param_desc_t *md_internal_param(const md_processor_desc_t *d, md_param_id_t id)
+{
+    for (uint32_t i=0;i<d->param_count;i++) if (d->params[i].id==id) return &d->params[i];
+    return NULL;
+}
+static inline int md_internal_settings_get(const md_processor_desc_t *d,
+                                           int (*get)(const uint8_t *, uint32_t, md_param_id_t, int32_t *),
+                                           const uint8_t *src, uint32_t bytes, md_param_id_t id, int32_t *value)
+{
+    if (!value) return MD_ERR_ARGUMENT;
+    if (!get) return MD_ERR_UNSUPPORTED;
+    const md_param_desc_t *p=md_internal_param(d,id);
+    if (!p) return MD_ERR_NOT_FOUND;
+    int32_t v=0;
+    int status=get(src,bytes,id,&v);
+    if (status) return status<0 ? status : MD_ERR_STATE;
+    if (v<p->min || v>p->max) return MD_ERR_STATE;
+    *value=v;
+    return MD_OK;
+}
+static inline int md_internal_settings_set(const md_processor_desc_t *d,
+                                           int (*set)(uint8_t *, uint32_t, md_param_id_t, int32_t),
+                                           int (*validate)(const uint8_t *, uint32_t),
+                                           uint8_t *buf, uint32_t bytes, md_param_id_t id, int32_t value)
+{
+    if (!set) return MD_ERR_UNSUPPORTED;
+    const md_param_desc_t *p=md_internal_param(d,id);
+    if (!p) return MD_ERR_NOT_FOUND;
+    if (p->flags & MD_PARAM_READ_ONLY) return MD_ERR_UNSUPPORTED;
+    if (value<p->min || value>p->max) return MD_ERR_RANGE;
+    if (bytes>MD_SETTINGS_EDIT_MAX) return MD_ERR_CAPACITY;
+    uint8_t tmp[MD_SETTINGS_EDIT_MAX];
+    if (bytes) memcpy(tmp,buf,bytes);
+    int status=set(tmp,bytes,id,value);
+    if (status) return status<0 ? status : MD_ERR_STATE;
+    if (validate(tmp,bytes)) return MD_ERR_STATE;     /* a backend that wrote an invalid payload */
+    if (bytes) memcpy(buf,tmp,bytes);
+    return MD_OK;
 }
 #endif

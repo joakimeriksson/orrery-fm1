@@ -7,7 +7,7 @@
  *   track 2 STRINGS  the Eminent: slow swell, long release, full ensemble, a very slow phaser, wide minor chords
  *   track 3 DROPS    the electronic FX instrument: sparse high pings, mostly heard through the echo
  *
- *   cc -std=c11 -O2 -I . tools/render_ambient.c module/band.c module/seq.c core/session.c core/commands.c \
+ *   cc -std=c11 -O2 -I . tools/render_ambient.c module/band.c module/seq.c core/session.c core/song.c core/commands.c \
  *      core/mixer.c core/effect.c core/router.c core/instrument.c core/transport.c instruments/arp.c \
  *      instruments/eminent.c instruments/minipops.c instruments/electronic_fx.c effects/filter.c effects/phaser.c \
  *      effects/echo.c effects/reverb.c effects/registry.c engines/arp_engine.c engines/em_engine.c \
