@@ -118,7 +118,7 @@ static int capture(const md_session_capture_t **cap)
 typedef struct { int16_t x, y; char s[40]; } shown_t;
 static shown_t screen[256];
 static uint32_t screen_n;
-static uint8_t led[64], smk;
+static uint8_t led[256], smk, lamps;
 static uint32_t painted;
 static uint32_t h_ms(void) { return now_ms; }
 static void h_fill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
@@ -134,7 +134,7 @@ static void h_text(int32_t x, int32_t y, int32_t w, uint32_t big, const char *s,
     for (uint32_t i = 0; i < screen_n; i++) if (screen[i].x == x && screen[i].y == y) { screen[i] = screen[--screen_n]; break; }
     if (screen_n < 256u) { screen[screen_n].x = (int16_t)x; screen[screen_n].y = (int16_t)y; snprintf(screen[screen_n].s, sizeof screen[0].s, "%s", s); screen_n++; }
 }
-static void h_led(uint32_t id, uint32_t on) { if (id < 64u) led[id] = (uint8_t)on; }
+static void h_led(uint32_t id, uint32_t on) { if (id < 256u) led[id] = (uint8_t)on; }
 /* the module's primary bank, as the dock keeps it: a load gives exactly the length saved (the host's CRC is the
  * dock's; a byte changed here is one that CRC would have missed, for the project's own to find) */
 static uint8_t bank[8176];
@@ -195,7 +195,7 @@ static int studio(void)
     budget.live_cap[2] = 4u; budget.live_cap[3] = ST_DRUM_SOUNDS; budget.mono_only = 1u << 4;
     if (md_edit_init(&E, &P, &env, sink) || md_edit_adopt(&E)) return 1;
     memset(&R, 0, sizeof R);
-    st_config_t c = {&host, &S, &E, &R, &env, choices, slots, smk, &budget};
+    st_config_t c = {&host, &S, &E, &R, &env, choices, slots, smk, &budget, lamps};
     st_init(&ST, &c);
     st_enter(&ST);
     screen_n = 0;
@@ -641,6 +641,100 @@ static int test_smk_lcd(void)
     return 0;
 }
 
+/* M4-07: an SMK-37's pads (steps on STEPS; mutes, everyone back, undo, PLAY, patterns, solo, tracks elsewhere), its
+ * faders (the four levels, one move one undo), < > (SELECT), KNOB BANK (LIVE) and the top row's lights */
+static void pad(uint32_t k) { st_pad(&ST, k, 100); (void)frame(); st_pad(&ST, k, 0); (void)frame(); }
+static int test_smk_controls(void)
+{
+    smk = 1; lamps = 3;
+    memset(led, 0, sizeof led);
+    CHECK(band() == 0 && studio() == 0);
+    CHECK(led[ST_LED_XBTN(ST_BTN_LEFT)] == 2 && led[ST_LED_XBTN(ST_BTN_KNOB_BANK)] == 1);   /* (it opens on LIVE) */
+    CHECK(press(ST_BTN_SEQ) == 0 && !strcmp(at(4, 2), "STUDIO BASS A") && led[ST_LED_XBTN(ST_BTN_KNOB_BANK)] == 0);
+#define q (&proj()->bank.pattern[0][0])
+    CHECK(q->meta.length == 16);
+    uint8_t had0 = q->step[0].gate != 0, had9 = q->step[9].gate != 0;
+    pad(0); pad(9);                                               /* steps 1 and 10 */
+    CHECK((q->step[0].gate != 0) != had0 && (q->step[9].gate != 0) != had9);
+    CHECK(led[ST_LED_PAD(1)] == (q->step[9].gate ? 2u : 0u));    /* the top row: steps 9..16 */
+    for (uint32_t i = 0; i < 8u; i++) CHECK(led[ST_LED_PAD(i)] == (q->step[8u + i].gate ? 2u : 0u));
+#undef q
+    /* elsewhere (MIX): mutes, everyone back, solo, patterns, tracks */
+    CHECK(press(ST_BTN_FX) == 0 && ST.page == ST_MIX && ST.track == 0);
+    for (uint32_t t = 0; t < MD_TRACKS; t++) pad(t);              /* all five muted */
+    for (uint32_t t = 0; t < MD_TRACKS; t++) CHECK(proj()->track[t].flags & MD_TRACK_MUTE);
+    pad(12);
+    CHECK((proj()->track[0].flags & MD_TRACK_SOLO) && led[ST_LED_PAD(4)] == 1);
+    pad(5);
+    for (uint32_t t = 0; t < MD_TRACKS; t++) CHECK(!(proj()->track[t].flags & (MD_TRACK_MUTE | MD_TRACK_SOLO)));
+    CHECK(led[ST_LED_PAD(4)] == 0);
+    pad(9);                                                       /* the bass's B */
+    CHECK(proj()->track[0].pattern == 1 && ST.pattern[0] == 1 && frames(2) == 0);
+    CHECK(led[ST_LED_PAD(1)] == 2 && led[ST_LED_PAD(0)] == 0);   /* stopped: blue the one that will play */
+    pad(14); CHECK(ST.track == 1);
+    pad(13); pad(13); CHECK(ST.track == 4);                       /* round: the box */
+    pad(14); CHECK(ST.track == 0);
+    /* the faders: strings, bass, drums, box; a move is one undo; pad 7 undoes it */
+    int32_t was = proj()->track[2].level;
+    st_fader(&ST, 0, 64); st_fader(&ST, 0, 100); (void)frame();
+    CHECK(proj()->track[2].level == 100 * 32767 / 127);
+    int32_t box = proj()->track[4].level;
+    st_fader(&ST, 3, 10); (void)frame();
+    CHECK(proj()->track[4].level == 10 * 32767 / 127 && box != 10 * 32767 / 127);
+    pad(6);                                                       /* undo: the box's move, the strings' kept */
+    CHECK(proj()->track[4].level == box && proj()->track[2].level == 100 * 32767 / 127);
+    st_fader(&ST, 1, 0); (void)frame(); pad(6);
+    CHECK(proj()->track[0].level != 0);
+    CHECK(was >= 0);
+    /* a fader still for more than 0.6 s: the next touch is another move, its own undo */
+    st_fader(&ST, 2, 20); now_ms += 1000; st_fader(&ST, 2, 40); (void)frame();
+    CHECK(proj()->track[3].level == 40 * 32767 / 127);
+    pad(6); CHECK(proj()->track[3].level == 20 * 32767 / 127);
+    /* < > turn SELECT (on MIX, the track); KNOB BANK: LIVE and back */
+    CHECK(press(ST_BTN_RIGHT) == 0 && ST.track == 1 && press(ST_BTN_LEFT) == 0 && ST.track == 0);
+    CHECK(press(ST_BTN_KNOB_BANK) == 0 && ST.page == ST_LIVE && led[ST_LED_XBTN(ST_BTN_KNOB_BANK)] == 1);
+    CHECK(press(ST_BTN_KNOB_BANK) == 0 && ST.page == ST_MIX);
+    /* while it plays: the five mutes hold over bar lines, in the project and in audio; pad 6 lets them all go */
+    pad(7); CHECK(frames(4) == 0 && ST.running);
+    for (uint32_t t = 0; t < MD_TRACKS; t++) { pad(t); CHECK(frames(30) == 0); }
+    for (uint32_t i = 0; i < 12u; i++) {
+        CHECK(frames(40) == 0);
+        md_session_snapshot_t n = snapnow();
+        if (n.mute_mask != 0x1fu) printf("  mute mask %x after %u x 40 blocks\n", n.mute_mask, i);
+        CHECK(n.mute_mask == 0x1fu);
+        for (uint32_t t = 0; t < MD_TRACKS; t++) CHECK(proj()->track[t].flags & MD_TRACK_MUTE);
+    }
+    pad(5); CHECK(frames(4) == 0 && snapnow().mute_mask == 0u);
+    pad(7); CHECK(frames(4) == 0 && !ST.running);
+    /* pad 16: the edited track's steps, where the pads are its steps */
+    pad(15); CHECK(ST.page == ST_STEPS && ST.track == 0);
+    /* review B1, B2: in step entry and in a pass the pads and faders wait (no mute, launch, undo or level) */
+    int32_t strings = proj()->track[2].level, bass = proj()->track[0].level;
+    CHECK(press(ST_BTN_REC) == 0 && ST.entry);
+    pad(0); pad(6); pad(10);
+    CHECK(!strcmp(ST.msg, "PADS WAIT FOR THE PASS") && !(proj()->track[0].flags & MD_TRACK_MUTE));
+    CHECK(proj()->track[0].pattern == 1 && ST.pattern[0] == 1 && ST.entry);
+    st_fader(&ST, 0, 5); (void)frame();
+    CHECK(proj()->track[2].level == strings && !strcmp(ST.msg, "FADERS WAIT FOR THE PASS"));
+    CHECK(press(ST_BTN_REC) == 0 && !ST.entry);
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(4) == 0 && ST.running);
+    CHECK(press(ST_BTN_REC) == 0 && ST.rec);                   /* a pass armed */
+    pad(6); pad(1); st_fader(&ST, 1, 5); (void)frame();
+    CHECK(ST.rec && proj()->track[0].level == bass && !(proj()->track[1].flags & MD_TRACK_MUTE));
+    CHECK(press(ST_BTN_REC) == 0 && !ST.rec);
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(3) == 0 && !ST.running);
+    /* leaving: the pads idle for PERFORM's lights */
+    led[ST_LED_PAD(1)] = 2; ST.pad_sent[1] = 2;
+    st_leave(&ST);
+    for (uint32_t i = 0; i < 8u; i++) CHECK(led[ST_LED_PAD(i)] == 0);
+    /* an FM-1: no lamp of the SMK's is sent */
+    smk = 0; lamps = 0;
+    memset(led, 0, sizeof led);
+    CHECK(band() == 0 && studio() == 0 && frames(2) == 0);
+    for (uint32_t i = 0x80u; i < 256u; i++) CHECK(led[i] == 0);
+    return 0;
+}
+
 /* the budget: a drum pattern no denser than the densest rhythm, from keys, the HIT knob and a paste; the strings'
  * live keys within four voices with the chord pattern playing; a MIDI note released where it sounded */
 static int test_budget(void)
@@ -842,6 +936,7 @@ int main(void)
     RUN(test_pass);
     RUN(test_pass_review);
     RUN(test_smk_lcd);
+    RUN(test_smk_controls);
     RUN(test_budget);
     RUN(test_storage);
     return 0;
