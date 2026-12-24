@@ -304,7 +304,7 @@ static void part_move(uint32_t n)
 }
 MD_HOT static void shade(int32_t *b, int32_t *was, uint32_t n, int32_t open, int32_t from, int32_t to)
 {
-    int32_t l = was[0], r = was[1], l2 = was[2], r2 = was[3], g = from << 8, d = ((to - from) << 8) / (int32_t)n;
+    int32_t l = was[0], r = was[1], l2 = was[2], r2 = was[3], g = from << 8, d = (to - from) * 256 / (int32_t)n;
     for (uint32_t i = 0; i < n; i++, b += 2, g += d) {   /* two poles, then the gain on its way from one to the other */
         l += ((b[0] - l) * open) >> 12; l2 += ((l - l2) * open) >> 12;
         r += ((b[1] - r) * open) >> 12; r2 += ((r - r2) * open) >> 12;
