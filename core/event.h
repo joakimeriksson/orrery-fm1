@@ -34,7 +34,7 @@ typedef struct {
         struct { uint8_t key, velocity; } note; /* note-on velocity 1..127; off uses token */
         struct { uint16_t voice; uint8_t velocity; } hit; /* one-shot; token may be zero */
         struct { md_param_id_t id; int32_t value; } param;
-        int32_t value; /* bend: signed Q16 semitones +/-48; pressure: 0..127 */
+        int32_t value; /* bend: signed Q16 semitones +/-48; pressure: 0..127, of the note token names, or of all (token 0) */
     } data;
 } md_event_t;
 typedef struct {

@@ -8,11 +8,13 @@ static int descriptor_check(const md_instrument_desc_t *d)
     int status=md_internal_processor_check(&d->processor);
     if (status) return status;
     const uint32_t known=MD_CAP_MONO|MD_CAP_POLY|MD_CAP_PERCUSSION|MD_CAP_VELOCITY|
-        MD_CAP_ACCENT|MD_CAP_LEGATO|MD_CAP_SLIDE|MD_CAP_PRESSURE|MD_CAP_BEND;
+        MD_CAP_ACCENT|MD_CAP_LEGATO|MD_CAP_SLIDE|MD_CAP_PRESSURE|MD_CAP_BEND|
+        MD_CAP_POLY_PRESSURE;
     if ((d->capabilities & ~known) || !d->max_polyphony ||
         ((d->capabilities & (MD_CAP_MONO|MD_CAP_POLY))==(MD_CAP_MONO|MD_CAP_POLY)) ||
         (!(d->capabilities & (MD_CAP_MONO|MD_CAP_POLY|MD_CAP_PERCUSSION))) ||
-        ((d->capabilities & MD_CAP_MONO) && d->max_polyphony!=1u)) return MD_ERR_ARGUMENT;
+        ((d->capabilities & MD_CAP_MONO) && d->max_polyphony!=1u) ||
+        ((d->capabilities & MD_CAP_POLY_PRESSURE) && !(d->capabilities & MD_CAP_PRESSURE))) return MD_ERR_ARGUMENT;
     if ((d->processor.param_count && !d->get_param) || !d->init || !d->event || !d->render_add || !d->reset ||
         !d->encode || !d->validate || !d->apply) return MD_ERR_ARGUMENT;
     if ((d->preset_count && !d->presets) || (!d->preset_count && d->presets)) return MD_ERR_ARGUMENT;
@@ -89,7 +91,9 @@ int md_internal_instrument_event_check(const md_instrument_t *i, const md_event_
             ((e->flags & MD_NOTE_SLIDE) && !(cap & MD_CAP_SLIDE))) return MD_ERR_UNSUPPORTED;
         return MD_OK;
     }
-    if (e->flags || (e->token && e->kind!=MD_EVENT_HIT)) return MD_ERR_ARGUMENT;
+    /* a token on pressure is that note's own (poly aftertouch): only for an instrument that says it takes it */
+    int one_note=e->kind==MD_EVENT_PRESSURE && (cap & MD_CAP_POLY_PRESSURE);
+    if (e->flags || (e->token && e->kind!=MD_EVENT_HIT && !one_note)) return MD_ERR_ARGUMENT;
     if (e->kind==MD_EVENT_HIT) {
         if (!(cap & MD_CAP_PERCUSSION)) return MD_ERR_UNSUPPORTED;
         if (!e->data.hit.velocity || e->data.hit.velocity>127u) return MD_ERR_RANGE;

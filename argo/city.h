@@ -1,0 +1,201 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* The city under ARGO: a rumble that swells and sinks, long falling slides, a kettledrum, a cymbal, a snare. Its shapes are
+ * measured from a film's opening (octave bands, times, slopes; nothing of it is here): noise strongest at 40 to 80 Hz
+ * and about 6 dB an octave less above, swelling every nine seconds or so; tones an octave apart that sink 0.4 to 1.3
+ * semitones a second for ten seconds; the hit (1:10): the rumble
+ * swells for two seconds and more, then two strokes half a second apart, each a rough boom about 110 Hz, the second with
+ * a crash as loud as the boom, whose top sinks 20 dB a second and whose middle rings longer. Integer, a caller's state. */
+#ifndef ARGO_CITY_H
+#define ARGO_CITY_H
+#include <stdint.h>
+#include "core/hot.h"
+#define CITY_SLIDES 3u
+typedef struct {
+    uint32_t phase, inc, age, length, fall;     /* fall: 1/65536 of the pitch a control step (64 frames) */
+    int32_t amp, pan, haze;
+} city_slide_t;
+typedef struct {
+    uint32_t rng, at, swell, boom_phase;
+    int32_t rumble, gain;                       /* percent wanted; Q15 now */
+    int32_t lp, lp2, hp, boom, head, stick, thud, rough;   /* Q24 levels dying away: the drum's note, its
+                                                 * upper modes, the mallet; what roughens the note */
+    int32_t splash, slap, wash, top[2], mid[2], low[2];   /* the crash: its top, its first moment, its middle */
+    int32_t hit_amp, hush;                       /* hush: 0 .. 100, the rain's steady part */
+    uint32_t hit_hz, build, second;              /* the big hit: control steps to the first stroke, to the other */
+    uint32_t boom_inc, boom_end;
+    int32_t snare, wires, snare_top, tom;
+    uint32_t tom_phase, tom_inc, tom_end;
+    uint32_t snare_phase;
+    city_slide_t slide[CITY_SLIDES];
+} city_t;
+
+MD_INLINE int32_t city_sine(uint32_t phase)     /* two parabolas, Q15 */
+{
+    int32_t x = (int32_t)phase >> 16, y = (x * (32768 - (x < 0 ? -x : x))) >> 13;
+    return y > 32767 ? 32767 : y;
+}
+MD_INLINE uint32_t city_noise(uint32_t *r) { *r ^= *r << 13; *r ^= *r >> 17; *r ^= *r << 5; return *r; }
+static void city_init(city_t *c)
+{
+    *c = (city_t){.rng = 0x6C1E92B5u};
+}
+/* hz to where it starts, fall as above, seconds long, amp Q15, pan 0 .. 32768 */
+static void city_slide(city_t *c, uint32_t hz, uint32_t fall, uint32_t seconds, int32_t amp, int32_t pan)
+{
+    city_slide_t *s = &c->slide[0];
+    for (uint32_t i = 1; i < CITY_SLIDES; i++) if (c->slide[i].length - c->slide[i].age < s->length - s->age) s = &c->slide[i];
+    *s = (city_slide_t){.inc = hz * 97392u, .length = seconds * 689u, .fall = fall, .amp = amp, .pan = pan};
+}
+MD_INLINE void city_strike(int32_t *level, int32_t amp) { if (*level < amp << 9) *level = amp << 9; }
+/* a kettledrum on hz_q8 (the chord's note, so that it is of the music), struck a little sharp; amp Q15 */
+static void city_drum(city_t *c, uint32_t hz_q8, int32_t amp)
+{
+    c->boom_end = hz_q8 * 380u;
+    c->boom_inc = c->boom_end + (c->boom_end >> 3);
+    city_strike(&c->boom, amp);
+    city_strike(&c->head, amp);
+    city_strike(&c->stick, amp);
+}
+/* a clean drum whose pitch falls from one note to another in a tenth of a second: a tom, or a big beat */
+static void city_tom(city_t *c, uint32_t from_hz, uint32_t to_hz, int32_t amp)
+{
+    c->tom_inc = from_hz * 97392u;
+    c->tom_end = to_hz * 97392u;
+    c->tom_phase = 0;
+    c->tom = amp << 9;
+}
+static void city_cymbal(city_t *c, int32_t amp)
+{
+    city_strike(&c->splash, amp);
+    city_strike(&c->slap, amp);
+    city_strike(&c->wash, amp);
+}
+/* the big hit, after `build` control steps (689 a second; 1: now) of the rumble swelling */
+static void city_hit(city_t *c, uint32_t hz_q8, int32_t amp, uint32_t build)
+{
+    c->hit_hz = hz_q8;
+    c->hit_amp = amp;
+    c->build = build ? build : 1u;
+}
+/* the hit's clock: once a block, before it renders, n frames */
+static void city_tick(city_t *c, uint32_t n)
+{
+    uint32_t k = n / 64u;
+    if (c->second) {
+        if (c->second > k) c->second -= k;
+        else { c->second = 0; city_drum(c, c->hit_hz - (c->hit_hz >> 4), c->hit_amp); city_cymbal(c, c->hit_amp); }
+    }
+    if (c->build) {
+        if (c->build > k) c->build -= k;
+        else { c->build = 0; city_drum(c, c->hit_hz, c->hit_amp); city_cymbal(c, c->hit_amp / 5); c->second = 365u; }
+    }
+}
+static void city_snare(city_t *c, int32_t amp)
+{
+    city_strike(&c->snare, amp);
+    city_strike(&c->wires, amp);
+}
+MD_HOT static void city_render_add(city_t *c, int32_t *out, uint32_t n)
+{
+    uint32_t at = c->at, r = c->rng;
+    for (uint32_t i = 0; i < n; i++, at++) {
+        if (!(at & 63u)) {                      /* a control step: 1.45 ms */
+            int32_t want, breath;
+            c->swell += 687195u;                /* nine seconds */
+            breath = 22000 + ((city_sine(c->swell) * 5000) >> 15) + ((city_sine(c->swell * 3u + (c->swell >> 1)) * 5000) >> 15);
+            want = c->rumble * breath / 100;
+            if (c->build) {                     /* up to three times as loud */
+                uint32_t gone = c->build < 1800u ? 1800u - c->build : 0;
+                want += (want >> 9) * (int32_t)(gone >> 1) + (int32_t)gone;
+                if (want > 32767) want = 32767;
+            }
+            c->gain += (want - c->gain) >> 6;
+            if (c->gain < 64 && !c->rumble) c->gain = 0;
+            c->boom -= (c->boom >> 8) + (c->boom > 0);           /* 0.37 s to a third: it rings about two */
+            c->head -= (c->head >> 7) + (c->head > 0);
+            c->stick -= (c->stick >> 3) + (c->stick > 0);
+            c->tom -= (c->tom >> 7) + (c->tom > 0);
+            c->tom_inc -= (c->tom_inc - c->tom_end) >> 5;
+            c->snare -= (c->snare >> 5) + (c->snare > 0);
+            c->wires -= (c->wires >> 6) + (c->wires > 0);
+            c->splash -= (c->splash >> 8) + (c->splash > 0);
+            c->slap -= (c->slap >> 5) + (c->slap > 0);
+            c->wash -= (c->wash >> 10) + (c->wash > 0);
+            c->boom_inc -= (c->boom_inc - c->boom_end) >> 5;
+            for (uint32_t k = 0; k < CITY_SLIDES; k++) {
+                city_slide_t *s = &c->slide[k];
+                if (s->age >= s->length) continue;
+                s->age++;
+                s->inc -= (s->inc >> 16) * s->fall;
+                s->haze += ((int32_t)(city_noise(&r) >> 16) - 32768 - s->haze) >> 2;
+            }
+        }
+        int32_t white = (int32_t)(city_noise(&r) >> 16) - 32768, l, q;
+        c->lp += ((white * 256 - c->lp) >> 15) * 420;            /* 90 Hz, then 260 Hz; 25 Hz off the bottom */
+        c->lp2 += ((c->lp - c->lp2) >> 12) * 150;
+        c->hp += (c->lp2 - c->hp) >> 8;
+        l = (((c->lp2 - c->hp) >> 7) * c->gain) >> 14;
+        if (c->boom > 256) {
+            /* the note times slow noise is a band of noise about it: a great loose skin, not a tuned one */
+            uint32_t p = c->boom_phase;
+            int32_t up = (city_sine(p + (p >> 1)) >> 1) + (city_sine(p * 2u + (p >> 2)) >> 1), body;
+            c->rough += ((white * 256) - c->rough) >> 9;
+            body = 11000 + (c->rough >> 8) * 30;
+            if (body > 32767) body = 32767;
+            if (body < -32767) body = -32767;
+            c->thud += ((white * 256 - c->thud) >> 12) * 340;
+            up = (up * ((body >> 1) + 12000)) >> 15;
+            l += (((city_sine(p) * body) >> 15) * (c->boom >> 9)) >> 15;
+            l += ((up * (c->head >> 10)) >> 15) + (((c->thud >> 8) * (c->stick >> 10)) >> 13);
+            c->boom_phase += c->boom_inc;
+        }
+        if (c->tom > 512) {
+            l += (((city_sine(c->tom_phase) + (city_sine(c->tom_phase * 2u) >> 2)) >> 1) * (c->tom >> 9)) >> 14;
+            c->tom_phase += c->tom_inc;
+        }
+        q = l;
+        if (c->wash > 2048 || c->hush) {        /* the crash, and the hush of rain: noise of its own left and right */
+            int32_t a = (c->splash >> 11) + (c->slap >> 11) + c->hush * 2, b = (c->wash >> 10) + c->hush * 9, w = white;
+            for (uint32_t k = 0; k < 2u; k++) {
+                int32_t v;
+                c->top[k] += (w - c->top[k]) >> 1;               /* over 5 kHz; and 2 to 5 kHz */
+                c->low[k] += (w - c->low[k]) >> 2;
+                c->mid[k] += (w - c->low[k] - c->mid[k]) >> 1;
+                v = (((w - c->top[k]) * a) >> 15) * 3 + ((c->mid[k] * b) >> 16);
+                if (k) q += v; else l += v;
+                w = (int32_t)(city_noise(&r) >> 16) - 32768;
+            }
+        }
+        for (uint32_t k = 0; k < CITY_SLIDES; k++) {
+            city_slide_t *s = &c->slide[k];
+            if (s->age >= s->length) continue;
+            uint32_t up = s->age < 256u ? s->age : 256u, left = s->length - s->age, down = left < 2048u ? left >> 3 : 256u;
+            int32_t v = city_sine(s->phase) + (city_sine(s->phase >> 1) >> 1);
+            v = (v * (int32_t)((up * down) >> 8)) >> 9;
+            v = (v * s->amp) >> 15;
+            s->phase += s->inc + (uint32_t)((int32_t)(s->inc >> 16) * (s->haze >> 4));   /* a haze about its pitch */
+            l += (v * (32768 - s->pan)) >> 15;
+            q += (v * s->pan) >> 15;
+        }
+        out[2u * i] += l;
+        out[2u * i + 1u] += q;
+    }
+    c->at = at;
+    c->rng = r;
+}
+/* the snare by itself (it goes to the tape echo, the kettledrum does not) */
+MD_HOT static void city_snare_add(city_t *c, int32_t *out, uint32_t n)
+{
+    uint32_t r = c->rng ^ 0x5A5A1234u;
+    if (c->wires < 1024) return;
+    for (uint32_t i = 0; i < n; i++) {
+        int32_t white = (int32_t)(city_noise(&r) >> 16) - 32768, v;
+        c->snare_top += (white - c->snare_top) >> 3;
+        v = (((white - c->snare_top) >> 1) * (c->wires >> 10)) >> 15;
+        v += (city_sine(c->snare_phase) * (c->snare >> 10)) >> 15;
+        c->snare_phase += 186u * 97392u;
+        out[2u * i] += v;
+        out[2u * i + 1u] += v;
+    }
+}
+#endif

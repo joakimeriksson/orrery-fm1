@@ -4,6 +4,7 @@
 EMINENT, SCINTILLA's Synthex); this copies them in again from a checkout. (engines/hb_echo.c is the seqdock host's
 tape echo, the one effects/echo.c was ported from: fm1-dock's main has no seqdock, so it stays as it is here.)
   ./take.py [PATH_TO_FM1_HARBOR] [--scintilla-ref REF]      (default ../fm1-harbor-proc)
+  ./take.py --cs1-only [--cs1 PATH_TO_FM1_DOCK]             CS-1's files alone (default ../fm1-dock)
 With --scintilla-ref the Synthex's files come from that commit of the checkout (git show, e.g. origin/main: what dock
 has merged), the others from its working tree; nothing in the checkout is changed."""
 import argparse
@@ -15,7 +16,17 @@ HERE = Path(__file__).resolve().parent
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("src", nargs="?", type=Path, default=HERE.parent / "fm1-harbor-proc")
 ap.add_argument("--scintilla-ref", help="take the Synthex from this git ref of the checkout")
+ap.add_argument("--cs1", type=Path, default=HERE.parent / "fm1-dock", help="the fm1-dock checkout CS-1 comes from")
+ap.add_argument("--cs1-only", action="store_true", help="take CS-1's files and leave the other engines as they are")
 a = ap.parse_args()
+# CS-1 (twochannels, GPL-3.0-only): instruments/cs80.c uses its arithmetic and tables; its voice and effects are here
+# for tests/native/cs80_test.c, which plays both and compares every sample
+CS1 = ["modules/cs1/" + n for n in ("cs1_dsp.h", "cs1_tables.h", "cs1_voice.h", "cs1_fx.h")]
+for f in CS1:
+    shutil.copy(a.cs1 / f, HERE / "engines" / Path(f).name)
+    print("took", f)
+if a.cs1_only:
+    raise SystemExit(0)
 FILES = ["modules/arp2600/arp_engine.h", "modules/arp2600/arp_engine.c", "modules/arp2600/arp_presets.h",
          "modules/eminent/em_engine.h", "modules/eminent/em_engine.c",
          "modules/minipops/mp_engine.h", "modules/minipops/mp_engine.c", "modules/minipops/mp_tables.h"]

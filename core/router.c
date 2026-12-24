@@ -220,5 +220,18 @@ int md_router_event(md_router_t *r, const md_event_t *e)
         else r->notes[note_index]=(md_owned_note_t){0};
         return reconcile(r,e->track);
     }
+    if (e->kind==MD_EVENT_PRESSURE && e->token) {
+        /* one note's pressure goes to the voice that sounds its pitch, by that voice's token (another owner of
+         * the pitch may have started it). A note already gone, or under another on a mono part: nothing to do. */
+        const md_owned_note_t *n=NULL;
+        for (uint32_t i=0;i<MD_MAX_OWNED_NOTES && !n;i++)
+            if (r->notes[i].used && r->notes[i].token==e->token) n=&r->notes[i];
+        if (!n) return MD_OK;
+        if (n->source!=e->source || n->track!=e->track) return MD_ERR_ARGUMENT;
+        int voice=voice_find(r,e->track,n->key,0);
+        if (voice<0) return MD_OK;
+        md_event_t one=*e; one.token=r->voices[voice].token;
+        return dispatch(r,e->track,&one);
+    }
     return dispatch(r,e->track,e);
 }
