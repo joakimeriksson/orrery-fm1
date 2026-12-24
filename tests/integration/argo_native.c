@@ -37,6 +37,14 @@ int main(void)
     blocks(4);
     assert(scene == NIGHT_FALL && cs_state.sound == 69 && cs_state.level == 98);
     assert(!kept_rain && !slide_level && !boom_level && !kept.v[K_THUNDER]);
+    /* Start from silence. No finger has established a left-hand root. */
+    play_button();
+    blocks(550);
+    assert(nf_active && root < 0);
+    assert(str_gain > 0 && bass_gain > 0);
+    play_button();
+    blocks(100);
+    assert(!nf_active && !str_gain);
     midi(0x90, 40, 80);
     rec();
     assert(!falling && !ask_boom);

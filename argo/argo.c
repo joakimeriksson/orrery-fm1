@@ -317,10 +317,13 @@ static void part_move(uint32_t n)
     part_age += part_age < 0x100000u ? n : 0;
     if (slow > 3000) slow = 3000;                /* BUILD opens over four seconds */
     if (root < 0) { if (part_ask != part) part = part_ask; filling = 0; }
+    /* NIGHT FALL supplies its own chord and drone with the whole keyboard
+     * on lead. Keep root reserved for the player's lower keys. */
+    int silent = root < 0 && !nf_active;
     /* the strings come in over three seconds; QUIET is 7 dB under FULL, and dark */
-    if (root < 0 && !str_gain) return;
-    str_gain = toward(str_gain, root < 0 ? 0 : part == QUIET ? 1700 : part == BUILD ? 1500 + slow / 2 : held ? 6400 : 4096, root < 0 ? by / 4 + 1 : by / 32 + 1);
-    bass_gain = !held ? 4096 : toward(bass_gain, root < 0 ? 0 : part == QUIET ? 3300 : part == BUILD ? 3000 : 9000, by / 12 + 1);
+    if (silent && !str_gain) return;
+    str_gain = toward(str_gain, silent ? 0 : part == QUIET ? 1700 : part == BUILD ? 1500 + slow / 2 : held ? 6400 : 4096, silent ? by / 4 + 1 : by / 32 + 1);
+    bass_gain = !held ? 4096 : toward(bass_gain, silent ? 0 : part == QUIET ? 3300 : part == BUILD ? 3000 : 9000, by / 12 + 1);
     str_open = toward(str_open, part == QUIET ? 700 : part == BUILD ? 700 + slow / 2 : 4096, by / 24 + 1);
     line_gain = part == BUILD ? 3600 + slow * 2 : held ? toward(line_gain, 1300, by / 8 + 1) : 4096;
     line_open = part == BUILD ? 500 + slow * slow / 3000 : held ? toward(line_open, 1600, by / 8 + 1) : 4096;
