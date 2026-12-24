@@ -24,6 +24,9 @@
 
 static smk_ribbon_t strip;
 static volatile int32_t strip_target;    /* latest value, independent of the note queue */
+static volatile uint32_t accompany;
+static volatile uint32_t falling;        /* UI requests, audio owns the ramp */
+static volatile int32_t encoder_pitch;
 static int32_t strip_pitch;              /* Q16, audio only */
 #include "city.h"
 
@@ -137,7 +140,7 @@ static void begin(uint32_t place, uint32_t note, uint32_t velocity, uint32_t han
     moved[place / 32u] &= ~(1u << place % 32u);
     e.data.note.key = (uint8_t)note;
     e.data.note.velocity = (uint8_t)(velocity < 1u ? 1u : velocity > 127u ? 127u : velocity);
-    if (note < split) {                          /* the background's: the first finger after none starts a new chord */
+    if (!accompany && note < split) {                          /* the background's: the first finger after none starts a new chord */
         if (!fingers) for (uint32_t i = 0; i < PLACES; i++) chord_end(i);
         else chord_end(place);
         for (uint32_t i = 0; i < PLACES; i++) if (chord[i] == note + 1u) return;   /* (it sounds: another key's) */
@@ -149,6 +152,7 @@ static void begin(uint32_t place, uint32_t note, uint32_t velocity, uint32_t han
         return;
     }
     if (!put(TO_CS, &e, 32u)) return;
+    falling = 0;                               /* a fresh lead starts in tune */
     down[place] = 1;
     if (hand) moved[place / 32u] |= 1u << place % 32u;   /* a key that senses: its pressure, 0 so far, is the hand's */
 }
@@ -180,6 +184,8 @@ static void all_off(void)
 {
     strip = (smk_ribbon_t){0};
     strip_target = 0;
+    accompany = 0;
+    falling = 0;
     pedal = latch = 0;
     sustain_to();
     for (uint32_t i = 0; i < PLACES; i++) if (down[i] == 1u) end(i); else down[i] = 0;
@@ -200,11 +206,13 @@ static void give(uint32_t to, const md_event_t *e)
     if (to & TO_ECHO) (void)md_effect_param(&echo, e->data.param.id, e->data.param.value);
     if (to & TO_HALL) (void)md_effect_param(&hall, e->data.param.id, e->data.param.value);
 }
+#include "night_fall.h"
 static void take_events(void)
 {
     uint32_t i, controls = 0;
     if (lost) {
         lost = 0;
+        nf_active = nf_phase = nf_index = nf_tick = 0;
         ring_r = ring_w;
         md_instrument_reset(&cs); md_instrument_reset(&pad); md_instrument_reset(&back); md_instrument_reset(&drone); md_instrument_reset(&line);
         return;
@@ -427,6 +435,21 @@ static void render(int32_t *out, uint32_t n)
             give(TO_CS, &bend);
         }
     }
+    /* About 2.94 semitones/s at 44.1 kHz. Stop at eleven semitones
+     * and let the release ring there. The encoder still adds to the fall. */
+    static int32_t descent, last_ribbon;
+    descent = falling ? descent + (int32_t)n * 35 : 0;   /* Q19 */
+    if (descent > (11 << 19)) descent = 11 << 19;
+    int32_t pitch = encoder_pitch - (descent >> 11);
+    if (pitch < -RIBBON_MAX) pitch = -RIBBON_MAX;
+    if (pitch != last_ribbon) {
+        md_event_t e = {.kind = MD_EVENT_PARAM, .source = MD_SOURCE_PANEL};
+        e.data.param.id = MD_CS80_RIBBON;
+        e.data.param.value = pitch;
+        give(TO_CS, &e);
+        last_ribbon = pitch;
+    }
+    nf_render(n);
     str_from = str_gain; line_from = line_gain; duck_from = duck;
     play_scene(n);
     duck = (bass_gain * (4096 - (city.tom >> 9) / 7)) >> 12;           /* the bass gives way under the big beat, up to 5 dB */
@@ -478,7 +501,6 @@ static const knob_t KNOB[PAGES][4] = {
     {{"TEMPO", K_TEMPO, 0, 40, 180, 1}, {"DRUM", K_DRUM, 0, 0, 100, 5},
      {"SNARE", K_SNARE, 0, 0, 100, 5}, {"SPLIT", K_SPLIT, 0, 0, 96, 1}}};
 static ribbon_t ribbon;
-static int32_t ribbon_sent;
 static uint32_t page, drawn = ~0u, t_meter, t_save, dirty, buttons;
 static int32_t seen[MD_CS80_RIBBON + 1];
 static uint8_t meter_seen[MD_CS80_VOICES];
@@ -538,7 +560,12 @@ static void kept_send(uint32_t k)                /* one of the kept values to wh
         kept_send(K_DRONE);
         break;
     }
-    case K_SCENE: scene = (uint32_t)v; chord_new = root >= 0; break;
+    case K_SCENE:
+        scene = (uint32_t)v;
+        chord_new = root >= 0;
+        param(TO_HALL, MD_REVERB_SIZE, v == NIGHT_FALL ? 98 : 85);
+        param(TO_ECHO, MD_ECHO_FEEDBACK, v == NIGHT_FALL ? 58 : 45);
+        break;
     case K_COLOUR: param(TO_SKY, MD_FX_WIND_COLOUR, v); break;
     default: break;
     }
@@ -602,11 +629,15 @@ static void cs_param(uint32_t id, int32_t v)
 static void scene_load(uint32_t n)
 {
     for (uint32_t i = 0; i < K_SCENE; i++) kept.v[i] = SCENES[n].v[i];
+    falling = 0;
+    accompany = 0;
+    if (n == NIGHT_FALL) { latch = 0; sustain_to(); }
     kept.v[K_SCENE] = (uint8_t)n;
     kept.v[K_LOW] = SCENES[n].low_sound;
     part_first();
     for (uint32_t i = 0; i < K_KEPT; i++) kept_send(i);
     cs_param(MD_CS80_SOUND, SCENES[n].lead);
+    if (n == NIGHT_FALL) cs_param(MD_CS80_LEVEL, 98);
     drawn = ~0u;
 }
 static void knob_turn(uint32_t i, int32_t clicks)
@@ -658,6 +689,12 @@ static void ui(uint32_t ev, int32_t arg)
         if ((id == HB_BTN_OCT_DOWN && buttons >> HB_BTN_OCT_UP & 1u) || (id == HB_BTN_OCT_UP && buttons >> HB_BTN_OCT_DOWN & 1u)) all_off();
         else if (id == HB_BTN_OCT_DOWN && kept.octave) { kept.octave--; touch(); }
         else if (id == HB_BTN_OCT_UP && kept.octave < 4u) { kept.octave++; touch(); }
+        else if (id == HB_BTN_PLAY && kept.v[K_SCENE] == NIGHT_FALL) {
+            chord_off();
+            chord_new = fingers = 0;
+            for (uint32_t i = 0; i < PLACES; i++) if (down[i] == 2u) down[i] = 0;
+            accompany ^= 1u;
+        }
         else if (id == HB_BTN_PLAY) { latch ^= 1u; sustain_to(); }           /* HOLD, as on CS-1 */
         else if (id == HB_BTN_SEQ) part_ask = (part_ask + 1u) % 3u;    /* the next part, on the bar */
         else if (id == HB_BTN_EDIT) page = PG_PLAY;
@@ -667,7 +704,12 @@ static void ui(uint32_t ev, int32_t arg)
         else if (id == HB_BTN_GLO) page = PG_SKY;
         else if (id == HB_BTN_SEL) page = PG_CITY;
         else if (id == HB_BTN_ARP) page = PG_BEAT;
-        else if (id == HB_BTN_REC) ask_boom++;   /* the kettledrum, now */
+        else if (id == HB_BTN_REC) {
+            if (kept.v[K_SCENE] != NIGHT_FALL) ask_boom++;
+            else if (falling) falling = 0;
+            else for (uint32_t i = 0; i < PLACES; i++)
+                if (down[i] == 1u || waiting[i]) { falling = 1; break; }
+        }
         drawn = ~0u;
         return;
     case HB_EV_ENC:
@@ -772,10 +814,13 @@ static void draw_page(void)
         H->fill(x + 2, 202, w, 4, C_GOLD);
     }
     H->fill(0, 212, 240, 28, C_BLACK);
-    H->text(4, 216, 232, 0, page == PG_BACK ? back_name() : page == PG_TOUCH ? (shown[MD_CS80_AUTO] ? "LFO: AUTO ON" : "LFO: AUTO OFF") : latch ? "HOLD ON" : SCENES[kept.v[K_SCENE]].name, latch ? C_GOLD : C_GREY, 1);
+    const char *hint = kept.v[K_SCENE] == NIGHT_FALL && page != PG_TOUCH ? nf_hint() :
+        page == PG_BACK ? back_name() : page == PG_TOUCH ? (shown[MD_CS80_AUTO] ? "LFO: AUTO ON" : "LFO: AUTO OFF") :
+        latch ? "HOLD ON" : SCENES[kept.v[K_SCENE]].name;
+    H->text(4, 216, 232, 0, hint, latch || accompany ? C_GOLD : C_GREY, 1);
     H->text(100, 6, 56, 0, part_ask == QUIET ? "QUIET" : part_ask == BUILD ? "BUILD" : "FULL", C_GREY, 1);
     H->led(HB_BTN_SEQ, part_ask == FULL);
-    H->led(HB_BTN_PLAY, latch);
+    H->led(HB_BTN_PLAY, latch || accompany);
 }
 /* a column a voice: how hard its key is leaned on (or how far the curve has taken it) */
 static void draw_meter(void)
@@ -801,10 +846,12 @@ static void draw(uint32_t full)
     uint32_t i, now = H->ms(), change = 0;
     ribbon_spring(&ribbon, now);
     weather(now);
-    if (ribbon.pos != ribbon_sent) { ribbon_sent = ribbon.pos; param(TO_CS, MD_CS80_RIBBON, ribbon.pos); }
+    encoder_pitch = ribbon.pos;
     hb_key0(H, key0());
     if (full) { H->fill(0, 0, 240, 240, C_BLACK); drawn = ~0u; change = 1; }
     for (i = 1; i < MD_CS80_RIBBON; i++) if (seen[i] != shown[i]) { seen[i] = shown[i]; drawn = ~0u; }
+    static uint32_t shown_tick;
+    if (nf_tick != shown_tick) { shown_tick = nf_tick; drawn = ~0u; }
     if (drawn != page) { draw_page(); drawn = page; }
     if (now - t_meter >= 40u) {
         t_meter = now;

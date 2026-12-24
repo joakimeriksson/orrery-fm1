@@ -11,6 +11,7 @@
  *          K the big beat: clean, its pitch falling (city_tom)
  *   snare  S s loud, soft; r a double stroke; C c the cymbal */
 typedef struct { const char *name; uint8_t lead, low_sound, up; const char *low, *drum, *snare; uint8_t v[K_KEPT], held, start; } scene_t;
+enum { NIGHT_FALL = 10 };  /* (after EMPTY: scene numbers are saved) */
 #define ALWAYS [K_SPLIT] = 60
 static const scene_t SCENES[] = {
     {"NIGHT RAIN", 69, 71, 0, 0, 0, 0,              /* slow minor pads, rain, a lonely lead */
@@ -49,5 +50,9 @@ static const scene_t SCENES[] = {
      {ALWAYS, [K_COLOUR] = 20, [K_BACK] = 66, [K_SOUND] = 2, [K_FAT] = 60, [K_DRONE] = 110, [K_LOW_ECHO] = 35, [K_ECHO] = 30, [K_TIME] = 58,
       [K_HALL] = 66, [K_RAIN] = 5, [K_THUNDER] = 12, [K_DRUM] = 100, [K_MOVE] = 25, [K_TEMPO] = 78}, 71, 1},
     {"EMPTY", 69, 71, 0, 0, 0, 0,                   /* strings and a hall: to start from */
-     {ALWAYS, [K_COLOUR] = 20, [K_BACK] = 70, [K_ECHO] = 20, [K_TIME] = 45, [K_HALL] = 50, [K_TEMPO] = 80}}};
+     {ALWAYS, [K_COLOUR] = 20, [K_BACK] = 70, [K_ECHO] = 20, [K_TIME] = 45, [K_HALL] = 50, [K_TEMPO] = 80}},
+    [NIGHT_FALL] = {"NIGHT FALL", 69, 71, 0, 0, 0, 0,
+     {ALWAYS, [K_COLOUR] = 20, [K_BACK] = 55, [K_FAT] = 45, [K_DRONE] = 60,
+      [K_ECHO] = 40, [K_TIME] = 52, [K_HALL] = 78, [K_WIND] = 12,
+      [K_RUMBLE] = 30, [K_MOVE] = 60, [K_TEMPO] = 60}}};
 #define SCENE_N (sizeof SCENES / sizeof SCENES[0])
