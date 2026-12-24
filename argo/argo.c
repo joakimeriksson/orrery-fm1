@@ -20,6 +20,11 @@
 #include "instruments/electronic_fx.h"
 #include "effects/effects.h"
 #include "ribbon.h"
+#include "smk_ribbon.h"
+
+static smk_ribbon_t strip;
+static volatile int32_t strip_target;    /* latest value, independent of the note queue */
+static int32_t strip_pitch;              /* Q16, audio only */
 #include "city.h"
 
 static const hb_host_t *H;
@@ -173,6 +178,8 @@ static void sustain_to(void)
 }
 static void all_off(void)
 {
+    strip = (smk_ribbon_t){0};
+    strip_target = 0;
     pedal = latch = 0;
     sustain_to();
     for (uint32_t i = 0; i < PLACES; i++) if (down[i] == 1u) end(i); else down[i] = 0;
@@ -411,6 +418,15 @@ static void render(int32_t *out, uint32_t n)
     if (n > 256u) return;
     START(P_ALL);
     take_events();
+    if (smk) {
+        int32_t target = strip_target;
+        if (strip_pitch || target) {
+            md_event_t bend = {.kind = MD_EVENT_BEND, .source = MD_SOURCE_PANEL};
+            strip_pitch = smk_slide(strip_pitch, target, n);
+            bend.data.value = strip_pitch;
+            give(TO_CS, &bend);
+        }
+    }
     str_from = str_gain; line_from = line_gain; duck_from = duck;
     play_scene(n);
     duck = (bass_gain * (4096 - (city.tom >> 9) / 7)) >> 12;           /* the bass gives way under the big beat, up to 5 dB */
@@ -667,6 +683,17 @@ static void ui(uint32_t ev, int32_t arg)
 static void midi(uint32_t st, uint32_t d1, uint32_t d2)
 {
     d1 &= 127u; d2 &= 127u;
+    /* Dock PADS = NOTES. Consume both edges before the keyboard split. */
+    if (smk && (st == 0x99u || st == 0x89u) && d1 >= 36 && d1 <= 51) {
+        int hit_pad = st == 0x99u && d2;
+        if (d1 < 44) {
+            if (hit_pad && d1 - 36 < SCENE_N) scene_load(d1 - 36);
+        } else {
+            smk_finger(&strip, (uint8_t)(d1 - 44), hit_pad);
+            strip_target = smk_target(&strip);
+        }
+        return;
+    }
     switch (st & 0xF0u) {
     case 0x90u: if (d2) { begin(AT_MIDI + d1, d1, d2, 0); return; }   /* (its first pressure says a hand is there) */
         finish(AT_MIDI + d1); return;
@@ -674,6 +701,11 @@ static void midi(uint32_t st, uint32_t d1, uint32_t d2)
     case 0xA0u: press(AT_MIDI + d1, d2); return;
     case 0xD0u: press_all(d1); return;
     case 0xE0u: {
+        if (smk) {
+            strip.wheel = smk_wheel((int32_t)(d2 << 7 | d1) - 8192);
+            strip_target = smk_target(&strip);
+            return;
+        }
         md_event_t e = {.kind = MD_EVENT_BEND, .source = MD_SOURCE_PANEL};
         e.data.value = ((int32_t)(d2 << 7 | d1) - 8192) * 16;         /* two semitones either way, Q16 */
         (void)put(TO_CS, &e, 48u);
@@ -681,7 +713,15 @@ static void midi(uint32_t st, uint32_t d1, uint32_t d2)
     }
     case 0xC0u: if (d1 < MD_CS80_SOUNDS) cs_param(MD_CS80_SOUND, (int32_t)d1); return;
     case 0xB0u:
-        if (d1 == 1u) press_all(d2);
+        if (d1 == 1u || (smk && d1 == 11u)) press_all(d2);
+        else if (smk && d1 >= 70 && d1 <= 73) {
+            static const uint8_t dest[] = {K_CS, K_BACK, K_ECHO, K_HALL};
+            uint32_t k = dest[d1 - 70];
+            int32_t v = (int32_t)((d2 * (d1 < 72 ? 200u : 100u) + 63u) / 127u);
+            if (k == K_CS) cs_param(MD_CS80_LEVEL, v);
+            else { kept.v[k] = (uint8_t)v; kept_send(k); touch(); }
+            drawn = ~0u;
+        }
         else if (d1 == 64u) { pedal = d2 >= 64u; sustain_to(); }
         else if (d1 == 120u || d1 == 123u) all_off();
         return;
@@ -857,4 +897,4 @@ static int init(const hb_host_t *h)
 }
 static void release(void) { all_off(); lost = 1; }
 
-HB_DESC = {HB_ABI, "ARGO", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL | HB_F_ASK, midi};
+HB_DESC = {HB_ABI, "ARGO", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL | HB_F_ASK | HB_F_EXPR, midi};
