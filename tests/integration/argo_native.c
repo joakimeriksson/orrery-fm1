@@ -59,6 +59,9 @@ int main(void)
     assert(!falling && !cs_state.ribbon256);
     rec();
     blocks(20);
+    ui(HB_EV_BTN_DOWN | HB_BTN_KNOB_BANK, 0);
+    ui(HB_EV_BTN_UP | HB_BTN_KNOB_BANK, 0);
+    assert(!drum_bank);
     midi(0x99,36,100);
     blocks(20);
     assert(!falling && !scene && kept_rain == 35 && !cs_state.ribbon256);
@@ -91,5 +94,45 @@ int main(void)
     scene_load(0);
     blocks(4);
     assert(!nf_active && !accompany && hall_state.size == 85 && echo_state.feedback == 45);
+    scene_load(NIGHT_FALL);
+    play_button();
+    blocks(5);
+    assert(drum_bank && nf_active);
+    midi(0x90, 69, 92);
+    midi(0x99, 50, 90);
+    for (unsigned i=0; i<8; ++i) {
+        uint32_t before = ring_w;
+        midi(0x99, 36+i, 110);
+        midi(0x89, 36+i, 0);
+        midi(0x99, 36+i, 0);
+        assert(ring_w == before + 1);
+        blocks(1);
+        assert(nf_active && scene == NIGHT_FALL && strip_target == 7*256);
+        assert(down[AT_MIDI+69] == 1 && !fingers && !lost);
+        if (i<3) assert(city.boom_end == (i==0 ? 21096u : i==1 ? 31608u : 42192u)*380u);
+        if (i==3) assert(city.wires > 0);
+        if (i==4) assert(city.wash > 0);
+        if (i==5) assert(kit.roll_left == 5);
+        if (i==6) assert(kit.pair_wait == 23373-256);
+        if (i==7) assert(kit.swell_left == 88200-256);
+    }
+    blocks(360);
+    assert(!kit.roll_left && !kit.pair_wait && !kit.swell_left);
+    city_t soft = {0}, hard = {0};
+    kit_hit(&kit, &soft, KIT_LOW, 35);
+    kit_hit(&kit, &hard, KIT_LOW, 120);
+    assert(soft.boom > 0 && hard.boom > soft.boom*3);
+    midi(0x99, 41, 90);
+    blocks(1);
+    midi(0x99, 43, 90);
+    ui(HB_EV_BTN_DOWN | HB_BTN_KNOB_BANK, 0);
+    ui(HB_EV_BTN_UP | HB_BTN_KNOB_BANK, 0);
+    blocks(1);
+    assert(!drum_bank && !kit.roll_left && !kit.swell_left && nf_active);
+    midi(0x89, 50, 0);
+    assert(!strip_target);
+    midi(0x99, 37, 100);
+    blocks(5);
+    assert(!nf_active && scene == 1 && !drum_bank);
     return 0;
 }

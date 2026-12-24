@@ -29,6 +29,11 @@ static volatile uint32_t falling;        /* UI requests, audio owns the ramp */
 static volatile int32_t encoder_pitch;
 static int32_t strip_pitch;              /* Q16, audio only */
 #include "city.h"
+#include "pad_kit.h"
+
+static pad_kit_t kit;
+static uint8_t drum_bank;                     /* UI only */
+static volatile uint32_t kit_reset;           /* discard old fills on scene changes */
 
 static const hb_host_t *H;
 static md_cs80_state_t cs_state, back_state, drone_state, line_state;
@@ -52,8 +57,8 @@ enum { K_BACK, K_SOUND, K_FAT, K_DRONE, K_ECHO, K_TIME, K_HALL, K_LOW_ECHO, K_WI
 /* ---- the notes there can be: a key's, a MIDI key's, PLAY's. A note's token is its place + 1 */
 enum { AT_KEYS = 0, AT_MIDI = 27, AT_PLAY = AT_MIDI + 128, PLACES = AT_PLAY + 128,
        DRONE_TOKEN = PLACES + 1, LINE_TOKEN = PLACES + 2, OCTAVE_TOKEN = PLACES + 3, SKY_TOKEN = PLACES + 4 };
-enum { TO_CS = 1, TO_PAD = 2, TO_HALL = 4, TO_BACK = 8, TO_DRONE = 16, TO_SKY = 32, TO_ECHO = 64, TO_LINE = 128, TO_STRINGS = TO_PAD | TO_BACK };
-typedef struct { md_event_t e; uint8_t to; } item_t;
+enum { TO_CS = 1, TO_PAD = 2, TO_HALL = 4, TO_BACK = 8, TO_DRONE = 16, TO_SKY = 32, TO_ECHO = 64, TO_LINE = 128, TO_KIT = 256, TO_STRINGS = TO_PAD | TO_BACK };
+typedef struct { md_event_t e; uint16_t to; } item_t;
 #define RING 128u
 static item_t ring[RING];
 static volatile uint32_t ring_w, ring_r, lost;   /* lost: a note's end did not fit: everything off */
@@ -69,7 +74,7 @@ static int put(uint32_t to, const md_event_t *e, uint32_t room)
     uint32_t w = ring_w;
     if (w - ring_r >= RING - room) return 0;
     ring[w % RING].e = *e;
-    ring[w % RING].to = (uint8_t)to;
+    ring[w % RING].to = (uint16_t)to;
     FENCE();
     ring_w = w + 1u;
     return 1;
@@ -184,6 +189,7 @@ static void all_off(void)
 {
     strip = (smk_ribbon_t){0};
     strip_target = 0;
+    kit_reset++;
     accompany = 0;
     falling = 0;
     pedal = latch = 0;
@@ -197,6 +203,10 @@ static void all_off(void)
 /* ---- the audio interrupt */
 static void give(uint32_t to, const md_event_t *e)
 {
+    if (to == TO_KIT) {
+        if (e->token == kit_reset) kit_hit(&kit, &city, e->data.note.key, e->data.note.velocity);
+        return;
+    }
     if (to & TO_CS) (void)md_instrument_event(&cs, e);
     if (to & TO_PAD) (void)md_instrument_event(&pad, e);
     if (to & TO_BACK) (void)md_instrument_event(&back, e);
@@ -210,6 +220,11 @@ static void give(uint32_t to, const md_event_t *e)
 static void take_events(void)
 {
     uint32_t i, controls = 0;
+    static uint32_t reset_seen;
+    if (lost || reset_seen != kit_reset) {
+        reset_seen = kit_reset;
+        kit = (pad_kit_t){0};
+    }
     if (lost) {
         lost = 0;
         nf_active = nf_phase = nf_index = nf_tick = 0;
@@ -453,6 +468,7 @@ static void render(int32_t *out, uint32_t n)
     str_from = str_gain; line_from = line_gain; duck_from = duck;
     play_scene(n);
     duck = (bass_gain * (4096 - (city.tom >> 9) / 7)) >> 12;           /* the bass gives way under the big beat, up to 5 dB */
+    kit_tick(&kit, &city, n);
     away = HB_HOST_HAS(H, c1_wait) && H->c1_run(under_draw, n);
     md_clear32(dry, 2u * n);
     START(P_CS);
@@ -561,6 +577,8 @@ static void kept_send(uint32_t k)                /* one of the kept values to wh
         break;
     }
     case K_SCENE:
+        kit_reset++;
+        drum_bank = smk && v == NIGHT_FALL;
         scene = (uint32_t)v;
         chord_new = root >= 0;
         param(TO_HALL, MD_REVERB_SIZE, v == NIGHT_FALL ? 98 : 85);
@@ -689,6 +707,10 @@ static void ui(uint32_t ev, int32_t arg)
         if ((id == HB_BTN_OCT_DOWN && buttons >> HB_BTN_OCT_UP & 1u) || (id == HB_BTN_OCT_UP && buttons >> HB_BTN_OCT_DOWN & 1u)) all_off();
         else if (id == HB_BTN_OCT_DOWN && kept.octave) { kept.octave--; touch(); }
         else if (id == HB_BTN_OCT_UP && kept.octave < 4u) { kept.octave++; touch(); }
+        else if (smk && id == HB_BTN_KNOB_BANK) {
+            drum_bank ^= 1u;
+            kit_reset++;
+        }
         else if (id == HB_BTN_PLAY && kept.v[K_SCENE] == NIGHT_FALL) {
             chord_off();
             chord_new = fingers = 0;
@@ -729,7 +751,12 @@ static void midi(uint32_t st, uint32_t d1, uint32_t d2)
     if (smk && (st == 0x99u || st == 0x89u) && d1 >= 36 && d1 <= 51) {
         int hit_pad = st == 0x99u && d2;
         if (d1 < 44) {
-            if (hit_pad && d1 - 36 < SCENE_N) scene_load(d1 - 36);
+            if (hit_pad && drum_bank) {
+                md_event_t e = {.kind = MD_EVENT_NOTE_ON, .source = MD_SOURCE_PANEL, .token = kit_reset};
+                e.data.note.key = (uint8_t)(d1 - 36);
+                e.data.note.velocity = (uint8_t)d2;
+                (void)put(TO_KIT, &e, 48u);    /* one-shots, keep space for key releases */
+            } else if (hit_pad && d1 - 36 < SCENE_N) scene_load(d1 - 36);
         } else {
             smk_finger(&strip, (uint8_t)(d1 - 44), hit_pad);
             strip_target = smk_target(&strip);
@@ -800,6 +827,15 @@ static void draw_page(void)
     char t[16];
     H->fill(0, 0, 240, 28, C_BLACK);
     H->text(6, 6, 60, 0, "ARGO", C_GOLD, 0);
+    if (smk) {
+        H->text(106, 6, 42, 0, drum_bank ? "DRUM" : "SCN", drum_bank ? C_GOLD : C_GREY, 1);
+        H->led(HB_LED_XBTN(HB_BTN_KNOB_BANK), drum_bank);
+        for (uint32_t i = 0; i < 8; i++) {
+            uint32_t light = drum_bank ? (i < 3 || i == KIT_DOUBLE ? 1u : 2u) :
+                (i == kept.v[K_SCENE] ? 1u : 0u);
+            H->led(HB_LED_PAD(8 + i), light);
+        }
+    }
     H->text(150, 6, 84, 0, PAGE_NAME[page], C_GREY, 2);
     H->fill(0, 28, 240, 34, C_BLACK);
     H->text(4, 34, 232, 0, md_cs80_name((uint32_t)shown[MD_CS80_SOUND]), C_TEXT, 1);
@@ -818,19 +854,24 @@ static void draw_page(void)
         page == PG_BACK ? back_name() : page == PG_TOUCH ? (shown[MD_CS80_AUTO] ? "LFO: AUTO ON" : "LFO: AUTO OFF") :
         latch ? "HOLD ON" : SCENES[kept.v[K_SCENE]].name;
     H->text(4, 216, 232, 0, hint, latch || accompany ? C_GOLD : C_GREY, 1);
-    H->text(100, 6, 56, 0, part_ask == QUIET ? "QUIET" : part_ask == BUILD ? "BUILD" : "FULL", C_GREY, 1);
+    H->text(smk ? 56 : 100, 6, smk ? 48 : 56, 0, part_ask == QUIET ? "QUIET" : part_ask == BUILD ? "BUILD" : "FULL", C_GREY, 1);
+    if (drum_bank) {
+        for (uint32_t i = 0; i < 8; i++)
+            H->text(4 + 29 * (int32_t)i, 132, 28, 0, kit_labels[i], C_GOLD, 1);
+    }
     H->led(HB_BTN_SEQ, part_ask == FULL);
     H->led(HB_BTN_PLAY, latch || accompany);
 }
 /* a column a voice: how hard its key is leaned on (or how far the curve has taken it) */
 static void draw_meter(void)
 {
-    H->cv_begin(240, 84, C_BLACK);
+    int32_t span = drum_bank ? 56 : 74;
+    H->cv_begin(240, span + 10, C_BLACK);
     for (uint32_t i = 0; i < MD_CS80_VOICES; i++) {
-        int32_t x = 6 + 29 * (int32_t)i, h = meter_seen[i] ? (meter_seen[i] - 1) * 74 / 127 : 0;
-        H->cv_rect(x, 4, 24, 76, C_DIM);
-        H->cv_rect(x + 1, 5, 22, 74, C_BLACK);
-        if (meter_seen[i]) { H->cv_rect(x + 1, 79 - h, 22, h, C_GOLD); H->cv_rect(x + 1, 77, 22, 2, C_TEXT); }
+        int32_t x = 6 + 29 * (int32_t)i, h = meter_seen[i] ? (meter_seen[i] - 1) * span / 127 : 0;
+        H->cv_rect(x, 4, 24, span + 2, C_DIM);
+        H->cv_rect(x + 1, 5, 22, span, C_BLACK);
+        if (meter_seen[i]) { H->cv_rect(x + 1, span + 5 - h, 22, h, C_GOLD); H->cv_rect(x + 1, span + 3, 22, 2, C_TEXT); }
     }
     H->cv_blit(0, 66);
 }
@@ -852,7 +893,7 @@ static void draw(uint32_t full)
     for (i = 1; i < MD_CS80_RIBBON; i++) if (seen[i] != shown[i]) { seen[i] = shown[i]; drawn = ~0u; }
     static uint32_t shown_tick;
     if (nf_tick != shown_tick) { shown_tick = nf_tick; drawn = ~0u; }
-    if (drawn != page) { draw_page(); drawn = page; }
+    if (drawn != page) { draw_page(); drawn = page; change = 1; }
     if (now - t_meter >= 40u) {
         t_meter = now;
         for (i = 0; i < MD_CS80_VOICES; i++) if (meter_seen[i] != meter[i]) { meter_seen[i] = meter[i]; change = 1; }
@@ -944,4 +985,4 @@ static int init(const hb_host_t *h)
 }
 static void release(void) { all_off(); lost = 1; }
 
-HB_DESC = {HB_ABI, "ARGO", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL | HB_F_ASK | HB_F_EXPR, midi};
+HB_DESC = {HB_ABI, "ARGO", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL | HB_F_ASK | HB_F_EXPR | HB_F_XBTN, midi};
