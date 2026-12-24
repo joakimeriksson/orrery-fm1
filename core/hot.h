@@ -22,6 +22,9 @@ static inline void *md_far_pointer(void *p) { void *volatile q = p; return q; } 
 #define MD_FAR(fn) (&(fn))
 #endif
 #define MD_INLINE static inline __attribute__((always_inline))
+/* Main-loop code that is large and runs rarely (a page's drawing, the panel's events): built for size whatever the
+ * unit's flags (clang's minsize; flash is the module's tight resource, not this code's time) */
+#define MD_COLD __attribute__((minsize))
 
 /* n words of zero (the library's memset is a byte at a time, and in the flash) */
 MD_INLINE void md_clear32(int32_t *p, uint32_t n)

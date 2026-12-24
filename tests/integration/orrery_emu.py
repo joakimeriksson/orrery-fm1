@@ -22,10 +22,11 @@ ROOT = Path(__file__).resolve().parents[2]
 SR = 44100
 
 
-def run(harbor, image, keys, ms, out):
+def run(harbor, image, keys, ms, out, flash=None):
     out.mkdir(parents=True, exist_ok=True)
     r = subprocess.run([sys.executable, str(harbor / "tools" / "dock.py"), "emu", "--bin", str(image), "--ms", str(ms),
-                        "--keys", keys, "--out", str(out)], capture_output=True, text=True, cwd=harbor)
+                        "--keys", keys, "--out", str(out), *(["--flash", str(flash)] if flash else [])],
+                       capture_output=True, text=True, cwd=harbor)
     if r.returncode:
         raise SystemExit(f"{image.name}: {r.stderr or r.stdout}")
     w = wave.open(str(out / "audio.wav"))
@@ -112,6 +113,89 @@ def main():
         subprocess.run(["uv", "run", "--with", "numpy", "--with", "pillow", str(ROOT / "tools" / "spectrogram.py"),
                         str(out / "audio.wav"), str(out / "spectrogram.png"), f"ORRERY on the session ({image_name})"],
                        capture_output=True, cwd=ROOT)
+        # STUDIO with the band playing: the same start, then a short HOME at 2.5 s, ENV (the bass's sound) and KNOB1
+        # six clicks, SEQ (the bass's A) and keys 1 and 3 toggled; it ends in STUDIO (panel.ppm is its STEPS page)
+        keys = (f"700:8,750:8^,900:e6:{idx},1100:8,1150:8^,1180:2,1200:2^,1220:e6:1,1400:7,1420:7^,"
+                "1500:12,1550:12^,2500:8,2650:8^,3200:4,3250:4^,3500:e2:6,4200:11,4250:11^,4500:14,4550:14^,"
+                "4700:16,4750:16^")
+        out = ROOT / "build" / "integration" / (image_name.replace("_xip.bin", "") + "-studio")
+        s, log = run(a.harbor, image, keys, 6500, out)
+        left = s[0::2]
+        tail = log.split("---")[-1]
+        worst = float(tail.split("worst ")[1].split("(")[1].split(" %")[0])
+        overruns = int(tail.split(" overruns")[0].split(",")[-1])
+        r8 = periodicity(left[int(3.0 * SR):int(6.3 * SR)], 0.25 * SR)
+        playing = rms(left[int(3.0 * SR):int(6.3 * SR)])
+        checks = [
+            ("studio", "studio:" not in log, "STUDIO opened (no refusal in the log)"),
+            ("studio overruns", overruns == 0, f"{overruns} overruns in STUDIO"),
+            ("studio budget", worst < 70.0, f"worst block {worst} % with STUDIO's edits (budget 70 %)"),
+            ("studio band", r8 > 0.4 and playing > 800, f"the band plays on in STUDIO: correlation {r8:.2f}, RMS {playing:.0f}"),
+        ]
+        for case, ok, why in checks:
+            print(f"  {'ok  ' if ok else 'FAIL'} {image_name} {case}: {why}")
+            if not ok:
+                failures.append(f"{image_name} {case}")
+        # a song in STUDIO: the same start, a short HOME at 2.5 s, ARP (SONG), REC twice (two sections, the second a
+        # copy), KNOB1 (its bass B), PLAY to stop the band and PLAY again: the song from the second section, looping
+        keys = (f"700:8,750:8^,900:e6:{idx},1100:8,1150:8^,1180:2,1200:2^,1220:e6:1,1400:7,1420:7^,"
+                "1500:12,1550:12^,2500:8,2650:8^,3000:10,3050:10^,3200:13,3250:13^,3400:13,3450:13^,3600:e2:1,"
+                "4000:12,4050:12^,4300:12,4350:12^")
+        out = ROOT / "build" / "integration" / (image_name.replace("_xip.bin", "") + "-song")
+        s, log = run(a.harbor, image, keys, 9000, out)
+        left = s[0::2]
+        tail = log.split("---")[-1]
+        worst = float(tail.split("worst ")[1].split("(")[1].split(" %")[0])
+        overruns = int(tail.split(" overruns")[0].split(",")[-1])
+        sung = rms(left[int(5.0 * SR):int(8.8 * SR)])
+        quiet, _ = run(a.harbor, image, keys.rsplit(",4300:", 1)[0], 9000, out.with_name(out.name + "-stopped"))
+        stopped = rms(quiet[0::2][int(5.0 * SR):int(8.8 * SR)])   # the same, stopped and not started again
+        checks = [
+            ("song", "studio:" not in log, "STUDIO opened, the song made (no refusal in the log)"),
+            ("song overruns", overruns == 0, f"{overruns} overruns with the song"),
+            ("song budget", worst < 70.0, f"worst block {worst} % with the song playing (budget 70 %)"),
+            ("song plays", sung > 800 and sung > stopped * 2, f"the song plays: RMS {sung:.0f} (stopped instead: {stopped:.0f})"),
+        ]
+        for case, ok, why in checks:
+            print(f"  {'ok  ' if ok else 'FAIL'} {image_name} {case}: {why}")
+            if not ok:
+                failures.append(f"{image_name} {case}")
+        # saved, then a power cycle (M5-02): STUDIO on PULSE, ALGORITHM +30 on LIVE (150 BPM), SAVE; the next boot from
+        # that flash: STUDIO, SEL + SAVE (the saved project), PLAY at 3.2 s. The hat's period says which tempo plays:
+        # 200 ms at 150, 250 at 120 (the same boot without the load, from the same flash)
+        start = f"700:8,750:8^,900:e6:{idx},1100:8,1150:8^,1180:2,1200:2^,1220:e6:1,1400:7,1420:7^,2000:8,2150:8^"
+        base = ROOT / "build" / "integration" / (image_name.replace("_xip.bin", "") + "-storage")
+        flash = base / "flash.bin"
+        if flash.exists():
+            flash.unlink()
+        _, log_saved = run(a.harbor, image, start + ",2500:e1:30,3000:9,3050:9^", 4500, base / "save", flash)
+        import shutil
+        shutil.copy(flash, base / "flash-load.bin")
+        shutil.copy(flash, base / "flash-plain.bin")
+        play = ",3200:12,3250:12^"
+        s, log_loaded = run(a.harbor, image, start + ",2500:3,2600:9,2650:9^,2700:3^" + play, 8000, base / "load",
+                            base / "flash-load.bin")
+        plain, _ = run(a.harbor, image, start + play, 8000, base / "plain", base / "flash-plain.bin")
+        left, other = s[0::2], plain[0::2]
+        quiet, playing = rms(left[int(2.2 * SR):int(3.1 * SR)]), rms(left[int(4.5 * SR):int(7.8 * SR)])
+        plain_quiet = rms(other[int(2.2 * SR):int(3.1 * SR)])
+        got = (periodicity(left[int(4.5 * SR):int(7.8 * SR)], 0.2 * SR), periodicity(left[int(4.5 * SR):int(7.8 * SR)], 0.25 * SR))
+        was = (periodicity(other[int(4.5 * SR):int(7.8 * SR)], 0.2 * SR), periodicity(other[int(4.5 * SR):int(7.8 * SR)], 0.25 * SR))
+        tail = log_loaded.split("---")[-1]
+        overruns = int(tail.split(" overruns")[0].split(",")[-1])
+        checks = [
+            ("save", "bank saved" in log_saved and "bank not saved" not in log_saved, "STUDIO's SAVE wrote the bank"),
+            ("load", "bank loaded" in log_loaded, "after the power cycle SEL + SAVE read it back"),
+            ("no autoplay", quiet < playing / 3 and quiet < plain_quiet * 1.5 + 50,
+             f"nothing starts until PLAY after the boot and the load: RMS {quiet:.0f} (without the load {plain_quiet:.0f}, playing {playing:.0f})"),
+            ("tempo", got[0] > 0.4 and got[0] > got[1] + 0.1 and was[1] > was[0] + 0.1,
+             f"the saved 150 BPM plays: hat at 200 ms {got[0]:.2f} / 250 ms {got[1]:.2f} (without the load {was[0]:.2f} / {was[1]:.2f})"),
+            ("load overruns", overruns == 0, f"{overruns} overruns"),
+        ]
+        for case, ok, why in checks:
+            print(f"  {'ok  ' if ok else 'FAIL'} {image_name} {case}: {why}")
+            if not ok:
+                failures.append(f"{image_name} {case}")
     print("all passed" if not failures else f"FAILED: {', '.join(failures)}")
     return 1 if failures else 0
 

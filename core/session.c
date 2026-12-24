@@ -198,6 +198,81 @@ int md_session_init(md_session_t *s, const md_session_config_t *c)
 
 /* ---- main side ------------------------------------------------------------------ */
 
+int md_session_capture_request(md_session_t *s)
+{
+    if (!s) return MD_ERR_ARGUMENT;
+    uint32_t next = s->capture_generation + 1u ? s->capture_generation + 1u : 1u;
+    md_command_t c = {.kind = MD_CMD_CAPTURE, .value = next};
+    int status = md_session_submit(s, &c);
+    if (!status) s->capture_generation = next;
+    return status;
+}
+int md_session_capture(const md_session_t *s, const md_session_capture_t **out)
+{
+    if (!s || !out) return MD_ERR_ARGUMENT;
+    if (!s->capture_generation || s->capture_ack != s->capture_generation) return MD_ERR_STATE;
+    MD_FENCE();
+    *out = &s->capture;
+    return MD_OK;
+}
+
+int md_session_restore(md_session_t *s, const md_session_capture_t *to, const md_session_capture_t *now, uint32_t *cursor,
+                       uint32_t *skipped)
+{
+    enum { PARAMS = MD_SESSION_SLOTS * MD_SESSION_MAX_PARAMS, MIX = MD_TRACKS * MD_MIX_TRACK_PARAM_COUNT };
+    if (!s || !to || !now || !cursor) return MD_ERR_ARGUMENT;
+    for (; *cursor < PARAMS + MIX + MD_MIX_BUSES + MD_TRACKS * MD_MIX_INSERTS + 1u; (*cursor)++) {
+        uint32_t i = *cursor;
+        md_command_t c = {.kind = MD_CMD_EVENT};
+        int status;
+        if (i < PARAMS) {
+            uint32_t slot = i / MD_SESSION_MAX_PARAMS, k = i % MD_SESSION_MAX_PARAMS, track = 0;
+            uint16_t group;
+            const md_processor_desc_t *d = 0;
+            if (to->base[slot][k] == now->base[slot][k]) continue;
+            if (slot < MD_TRACKS) {
+                if (to->choice[slot] != now->choice[slot] || !s->choice[slot][now->choice[slot]]) continue;
+                d = &s->choice[slot][now->choice[slot]]->desc->processor; track = slot; group = MD_TARGET_INSTRUMENT;
+            } else if (slot < MD_TRACKS + MD_TRACKS * MD_MIX_INSERTS) {
+                uint32_t t = (slot - MD_TRACKS) / MD_MIX_INSERTS, n = (slot - MD_TRACKS) % MD_MIX_INSERTS;
+                if (s->insert[t][n]) d = &s->insert[t][n]->desc->processor;
+                track = t; group = n ? MD_TARGET_INSERT_2 : MD_TARGET_INSERT_1;
+            } else if (slot < MD_SESSION_SLOTS - 1u) {
+                uint32_t b = slot - MD_TRACKS - MD_TRACKS * MD_MIX_INSERTS;
+                if (s->bus[b]) d = &s->bus[b]->desc->processor;
+                group = b ? MD_TARGET_REVERB : MD_TARGET_ECHO;
+            } else {
+                if (s->master) d = &s->master->desc->processor;
+                group = MD_TARGET_MASTER_FILTER;
+            }
+            if (!d || k >= d->param_count || (d->params[k].flags & MD_PARAM_READ_ONLY)) continue;
+            c.event = (md_event_t){.kind = MD_EVENT_PARAM, .track = (uint8_t)track, .source = MD_SOURCE_NONE};
+            c.event.data.param.id = (uint16_t)(group | d->params[k].id);
+            c.event.data.param.value = to->base[slot][k];
+        } else if (i < PARAMS + MIX) {
+            uint32_t t = (i - PARAMS) / MD_MIX_TRACK_PARAM_COUNT, k = (i - PARAMS) % MD_MIX_TRACK_PARAM_COUNT;
+            if (to->mix[t][k] == now->mix[t][k]) continue;
+            c.event = (md_event_t){.kind = MD_EVENT_PARAM, .track = (uint8_t)t, .source = MD_SOURCE_NONE};
+            c.event.data.param.id = (uint16_t)(MD_TARGET_MIXER | (k + 1u));
+            c.event.data.param.value = to->mix[t][k];
+        } else if (i < PARAMS + MIX + MD_MIX_BUSES) {
+            uint32_t b = i - PARAMS - MIX;
+            if (to->return_level[b] == now->return_level[b]) continue;
+            c = (md_command_t){.kind = MD_CMD_RETURN_LEVEL, .arg = (uint8_t)b, .value = (uint32_t)to->return_level[b]};
+        } else if (i < PARAMS + MIX + MD_MIX_BUSES + MD_TRACKS * MD_MIX_INSERTS) {
+            uint32_t j = i - PARAMS - MIX - MD_MIX_BUSES, t = j / MD_MIX_INSERTS, n = j % MD_MIX_INSERTS;
+            if (to->bypass[t][n] == now->bypass[t][n] || !s->insert[t][n]) continue;
+            c = (md_command_t){.kind = MD_CMD_BYPASS, .track = (uint8_t)t, .arg = (uint8_t)n, .value = to->bypass[t][n]};
+        } else {
+            if (to->master_bypass == now->master_bypass) continue;
+            c = (md_command_t){.kind = MD_CMD_BYPASS, .track = MD_BYPASS_MASTER, .value = to->master_bypass};
+        }
+        status = md_session_submit(s, &c);
+        if (status == MD_ERR_CAPACITY) return status;
+        if (status && skipped) (*skipped)++;
+    }
+    return MD_OK;
+}
 static int is_release(const md_command_t *c)
 {
     if (c->kind == MD_CMD_STOP) return 1;
@@ -225,6 +300,9 @@ int md_session_submit(md_session_t *s, const md_command_t *c)
     if (c->kind == MD_CMD_BANK || c->kind == MD_CMD_SOUND) return MD_ERR_ARGUMENT; /* use the edit calls */
     int release = is_release(c);
     int status = md_ring_push(&s->ring, c, release);
+    /* a bind audio will take (one it refuses, it counts in command_errors and the track keeps its instrument) */
+    if (!status && c->kind == MD_CMD_BIND && c->track < MD_TRACKS && c->value <= 2u && s->choice[c->track][c->value])
+        s->main_choice[c->track] = (uint8_t)c->value;
     if (status != MD_ERR_CAPACITY || !release) return status;
     if (c->kind == MD_CMD_STOP) raise_request(&s->control_request[0], &s->control_seen[0]);
     else if (c->kind == MD_CMD_SUSTAIN) request_flush(s, c->event.source);
@@ -281,9 +359,27 @@ md_seq_bank_t *md_session_edit_bank(md_session_t *s)
     md_seq_bank_t *staging = &s->bank[1u - s->main_live];
     if (!s->staging_open) {
         *staging = s->bank[s->main_live]; /* both are read-only to audio except the live one, which it only reads */
+        s->song_table[1u - s->main_live] = s->song_table[s->main_live];
         s->staging_open = 1;
     }
     return staging;
+}
+int md_session_stage_song(md_session_t *s, const md_section_t *sections, const uint8_t *tags, uint8_t count,
+                          uint8_t loop)
+{
+    if (!s || (count && !sections)) return MD_ERR_ARGUMENT;
+    if (!s->staging_open) return MD_ERR_STATE;
+    if (count > MD_MAX_SECTIONS || loop > 1u) return MD_ERR_RANGE;
+    md_song_table_t *t = &s->song_table[1u - s->main_live];
+    memset(t, 0, sizeof *t);
+    if (count) memcpy(t->section, sections, count * sizeof *sections);
+    for (uint32_t i = 0; i < count; i++) {
+        t->tag[i] = tags ? tags[i] : (uint8_t)i;
+        for (uint32_t j = 0; j < i; j++) if (t->tag[j] == t->tag[i]) return MD_ERR_FORMAT;   /* tags are distinct */
+    }
+    t->count = count;
+    t->loop = loop;
+    return MD_OK;
 }
 static int publish_bank(md_session_t *s, uint8_t at_bar);
 int md_session_publish_bank(md_session_t *s) { return publish_bank(s, 0); }
@@ -309,9 +405,11 @@ int md_session_stage_sound(md_session_t *s, uint8_t track, uint16_t version, con
 {
     if (!s || track >= MD_TRACKS || (!src && bytes)) return MD_ERR_ARGUMENT;
     if (bytes > MD_SESSION_SOUND_BYTES) return MD_ERR_CAPACITY;
-    if (!s->instrument[track]) return MD_ERR_NOT_FOUND; /* bindings are fixed after init */
+    /* the instrument it will reach: the last bind submitted (choice[] is fixed after init; instrument[] is audio's) */
+    const md_instrument_t *inst = s->choice[track][s->main_choice[track]];
+    if (!inst) return MD_ERR_NOT_FOUND;
     if (md_session_pending(s) & 2u) return MD_ERR_STATE;
-    int status = md_sound_validate(s->instrument[track]->desc, version, src, bytes);
+    int status = md_sound_validate(inst->desc, version, src, bytes);
     if (status) return status;
     if (bytes) memcpy(s->sound, src, bytes);
     s->sound_bytes = (uint16_t)bytes;
@@ -380,8 +478,10 @@ static int swap_bank(md_session_t *s, const md_command_t *c)
             (void)md_seq_mute(&s->seq, t, 0);
         }
     s->seq.bank = next; /* published between iterations, never during one */
-    MD_FENCE();
-    s->bank_ack = c->value;
+    s->song_live = c->arg;
+    s->song_retable = 1;  /* taken after this block's md_song_block; acknowledged after it, so main does not write
+                           * the table the song reads until the song has the new one (review N1) */
+    s->song_ack = c->value;
     return MD_OK;
 }
 /* a bank that waits for the bar line: swapped in the block the line falls in (or that starts on it), or when
@@ -429,11 +529,56 @@ static int apply_sound(md_session_t *s, const md_command_t *c)
     s->sound_ack = c->value; /* acknowledged either way: the staging slot is free again */
     return status;
 }
+static int capture(md_session_t *s, const md_command_t *c)
+{
+    md_session_capture_t *k = &s->capture;
+    memcpy(k->base, s->base, sizeof k->base);
+    memcpy(k->mix, s->mix_base, sizeof k->mix);
+    for (uint32_t b = 0; b < MD_MIX_BUSES; b++) k->return_level[b] = s->mixer.return_level[b];
+    for (uint32_t t = 0; t < MD_TRACKS; t++) {
+        for (uint32_t i = 0; i < MD_MIX_INSERTS; i++) k->bypass[t][i] = s->mixer.track[t].insert[i].bypass;
+        k->choice[t] = 0;
+        for (uint8_t j = 0; j < 3u; j++) if (s->choice[t][j] && s->choice[t][j] == s->instrument[t]) { k->choice[t] = j; break; }
+    }
+    k->master_bypass = s->mixer.master.bypass;
+    MD_FENCE();
+    s->capture_ack = c->value;
+    return MD_OK;
+}
 static int bypass(md_session_t *s, const md_command_t *c)
 {
     if (c->value > 1u) return MD_ERR_RANGE;
     if (c->track == MD_BYPASS_MASTER) return md_mixer_master_bypass(&s->mixer, (int)c->value);
     return md_mixer_insert_bypass(&s->mixer, c->track, c->arg, (int)c->value);
+}
+/* the song (MD_CMD_SONG): from a section of the table playing, a launch, or off */
+static int song_command(md_session_t *s, const md_command_t *c)
+{
+    const md_song_table_t *table = &s->song_table[s->song_live];
+    switch (c->arg) {
+    case MD_SONG_OP_START: {
+        if (!table->count) return MD_ERR_STATE;
+        _Static_assert(MD_PATTERNS_PER_TRACK <= 4u && 8u + 2u * MD_TRACKS <= 31u, "a start's patterns fit its value");
+        uint32_t v = c->value, given = v & MD_SONG_START_SELECTED, section = given ? MD_SONG_START_SECTION(v) : v;
+        if (given && (v & ~(MD_SONG_START_SELECTED | ((1u << (8u + 2u * MD_TRACKS)) - 1u)))) return MD_ERR_RANGE;
+        if (section >= table->count) return MD_ERR_RANGE;
+        uint8_t selected[MD_TRACKS];   /* the project's when the start says (a song played before left others) */
+        for (uint32_t t = 0; t < MD_TRACKS; t++) selected[t] = given ? MD_SONG_START_PATTERN(v, t) : s->seq.track[t].pattern;
+        if (s->song.playing) (void)md_song_stop(&s->song, &s->seq);
+        if (s->seq.running) (void)md_seq_stop(&s->seq);
+        int status = md_song_init(&s->song, table->section, table->count, table->loop);
+        s->song.tag = table->tag;
+        md_position_t at = {0};
+        if (!status) status = md_transport_start(&s->clock, at);
+        if (!status) status = md_song_start(&s->song, &s->seq, at, (uint8_t)section, 0, 0, selected);
+        return status;
+    }
+    case MD_SONG_OP_LAUNCH:
+        if (c->value >= 256u || c->track > 1u) return MD_ERR_RANGE;
+        return md_song_launch(&s->song, &s->seq, &s->clock, (uint8_t)c->value, c->track);
+    case MD_SONG_OP_OFF: return s->song.playing ? md_song_stop(&s->song, &s->seq) : MD_OK;
+    default: return MD_ERR_RANGE;
+    }
 }
 static int apply_command(md_session_t *s, const md_command_t *c)
 {
@@ -448,9 +593,11 @@ static int apply_command(md_session_t *s, const md_command_t *c)
         return c->value > 1u ? MD_ERR_RANGE : md_router_sustain(&s->router, c->track, c->event.source, c->value);
     case MD_CMD_START: {
         md_position_t at = {.quarter = c->value};
+        if (s->song.playing) (void)md_song_stop(&s->song, &s->seq);   /* the patterns, without the song */
         int status = md_transport_start(&s->clock, at);
         return status ? status : md_seq_start(&s->seq, at);
     }
+    case MD_CMD_SONG: return song_command(s, c);
     case MD_CMD_STOP: {
         int status = md_seq_stop(&s->seq);
         int clock = md_transport_stop(&s->clock);
@@ -494,6 +641,8 @@ static int apply_command(md_session_t *s, const md_command_t *c)
         return apply_sound(s, c);
     case MD_CMD_BIND:
         return bind(s, c);
+    case MD_CMD_CAPTURE:
+        return capture(s, c);
     default:
         return MD_ERR_ARGUMENT;
     }
@@ -521,6 +670,16 @@ static int dispatch(md_session_t *s, const md_event_t *e)
 }
 static void publish(md_session_t *s)
 {
+    const md_song_t *g = &s->song;
+    s->stats.song_playing = g->playing;
+    s->stats.song_current = g->current;
+    s->stats.song_next = g->playing ? g->next : MD_SONG_NONE;
+    s->stats.song_launched = g->playing && g->launched;
+    s->stats.song_bars = (uint8_t)(g->playing ? g->end_bar - g->start_bar : 0u);   /* the section's bars as it plays */
+    {
+        uint32_t bars = (uint32_t)(s->clock.position.quarter - g->origin.quarter) / 4u;
+        s->stats.song_bar = (uint16_t)(g->playing && bars >= g->start_bar ? bars - g->start_bar : 0u);
+    }
     md_session_snapshot_t *st = &s->stats;
     st->position = s->clock.position;
     st->samples = s->clock.samples;
@@ -533,6 +692,8 @@ static void publish(md_session_t *s)
         st->cursor[t] = s->seq.track[t].cursor;
         st->queued[t] = s->seq.track[t].queued;
         st->requested[t] = s->seq.track[t].requested;
+        st->next[t] = s->seq.track[t].next;
+        st->odd[t] = (uint8_t)(s->seq.track[t].visits & 1u);
     }
     st->seq_dropped = s->seq.dropped_notes;
     st->seq_base_errors = s->seq.base_errors;
@@ -725,6 +886,26 @@ int md_session_render(md_session_t *s, int32_t *out, uint32_t frames)
     }
 
     if (s->bank_waiting) bank_at_bar(s, frames);
+    if (s->song.playing) {
+        int sung = md_song_block(&s->song, &s->seq, &s->clock);
+        if (sung < 0) note_error(s, sung);
+        else if (sung & MD_SONG_ENDED) {   /* not looping: every track silenced at the line; the transport stops */
+            (void)md_seq_stop(&s->seq);
+            (void)md_transport_stop(&s->clock);
+            st->song_ends++;
+        }
+    }
+    if (s->song_retable) {
+        const md_song_table_t *table = &s->song_table[s->song_live];
+        s->song_retable = 0;
+        if (s->song.playing) {
+            int sung = table->count ? md_song_retable(&s->song, &s->seq, table->section, table->tag, table->count, table->loop)
+                                    : md_song_stop(&s->song, &s->seq);
+            if (sung) note_error(s, sung);
+        }
+        MD_FENCE();
+        s->bank_ack = s->song_ack;
+    }
     PROF(MD_PROF_DRAIN);
     for (uint32_t t = 0; t < MD_TRACKS; t++) md_clear32(s->track_buffer[t], 2u * frames);
     PROF(MD_PROF_CLEAR);

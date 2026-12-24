@@ -17,16 +17,27 @@ typedef struct {
     int (*base_value)(void *context,uint8_t track,uint16_t target,int32_t *value);
 } md_seq_callbacks_t;
 enum {
-    MD_SEQ_RESTORE, MD_SEQ_LOCK, MD_SEQ_RELEASE, MD_SEQ_TRIGGER, MD_SEQ_LEGATO_CLEANUP
+    /* PLAN.md's equal-timestamp order: a transition's source release (stop, mute, launch, section change), then
+     * restores and locks, then note-offs (a mono step's or a rest's release among them), then ons and hits */
+    MD_SEQ_FLUSH, MD_SEQ_RESTORE, MD_SEQ_LOCK, MD_SEQ_RELEASE, MD_SEQ_TRIGGER, MD_SEQ_LEGATO_CLEANUP
 };
 typedef struct {md_timed_event_t timed;uint8_t priority;} md_seq_event_t;
 typedef struct {uint16_t target;uint8_t active;int32_t base;} md_seq_lock_state_t;
+/* A song section's change of one track, at an exact position (core/song.c): a pattern (its phase from `at`) or
+ * MD_PATTERN_HOLD (pattern and phase kept), silent or not (a REST or the section's mute), and the section's
+ * transpose of pitched steps. */
+typedef struct {md_position_t at;uint8_t pattern,silent;int8_t transpose;uint8_t reserved;} md_seq_change_t;
+/* Where seek puts a track (stopped): as if it had played from its pattern's origin (core/song.c computes it). */
+typedef struct {md_position_t next;uint64_t visits;uint8_t pattern,cursor,silent,inside;int8_t transpose;} md_seq_place_t;
 typedef struct {
     md_position_t next, launch_at;
     uint64_t visits;
     md_note_token_t last[4];
     md_seq_lock_state_t lock;
+    md_seq_change_t change;
     uint8_t last_count, pattern, cursor, muted, queued, requested;
+    uint8_t changing, silent, relock; /* a change waiting; silent by the song; the placed step's lock to apply */
+    int8_t transpose;                 /* the section's, added to the pattern's on pitched steps */
 } md_seq_track_t;
 typedef struct {
     md_position_t off;
@@ -60,6 +71,19 @@ int md_seq_mute(md_seq_t *,uint8_t track,uint32_t mute);
  * boundary (<=7 samples at40BPM), avoiding render-block quantization.
  * Stopped selection changes immediately without a queued launch. */
 int md_seq_launch(md_seq_t *,const md_transport_t *,uint8_t track,uint8_t pattern,uint32_t immediate);
+/* A song change for a track, replacing one that waits. It is made in the block its position falls in, after
+ * that timestamp's flushes and before its manual launch, locks, offs and ons (a past position: at the next
+ * block's start). A pattern change or going silent releases the track's sequenced notes and restores its lock;
+ * HOLD keeps notes sounding to their ends. NULL withdraws a waiting change. Not while iterating. */
+int md_seq_change(md_seq_t *,uint8_t track,const md_seq_change_t *);
+/* After md_seq_start, before the first block: put a track where seek reconstructed it. Its waiting launch and
+ * change are cleared. `inside` 1: the moment is inside the step before `cursor` (it started before and has not
+ * ended), whose lock is applied at the first block's start unless the track is silent or muted, as playing
+ * through would have left it; 0: the moment is a step's start or the pattern's origin. */
+int md_seq_place(md_seq_t *,uint8_t track,const md_seq_place_t *);
+/* The song lets go: every track's waiting change is withdrawn, its silence and its section transpose cleared
+ * (a track the song had silent plays from its next step). Not while iterating. */
+int md_seq_song_off(md_seq_t *);
 int md_seq_begin(md_seq_t *,const md_transport_t *,uint32_t frames);
 /* Returns1/event,0/drained,negative/error. Caller drains before advancing clock
  * or editing state. Merge by offset then priority, preserving returned order for

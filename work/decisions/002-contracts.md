@@ -128,6 +128,10 @@ step, including rest/probability skips, before applying another lock. UI base ed
 
 ## Exact v1 wire regions
 
+**Revised by decision 003 (M5-01)** for the five tracks: the regions' sizes and offsets below are 003's now (header
+64, five tracks, 5-byte steps, 8-byte sections, thirteen 10-byte effect records); the fields' meanings and rules
+here stand.
+
 All multibyte values are explicit little endian. Fixed region allocation gives maximum **8096 bytes**, leaving
 80 bytes in the host's 8176-byte bank. The trailing bank space is not part of this version's payload. Codec
 implementation is M5-01; the following offsets are the input contract for earlier model/record/UI work.

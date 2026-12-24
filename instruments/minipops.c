@@ -40,6 +40,8 @@ static int encode(const void *state,uint8_t *dst,uint32_t capacity)
     dst[0]=e->req_volume;dst[1]=e->req_balance;dst[2]=e->req_extra[0];dst[3]=e->req_extra[1];dst[4]=e->req_extra[2];
     return MD_MINIPOPS_SETTINGS_BYTES;
 }
+static const uint8_t settings_byte[]={0,1,2,3,4};   /* LEVEL, BALANCE, QUIJADA, GUIRO, TAMBOURINE */
+MD_ADAPTER_BYTE_ACCESS(settings_byte)
 static int init(void *state,uint32_t rate)
 {
     if(!state)return MD_ERR_ARGUMENT;
@@ -98,5 +100,5 @@ const md_instrument_desc_t MD_MINIPOPS={
         .sample_rates=rates,.sample_rate_count=1,.params=params,.param_count=5,.max_settings_bytes=MD_MINIPOPS_SETTINGS_BYTES},
     .capabilities=MD_CAP_PERCUSSION|MD_CAP_VELOCITY,.max_polyphony=MP_VOICES,.presets=presets,.preset_count=1,
     .drum_voice_count=MP_VOICES,.drum_voices=voices,
-    .init=init,.event=event,.get_param=get_param,.render_add=render,.reset=reset,.encode=encode,.validate=validate,.apply=apply
+    .init=init,.event=event,.get_param=get_param,.render_add=render,.reset=reset,.encode=encode,.validate=validate,.apply=apply,.settings_get=settings_get,.settings_set=settings_set
 };

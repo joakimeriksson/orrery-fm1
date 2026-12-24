@@ -166,3 +166,15 @@ int md_sound_apply(md_instrument_t *i, uint16_t version, const uint8_t *src, uin
     int status=md_sound_validate(i->desc,version,src,bytes);
     return status ? status : i->desc->apply(i->state,src,bytes);
 }
+int md_sound_param_get(const md_instrument_desc_t *d, uint16_t version, const uint8_t *src, uint32_t bytes,
+                       md_param_id_t id, int32_t *value)
+{
+    int status=md_sound_validate(d,version,src,bytes);
+    return status ? status : md_internal_settings_get(&d->processor,d->settings_get,src,bytes,id,value);
+}
+int md_sound_param_set(const md_instrument_desc_t *d, uint16_t version, uint8_t *buf, uint32_t bytes,
+                       md_param_id_t id, int32_t value)
+{
+    int status=md_sound_validate(d,version,buf,bytes);
+    return status ? status : md_internal_settings_set(&d->processor,d->settings_set,d->validate,buf,bytes,id,value);
+}

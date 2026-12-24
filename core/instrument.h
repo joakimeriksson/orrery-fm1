@@ -39,6 +39,12 @@ typedef struct md_instrument_desc {
     int (*encode)(const void *state, uint8_t *dst, uint32_t capacity);
     int (*validate)(const uint8_t *src, uint32_t bytes); /* no mutation */
     int (*apply)(void *state, const uint8_t *src, uint32_t bytes);
+    /* API 3, optional (NULL: not offered). A parameter inside a settings payload of this settings_version,
+     * with no instance: its value, and the payload with that value changed (decision 008). Pure: no state,
+     * host call or allocation. NOT_FOUND for a declared parameter the payload does not hold (a live control);
+     * the wrappers validate the payload before and after, check ranges and read-only. */
+    int (*settings_get)(const uint8_t *src, uint32_t bytes, md_param_id_t id, int32_t *value);
+    int (*settings_set)(uint8_t *dst, uint32_t bytes, md_param_id_t id, int32_t value);
 } md_instrument_desc_t;
 typedef struct {
     const md_instrument_desc_t *desc;
@@ -65,6 +71,13 @@ int md_sound_validate(const md_instrument_desc_t *, uint16_t settings_version,
                       const uint8_t *src, uint32_t bytes);
 int md_sound_apply(md_instrument_t *, uint16_t settings_version,
                    const uint8_t *src, uint32_t bytes);
+/* A parameter of a sound payload without an instance (settings_get / settings_set). get: MD_ERR_UNSUPPORTED
+ * when the descriptor offers no access, NOT_FOUND for a parameter that is not declared or not in the payload.
+ * set changes buf (bytes long, a valid payload) only when the result is valid; read-only: UNSUPPORTED. */
+int md_sound_param_get(const md_instrument_desc_t *, uint16_t settings_version, const uint8_t *src,
+                       uint32_t bytes, md_param_id_t id, int32_t *value);
+int md_sound_param_set(const md_instrument_desc_t *, uint16_t settings_version, uint8_t *buf,
+                       uint32_t bytes, md_param_id_t id, int32_t value);
 
 /* Initialization validates descriptor, capacity, rate and power-of-two alignment
  * before calling init. Failure leaves the handle uninitialized; init must not

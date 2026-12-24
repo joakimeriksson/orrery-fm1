@@ -28,7 +28,7 @@ def build(harbor, variant):
     env = dict(os.environ, PYTHON=str(HARBOR_PY), HB_MOUNT=str(ROOT))
     mod = ROOT / "tests" / "stress" / f"stress{variant}"
     only = ["--only"] if "--only" in (harbor / "tools" / "build.py").read_text() else []   # (not on fm1-dock's main yet)
-    r = subprocess.run(["./build.sh", "--no-package", *only, "--modules", f"cs1,scintilla,{mod}"],
+    r = subprocess.run(["./build.sh", "--no-package", *only, "--modules", f"cs1,{mod}"],   # (with SCINTILLA too the modules outgrow the flash since STUDIO)
                        cwd=harbor, env=env, capture_output=True, text=True)
     line = next((l for l in r.stdout.splitlines() if l.startswith("module ORRERY")), "")
     if r.returncode or not line:
@@ -39,7 +39,7 @@ def build(harbor, variant):
 def run(harbor, ms, out):
     out.mkdir(parents=True, exist_ok=True)
     image = harbor / "build" / "fm1-dock_xip.bin"
-    keys = "700:8,750:8^,900:e6:3,1100:8,1150:8^"      # the picker: ORRERY is slot 3 after CS-1 and SCINTILLA
+    keys = "700:8,750:8^,900:e6:2,1100:8,1150:8^"      # the picker: ORRERY is slot 2 after CS-1
     r = subprocess.run([sys.executable, str(harbor / "tools" / "dock.py"), "emu", "--bin", str(image), "--ms", str(ms),
                         "--keys", keys, "--out", str(out)], cwd=harbor, capture_output=True, text=True)
     if r.returncode:

@@ -75,3 +75,14 @@ A real FM-1 or SMK-37: load, how the pressure feels, listening. fm1-emu's pressu
 3. The band on core/session.c: bass, drums, echo, balance, two cores; measure again. A key's pressure comes 100 times a
    second: keep it out of the session's 128-command ring (argo.c's byte a note and a bit is the pattern).
 4. Scenes. 5. The demo. 6. A device, when Joakim says so.
+
+## 2026-12-24: the SMK-37 patches and main merged
+
+- Merged argo-ribbon's three patches (A0-01, A0-04, A0-05): `argo/smk_ribbon.h` (pads and wheel slide the lead),
+  `argo/night_fall.h` (scene 11, its own chord loop; the chords here are original, in E minor), `argo/pad_kit.h` (drums
+  on the lower pads, KNOB BANK switches). The routing mask is sixteen bits.
+- Checks: `tests/integration/argo_native.py` (ARGO natively under the sanitizers), `argo_emu.py --dock DIR`,
+  `argo_smk.py DOCK OUT` after a `--board smk37` build, `tests/native/{cs80,smk_ribbon}_test.c`.
+- Merged origin/main with STUDIO; ARGO does not use STUDIO's project, recorder or song yet. Edits to a scene are lost
+  when another is chosen. Next: keep every scene's edits (bank, SAVE), then a STEPS page for bass, drums and snare.
+- `orrery_emu.py` reads the slot table at 0x30000; fm1-dock 999d5fa has it at 0x14000: run with that until it is fixed.
