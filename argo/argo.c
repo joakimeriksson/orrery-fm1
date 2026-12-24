@@ -500,8 +500,15 @@ static void render(int32_t *out, uint32_t n)
 static const char *const CS_BACK[] = {"CS STRING 1", "STRINGS 81", "STRING MACHINE", "SHIMMER CHOIR", "WARM SKY", "SOFT BRASS"};
 #define CS_BACKS (sizeof CS_BACK / sizeof CS_BACK[0])
 #define BACKS (ENS_N_PRESETS + CS_BACKS)
-#define MAGIC 0xA604u
-static struct { uint16_t magic; uint8_t cs[MD_CS80_SETTINGS_BYTES], v[K_KEPT], octave; } kept;
+#define MAGIC 0xA605u
+/* One scene as the player has it: the pages' values and the lead's. `own`: the lead's values that are the scene's own
+ * (a bit a parameter); the others are as its sound sets them, and 0 here. New values go at the end (memory.h). */
+typedef struct { uint16_t own; uint8_t cs[MD_CS80_SETTINGS_BYTES], v[K_KEPT]; } take_t;
+#define CS_BIT(id) (1u << ((id) - 1u))
+#define CS_ALL ((1u << MD_CS80_SETTINGS_BYTES) - 1u)
+#define CS_ALWAYS (CS_BIT(MD_CS80_SOUND) | CS_BIT(MD_CS80_LEVEL) | CS_BIT(MD_CS80_TOUCH_BRILL))   /* no sound sets the last two */
+#define CS_PLAYER (CS_BIT(MD_CS80_AUTO) | CS_BIT(MD_CS80_VOICE_COUNT) | CS_BIT(MD_CS80_TOUCH))    /* the same in every scene */
+static struct { uint16_t magic; uint8_t octave, automatic, voices, touch; take_t now; } kept;
 typedef struct { const char *name; uint8_t kind, id; int16_t lo, hi, step; } knob_t;
 static const char *const PAGE_NAME[PAGES] = {"PLAY", "TOUCH", "ROOM", "BACK", "SKY", "CITY", "BEAT"};
 static const knob_t KNOB[PAGES][4] = {
@@ -520,15 +527,15 @@ static const knob_t KNOB[PAGES][4] = {
     {{"TEMPO", K_TEMPO, 0, 40, 180, 1}, {"DRUM", K_DRUM, 0, 0, 100, 5},
      {"SNARE", K_SNARE, 0, 0, 100, 5}, {"SPLIT", K_SPLIT, 0, 0, 96, 1}}};
 static ribbon_t ribbon;
-static uint32_t page, drawn = ~0u, t_meter, t_save, dirty, buttons;
+static uint32_t page, page_before, drawn = ~0u, t_meter, t_save, dirty, buttons;
 static int32_t seen[MD_CS80_RIBBON + 1];
 static uint8_t meter_seen[MD_CS80_VOICES];
 
-static int32_t knob_get(const knob_t *k) { return k->kind == K_CS ? shown[k->id] : kept.v[k->kind]; }
+static int32_t knob_get(const knob_t *k) { return k->kind == K_CS ? shown[k->id] : kept.now.v[k->kind]; }
 static void touch(void) { dirty = 1; t_save = H->ms(); }
 static const char *back_name(void)
 {
-    uint32_t n = kept.v[K_SOUND];
+    uint32_t n = kept.now.v[K_SOUND];
     return n < ENS_N_PRESETS ? ENS_PRESETS[n].name : CS_BACK[n - ENS_N_PRESETS];
 }
 static uint32_t cs_named(const char *name)
@@ -543,23 +550,23 @@ static uint32_t cs_named(const char *name)
 /* the picked sound at its level; FAT brings the other kind under it: the CS-80's strings, or the string machine */
 static void strings_send(void)
 {
-    uint32_t n = kept.v[K_SOUND], mine = n < ENS_N_PRESETS;
-    int32_t v = kept.v[K_BACK], other = v * kept.v[K_FAT] / 100, m = mine ? v : other;
+    uint32_t n = kept.now.v[K_SOUND], mine = n < ENS_N_PRESETS;
+    int32_t v = kept.now.v[K_BACK], other = v * kept.now.v[K_FAT] / 100, m = mine ? v : other;
     if (mine && n == 6u) m *= 2;                 /* (its breathy choir is a good deal quieter than its strings) */
     param(TO_PAD, MD_ENSEMBLE_PRESET, mine ? (int32_t)n : 0);
     param(TO_PAD, MD_ENSEMBLE_LEVEL, m > 200 ? 200 : m);
     param(TO_BACK, MD_CS80_SOUND, (int32_t)cs_named(mine ? CS_BACK[0] : CS_BACK[n - ENS_N_PRESETS]));
     param(TO_BACK, MD_CS80_LEVEL, mine ? other : v);
     machine = (int32_t)mine;
-    fat = kept.v[K_FAT];
+    fat = kept.now.v[K_FAT];
 }
-static void part_first(void) { part_ask = SCENES[kept.v[K_SCENE]].start ? QUIET : FULL; }
+static void part_first(void) { part_ask = SCENES[kept.now.v[K_SCENE]].start ? QUIET : FULL; }
 static void kept_send(uint32_t k)                /* one of the kept values to what it moves */
 {
-    int32_t v = kept.v[k];
+    int32_t v = kept.now.v[k];
     switch (k) {
     case K_BACK: case K_FAT: case K_SOUND: strings_send(); break;
-    case K_DRONE: drone_level = v; param(TO_DRONE, MD_CS80_LEVEL, v); param(TO_LINE, MD_CS80_LEVEL, SCENES[kept.v[K_SCENE]].held ? 130 : v); break;
+    case K_DRONE: drone_level = v; param(TO_DRONE, MD_CS80_LEVEL, v); param(TO_LINE, MD_CS80_LEVEL, SCENES[kept.now.v[K_SCENE]].held ? 130 : v); break;
     case K_SPLIT: split = (uint32_t)v; if (!v) chord_off(); break;
     case K_ECHO: echo_level = v; break;
     case K_TIME: param(TO_ECHO, MD_ECHO_TIME, v * 10); break;
@@ -573,7 +580,7 @@ static void kept_send(uint32_t k)                /* one of the kept values to wh
     case K_TEMPO: tempo = v; break;
     case K_LOW_ECHO: low_echo = v; break;
     case K_LOW: {
-        uint32_t held = SCENES[kept.v[K_SCENE]].held;
+        uint32_t held = SCENES[kept.now.v[K_SCENE]].held;
         param(TO_DRONE, MD_CS80_SOUND, held ? (int32_t)held : v);
         param(TO_LINE, MD_CS80_SOUND, v);
         kept_send(K_DRONE);
@@ -605,7 +612,7 @@ static void hit(uint32_t recipe, uint32_t note, uint32_t velocity)
 }
 static void weather(uint32_t now)
 {
-    uint32_t rain = kept.v[K_RAIN], thunder = kept.v[K_THUNDER];
+    uint32_t rain = kept.now.v[K_RAIN], thunder = kept.now.v[K_THUNDER];
     if (chord_new && now - t_chord >= 40u) {
         uint32_t low = 128u;
         uint32_t m = 0;
@@ -624,15 +631,15 @@ static void weather(uint32_t now)
         } else hit(MD_FX_DROP, 84u + roll(28u), 4u + roll(6u + rain / 3u));
         t_drop = now + 25u + roll(60u + (100u - rain) * 6u);
     }
-    if (!kept.v[K_SLIDES]) t_slide = now + 3000u;
+    if (!kept.now.v[K_SLIDES]) t_slide = now + 3000u;
     else if ((int32_t)(now - t_slide) >= 0) { ask_slide++; t_slide = now + 16000u + roll(20000u); }
-    if (!kept.v[K_DRUM] || SCENES[scene].drum) t_boom = now + 5000u;
+    if (!kept.now.v[K_DRUM] || SCENES[scene].drum) t_boom = now + 5000u;
     else if (root >= 0 && (int32_t)(now - t_boom) >= 0) { ask_build = 1800u; ask_boom++; t_boom = now + 24000u + roll(30000u); }
     if (now - t_swell >= 50u) {                  /* the drone opens and closes, seven to ten seconds a swell */
         md_event_t e = {.kind = MD_EVENT_PRESSURE, .source = MD_SOURCE_PANEL};
         t_swell = now;
         swell += 25000000u + (city_sine(swell / 5u) >> 2) * 600u;
-        e.data.value = ((city_sine(swell) + 32768) >> 9) * kept.v[K_MOVE] / 100;
+        e.data.value = ((city_sine(swell) + 32768) >> 9) * kept.now.v[K_MOVE] / 100;
         if (droning) (void)put(TO_DRONE, &e, 64u);
     }
     if (!thunder) t_roll = now + 4000u;
@@ -645,21 +652,34 @@ static void cs_param(uint32_t id, int32_t v)
 {
     param(TO_CS, id, v);
     shown[id] = v;                               /* (render() writes them all again once it has it) */
+    if (id == MD_CS80_AUTO) kept.automatic = (uint8_t)v;
+    else if (id == MD_CS80_VOICE_COUNT) kept.voices = (uint8_t)v;
+    else if (id == MD_CS80_TOUCH) kept.touch = (uint8_t)v;
+    else {
+        if (id == MD_CS80_SOUND) for (uint32_t i = 1; i <= MD_CS80_SETTINGS_BYTES; i++)
+            if (!(CS_ALWAYS & CS_BIT(i))) { kept.now.own &= (uint16_t)~CS_BIT(i); kept.now.cs[i - 1] = 0; }
+        kept.now.own |= (uint16_t)CS_BIT(id);
+        kept.now.cs[id - 1] = (uint8_t)v;
+    }
     touch();
 }
+static void save(void)
+{
+    kept.magic = MAGIC;
+    H->save(&kept, sizeof kept);
+    dirty = 0;
+}
+#include "memory.h"
 static void scene_load(uint32_t n)
 {
-    for (uint32_t i = 0; i < K_SCENE; i++) kept.v[i] = SCENES[n].v[i];
+    mine[kept.now.v[K_SCENE]] = kept.now;
+    kept.now = mine[n];
     falling = 0;
     accompany = 0;
     if (n == NIGHT_FALL) { latch = 0; sustain_to(); }
-    kept.v[K_SCENE] = (uint8_t)n;
-    kept.v[K_LOW] = SCENES[n].low_sound;
     part_first();
-    for (uint32_t i = 0; i < K_KEPT; i++) kept_send(i);
-    cs_param(MD_CS80_SOUND, SCENES[n].lead);
-    if (n == NIGHT_FALL) cs_param(MD_CS80_LEVEL, 98);
-    drawn = ~0u;
+    say = 0;
+    take_send();
 }
 static void knob_turn(uint32_t i, int32_t clicks)
 {
@@ -668,7 +688,7 @@ static void knob_turn(uint32_t i, int32_t clicks)
     v = v < k->lo ? k->lo : v > k->hi ? k->hi : v;
     switch (k->kind) {
     case K_CS: cs_param(k->id, v); break;
-    default: kept.v[k->kind] = (uint8_t)v; kept_send(k->kind); break;
+    default: kept.now.v[k->kind] = (uint8_t)v; kept_send(k->kind); break;
     }
     touch();
     drawn = ~0u;
@@ -714,7 +734,7 @@ static void ui(uint32_t ev, int32_t arg)
             drum_bank ^= 1u;
             kit_reset++;
         }
-        else if (id == HB_BTN_PLAY && kept.v[K_SCENE] == NIGHT_FALL) {
+        else if (id == HB_BTN_PLAY && kept.now.v[K_SCENE] == NIGHT_FALL) {
             chord_off();
             chord_new = fingers = 0;
             for (uint32_t i = 0; i < PLACES; i++) if (down[i] == 2u) down[i] = 0;
@@ -727,10 +747,12 @@ static void ui(uint32_t ev, int32_t arg)
         else if (id == HB_BTN_FX) page = PG_ROOM;
         else if (id == HB_BTN_ENV) page = PG_BACK;
         else if (id == HB_BTN_GLO) page = PG_SKY;
-        else if (id == HB_BTN_SEL) page = PG_CITY;
+        else if (id == HB_BTN_SEL) { page_before = page; page = PG_CITY; }
+        else if (id == HB_BTN_SAVE && buttons >> HB_BTN_SEL & 1u) { page = page_before; scene_back(); }
+        else if (id == HB_BTN_SAVE) save_all();
         else if (id == HB_BTN_ARP) page = PG_BEAT;
         else if (id == HB_BTN_REC) {
-            if (kept.v[K_SCENE] != NIGHT_FALL) ask_boom++;
+            if (kept.now.v[K_SCENE] != NIGHT_FALL) ask_boom++;
             else if (falling) falling = 0;
             else for (uint32_t i = 0; i < PLACES; i++)
                 if (down[i] == 1u || waiting[i]) { falling = 1; break; }
@@ -739,7 +761,7 @@ static void ui(uint32_t ev, int32_t arg)
         return;
     case HB_EV_ENC:
         if (id == HB_ENC_SELECT) ribbon_turn(&ribbon, arg, H->ms());
-        else if (id == HB_ENC_ALGORITHM) scene_load((uint32_t)((int32_t)(kept.v[K_SCENE] + SCENE_N * 64u) + arg) % SCENE_N);
+        else if (id == HB_ENC_ALGORITHM) scene_load((uint32_t)((int32_t)(kept.now.v[K_SCENE] + SCENE_N * 64u) + arg) % SCENE_N);
         else if (id >= HB_ENC_KNOB1 && id <= HB_ENC_KNOB4) knob_turn(id - HB_ENC_KNOB1, arg);
         else if (id == HB_ENC_PRESETS)
             cs_param(MD_CS80_SOUND, (shown[MD_CS80_SOUND] + arg % (int32_t)MD_CS80_SOUNDS + (int32_t)MD_CS80_SOUNDS) % (int32_t)MD_CS80_SOUNDS);
@@ -791,7 +813,7 @@ static void midi(uint32_t st, uint32_t d1, uint32_t d2)
             uint32_t k = dest[d1 - 70];
             int32_t v = (int32_t)((d2 * (d1 < 72 ? 200u : 100u) + 63u) / 127u);
             if (k == K_CS) cs_param(MD_CS80_LEVEL, v);
-            else { kept.v[k] = (uint8_t)v; kept_send(k); touch(); }
+            else { kept.now.v[k] = (uint8_t)v; kept_send(k); touch(); }
             drawn = ~0u;
         }
         else if (d1 == 64u) { pedal = d2 >= 64u; sustain_to(); }
@@ -829,13 +851,13 @@ static void draw_page(void)
 {
     char t[16];
     H->fill(0, 0, 240, 28, C_BLACK);
-    H->text(6, 6, 60, 0, "ARGO", C_GOLD, 0);
+    H->text(6, 6, 60, 0, unsaved() ? "ARGO *" : "ARGO", C_GOLD, 0);
     if (smk) {
         H->text(106, 6, 42, 0, drum_bank ? "DRUM" : "SCN", drum_bank ? C_GOLD : C_GREY, 1);
         H->led(HB_LED_XBTN(HB_BTN_KNOB_BANK), drum_bank);
         for (uint32_t i = 0; i < 8; i++) {
             uint32_t light = drum_bank ? (i < 3 || i == KIT_DOUBLE ? 1u : 2u) :
-                (i == kept.v[K_SCENE] ? 1u : 0u);
+                (i == kept.now.v[K_SCENE] ? 1u : 0u);
             H->led(HB_LED_PAD(8 + i), light);
         }
     }
@@ -853,10 +875,10 @@ static void draw_page(void)
         H->fill(x + 2, 202, w, 4, C_GOLD);
     }
     H->fill(0, 212, 240, 28, C_BLACK);
-    const char *hint = kept.v[K_SCENE] == NIGHT_FALL && page != PG_TOUCH ? nf_hint() :
+    const char *hint = say ? say : kept.now.v[K_SCENE] == NIGHT_FALL && page != PG_TOUCH ? nf_hint() :
         page == PG_BACK ? back_name() : page == PG_TOUCH ? (shown[MD_CS80_AUTO] ? "LFO: AUTO ON" : "LFO: AUTO OFF") :
-        latch ? "HOLD ON" : SCENES[kept.v[K_SCENE]].name;
-    H->text(4, 216, 232, 0, hint, latch || accompany ? C_GOLD : C_GREY, 1);
+        latch ? "HOLD ON" : SCENES[kept.now.v[K_SCENE]].name;
+    H->text(4, 216, 232, 0, hint, say || latch || accompany ? C_GOLD : C_GREY, 1);
     H->text(smk ? 56 : 100, 6, smk ? 48 : 56, 0, part_ask == QUIET ? "QUIET" : part_ask == BUILD ? "BUILD" : "FULL", C_GREY, 1);
     if (drum_bank) {
         for (uint32_t i = 0; i < 8; i++)
@@ -878,13 +900,6 @@ static void draw_meter(void)
     }
     H->cv_blit(0, 66);
 }
-static void save(void)
-{
-    for (uint32_t i = 0; i < MD_CS80_SETTINGS_BYTES; i++) kept.cs[i] = (uint8_t)shown[i + 1u];
-    kept.magic = MAGIC;
-    H->save(&kept, sizeof kept);
-    dirty = 0;
-}
 static void draw(uint32_t full)
 {
     uint32_t i, now = H->ms(), change = 0;
@@ -896,13 +911,14 @@ static void draw(uint32_t full)
     for (i = 1; i < MD_CS80_RIBBON; i++) if (seen[i] != shown[i]) { seen[i] = shown[i]; drawn = ~0u; }
     static uint32_t shown_tick;
     if (nf_tick != shown_tick) { shown_tick = nf_tick; drawn = ~0u; }
+    if (say && now - t_say >= 2000u) { say = 0; drawn = ~0u; }
     if (drawn != page) { draw_page(); drawn = page; change = 1; }
     if (now - t_meter >= 40u) {
         t_meter = now;
         for (i = 0; i < MD_CS80_VOICES; i++) if (meter_seen[i] != meter[i]) { meter_seen[i] = meter[i]; change = 1; }
     }
     if (change) draw_meter();
-    if (dirty && now - t_save > 2000u) save();
+    if (dirty && now - t_save > 2000u) { save(); drawn = ~0u; }
 #ifdef ARGO_PROF
     {
         static uint32_t next;
@@ -949,17 +965,16 @@ static int init(const hb_host_t *h)
         H->log("argo: a part failed to start");
         return 1;
     }
-    if (H->load(&kept, sizeof kept) || kept.magic != MAGIC || kept.v[K_SOUND] >= BACKS || kept.v[K_SCENE] >= SCENE_N ||
-        kept.v[K_LOW] >= MD_CS80_SOUNDS || kept.v[K_BACK] > 200u || kept.v[K_DRONE] > 200u || kept.v[K_TIME] < 5u || kept.v[K_TEMPO] < 40u ||
-        kept.v[K_TEMPO] > 180u || kept.octave > 4u ||
-        md_sound_apply(&cs, MD_CS80_SETTINGS_VERSION, kept.cs, sizeof kept.cs)) {
-        kept.magic = MAGIC; kept.octave = 2;
-        for (uint32_t i = 0; i < K_KEPT; i++) kept.v[i] = SCENES[0].v[i];
-        kept.v[K_LOW] = SCENES[0].low_sound;
-        set(&cs, MD_CS80_SOUND, MD_CS80_BLADE_LEAD);
-        set(&cs, MD_CS80_VOICE_COUNT, 6);
+    store_load();
+    if (H->load(&kept, sizeof kept) || kept.magic != MAGIC || kept.octave > 4u || kept.automatic > 1u || !kept.voices ||
+        kept.voices > MD_CS80_VOICES || kept.touch > 200u || kept.now.v[K_SCENE] >= SCENE_N || !take_ok(&kept.now, kept.now.v[K_SCENE])) {
+        kept.octave = 2; kept.automatic = 1; kept.voices = 6; kept.touch = 100;
+        kept.now = store.s[0];
     }
-    for (uint32_t i = 0; i < K_SCENE; i++) if (kept.v[i] > 100u && i != K_BACK && i != K_DRONE && i != K_TEMPO) kept.v[i] = SCENES[0].v[i];
+    set(&cs, MD_CS80_AUTO, kept.automatic);
+    set(&cs, MD_CS80_VOICE_COUNT, kept.voices);
+    set(&cs, MD_CS80_TOUCH, kept.touch);
+    for (uint32_t id = 1; id <= MD_CS80_SETTINGS_BYTES; id++) if (kept.now.own & CS_BIT(id)) set(&cs, id, kept.now.cs[id - 1]);
     /* the background does not play itself louder; the drone and a scene's line have two voices */
     set(&back, MD_CS80_AUTO, 0);
     set(&back, MD_CS80_VOICE_COUNT, 4);
@@ -978,7 +993,8 @@ static int init(const hb_host_t *h)
         (void)md_instrument_param_get(&cs, (md_param_id_t)i, &v);
         shown[i] = v;
     }
-    for (uint32_t i = 0; i < K_KEPT; i++) kept_send(i);
+    take_send();
+    dirty = 0;
     t_drop = t_roll = t_slide = t_boom = H->ms() + 6000u;
     t_slide += 5000u;
     city_init(&city);

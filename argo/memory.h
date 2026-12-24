@@ -1,0 +1,103 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* What the player made of each scene. `mine` has every scene as it is now, but for the one that plays, which is
+ * kept.now; `store` has them as SAVE last wrote them (as they were made, before the first). scenes.h is never written:
+ * a scene as it was made can always be had again.
+ *
+ * The scene that plays saves itself with the settings record two seconds after a change; SAVE writes all of them to
+ * ARGO's bank. TOUCH, VOICES and the automatic after-touch are the player's and the keyboard's, not a scene's. */
+#define STORE_MAGIC 0x31534741u                  /* "AGS1" */
+typedef struct { uint32_t magic; uint16_t count, size; take_t s[SCENE_N]; } store_t;
+_Static_assert(sizeof(store_t) <= HB_BANK_MAX, "the scenes fit the bank");
+_Static_assert(sizeof kept <= 240, "the settings record");
+static take_t mine[SCENE_N];
+static store_t store, writing;                   /* writing: what goes to or comes from the flash */
+static uint32_t save_failed, t_say;
+static const char *say;                          /* the bottom line says it for two seconds */
+
+static void say_it(const char *s) { say = s; t_say = H->ms(); drawn = ~0u; }
+static take_t original(uint32_t n)
+{
+    take_t t = {0};
+    for (uint32_t i = 0; i < K_SCENE; i++) t.v[i] = SCENES[n].v[i];
+    t.v[K_SCENE] = (uint8_t)n;
+    t.v[K_LOW] = SCENES[n].low_sound;
+    t.cs[MD_CS80_SOUND - 1] = SCENES[n].lead;
+    t.cs[MD_CS80_LEVEL - 1] = n == NIGHT_FALL ? 98 : 100;
+    t.own = CS_ALWAYS;
+    return t;
+}
+static int same(const take_t *a, const take_t *b)
+{
+    const uint8_t *p = (const uint8_t *)a, *q = (const uint8_t *)b;
+    for (uint32_t i = 0; i < sizeof *a; i++) if (p[i] != q[i]) return 0;
+    return 1;
+}
+static int take_ok(const take_t *t, uint32_t n)  /* every value one its knob could have left */
+{
+    if (t->v[K_SCENE] != n || t->v[K_LOW] != SCENES[n].low_sound || t->cs[MD_CS80_SOUND - 1] >= MD_CS80_SOUNDS ||
+        (t->own & CS_ALWAYS) != CS_ALWAYS || t->own & (CS_PLAYER | ~CS_ALL)) return 0;
+    for (uint32_t p = 0; p < PAGES; p++) for (uint32_t i = 0; i < 4u; i++) {
+        const knob_t *k = &KNOB[p][i];
+        int32_t v = k->kind == K_CS ? t->cs[k->id - 1] : t->v[k->kind];
+        if (k->kind == K_CS && !(t->own & CS_BIT(k->id))) { if (v) return 0; continue; }
+        if (v < k->lo || v > k->hi) return 0;
+    }
+    return 1;
+}
+static int unsaved(void)
+{
+    uint32_t n = kept.now.v[K_SCENE];
+    if (save_failed || !same(&kept.now, &store.s[n])) return 1;
+    for (uint32_t i = 0; i < SCENE_N; i++) if (i != n && !same(&mine[i], &store.s[i])) return 1;
+    return 0;
+}
+/* A bank of fewer scenes, or whose scenes had fewer values, is good for what it has: both only grow at the end. */
+static void store_load(void)
+{
+    int got = -1;
+    for (uint32_t i = 0; i < SCENE_N; i++) store.s[i] = original(i);
+    if (HB_HOST_HAS(H, bank_load_n)) got = H->bank_load_n(1, &writing, sizeof writing);
+    if (got >= 8 && writing.magic == STORE_MAGIC && writing.size && writing.size <= sizeof(take_t) &&
+        writing.count <= SCENE_N && (uint32_t)got == 8u + (uint32_t)writing.count * writing.size)
+        for (uint32_t i = 0; i < writing.count; i++) {
+            const uint8_t *from = (const uint8_t *)writing.s + i * writing.size;
+            take_t t = original(i);
+            for (uint32_t b = 0; b < writing.size; b++) ((uint8_t *)&t)[b] = from[b];
+            if (take_ok(&t, i)) store.s[i] = t;
+        }
+    for (uint32_t i = 0; i < SCENE_N; i++) mine[i] = store.s[i];
+}
+static void save_all(void)
+{
+    mine[kept.now.v[K_SCENE]] = kept.now;
+    save();
+    writing.magic = STORE_MAGIC;
+    writing.count = SCENE_N;
+    writing.size = sizeof(take_t);
+    for (uint32_t i = 0; i < SCENE_N; i++) writing.s[i] = mine[i];
+    save_failed = !HB_HOST_HAS(H, bank_save_n) || H->bank_save_n(1, &writing, 8u + SCENE_N * sizeof(take_t)) < 0;   /* (not the struct's padding) */
+    if (!save_failed) store = writing;
+    H->log(save_failed ? "argo: the scenes were not saved" : "argo: scenes saved");
+    say_it(save_failed ? "NOT SAVED" : "ALL SCENES SAVED");
+}
+static void take_send(void)                      /* kept.now to everything it moves */
+{
+    for (uint32_t i = 0; i < K_KEPT; i++)        /* (BACK sends FAT and SOUND too, LOW sends DRONE) */
+        if (i != K_FAT && i != K_SOUND && i != K_DRONE) kept_send(i);
+    for (uint32_t id = 1; id <= MD_CS80_SETTINGS_BYTES; id++) if (kept.now.own & CS_BIT(id)) {
+        param(TO_CS, id, kept.now.cs[id - 1]);   /* (SOUND is the first: it sets the ones that are not its own) */
+        shown[id] = kept.now.cs[id - 1];
+    }
+    touch();
+    drawn = ~0u;
+}
+/* SEL held, SAVE: this scene as saved; as it already is that, as it was made */
+static void scene_back(void)
+{
+    uint32_t n = kept.now.v[K_SCENE];
+    take_t first = original(n);
+    if (same(&kept.now, &first) && same(&store.s[n], &first)) { say_it("AS IT WAS MADE"); return; }
+    if (!same(&kept.now, &store.s[n])) { kept.now = store.s[n]; say_it(same(&kept.now, &first) ? "AS IT WAS MADE" : "THE SAVED ONE"); }
+    else { kept.now = first; say_it("AS IT WAS MADE"); }
+    take_send();
+}

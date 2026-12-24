@@ -83,6 +83,17 @@ A real FM-1 or SMK-37: load, how the pressure feels, listening. fm1-emu's pressu
   on the lower pads, KNOB BANK switches). The routing mask is sixteen bits.
 - Checks: `tests/integration/argo_native.py` (ARGO natively under the sanitizers), `argo_emu.py --dock DIR`,
   `argo_smk.py DOCK OUT` after a `--board smk37` build, `tests/native/{cs80,smk_ribbon}_test.c`.
-- Merged origin/main with STUDIO; ARGO does not use STUDIO's project, recorder or song yet. Edits to a scene are lost
-  when another is chosen. Next: keep every scene's edits (bank, SAVE), then a STEPS page for bass, drums and snare.
+- Merged origin/main with STUDIO; ARGO does not use STUDIO's project, recorder or song.
 - `orrery_emu.py` reads the slot table at 0x30000; fm1-dock 999d5fa has it at 0x14000: run with that until it is fixed.
+
+## 2026-12-24: every scene keeps its changes (branch argo-scene-memory)
+
+- `argo/memory.h`: a scene as the player has it is a `take_t` (the pages' values, the lead's sound and the values moved from
+  what the sound sets). Choosing another scene keeps it in RAM; the one that plays goes to the settings record by itself after
+  two seconds; SAVE writes all to ARGO's bank 1 (382 B). `ARGO *`: something is not saved. SEL held + SAVE: this scene as saved,
+  again: as it was made. TOUCH, VOICES and the automatic after-touch are the player's, in no scene.
+- New values go at the end of `take_t`: an older bank then loads, the new ones as the scene was made. The record's magic
+  is new (0xA605): the older record is not read.
+- LEVEL and OPEN used to stay from the scene before (NIGHT FALL's 98 did); they are each scene's own now.
+- Checked: `argo_native.py` (memory_test: restart, failed save, shorter and damaged bank), fm1-emu with `--flash` over a restart.
+- Next: a STEPS page for the bass, drums and snare, with undo.
