@@ -8,7 +8,8 @@ enum {
     MD_CAP_PERCUSSION = 1u << 2, MD_CAP_VELOCITY = 1u << 3,
     MD_CAP_ACCENT = 1u << 4, MD_CAP_LEGATO = 1u << 5,
     MD_CAP_SLIDE = 1u << 6, MD_CAP_PRESSURE = 1u << 7,
-    MD_CAP_BEND = 1u << 8
+    MD_CAP_BEND = 1u << 8,
+    MD_CAP_POLY_PRESSURE = 1u << 9 /* with PRESSURE: MD_EVENT_PRESSURE may name one note by its token */
 };
 typedef struct {
     uint32_t id; /* stable preset ID, not its display index */

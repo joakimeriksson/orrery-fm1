@@ -1,0 +1,51 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* The CS-80's sounds that are this project's own (CS-1's are cs80_sounds.h). Beside the panel: `body` as in cs80.h, and
+ * `air`, sixteenths of a semitone the fixed 2.4 kHz roll-off is lifted by, and `reach`, semitones a full lean opens the
+ * filters beyond CS-1's three octaves.
+ *
+ * The three CS ones are fitted by tools/cs80_match.py to a real CS-80's tone presets as recorded by mogigrumbles
+ * (freesound.org, CC BY-NC 3.0): measured, nothing of the recordings is here. Velocity 127, no pressure, notes 45, 57
+ * and 69 (and judged on 51, 64 and 75): harmonics over the first 1.5 s differ by 1.5 (2.5) dB for BRASS 2, 2.1 (2.6)
+ * for STRING 1, 3.2 (5.8) for BRASS 3. What touch does to them, and how they die away, is ours: it is not recorded. */
+#ifndef CS80_OWN_H
+#define CS80_OWN_H
+#include "cs80.h"
+typedef struct { md_cs80_patch_t patch; uint8_t body, reach; int16_t air; } cs80_own_t;
+#define CS80_OWN_NAME_LIST "BLADE LEAD","CS BRASS 2","CS BRASS 3","CS STRING 1",
+static const cs80_own_t CS80_OWN[MD_CS80_OWN_SOUNDS]={
+    /* BLADE LEAD: BRASS 2's attack and keyboard, twice and a few cents apart, dark under a resting finger. A full lean
+     * opens it to a nearly bare sawtooth, as the lead of Blade Runner's main titles does where it was measured (its
+     * harmonics at the open moments of the held notes; no note of it is here). The high-pass is held, so that the note
+     * keeps its chest. It swells a little too, the second voice more than the first. */
+    {.patch={
+        .ch={{.feet=1,.wave=0,.sine=8,.vcf_lv=127,.level=118,.hp_cut=6,.hp_res=40,.lp_cut=56,.lp_res=34,.f_il=40,.f_al=80,.f_a=74,.f_d=96,.f_r=70,
+              .v_a=50,.v_d=108,.v_s=112,.v_r=66,.it_brill=16,.it_level=40,.at_brill=127,.at_level=62},
+             {.feet=1,.wave=0,.vcf_lv=127,.level=118,.hp_cut=6,.hp_res=40,.lp_cut=59,.lp_res=34,.f_il=40,.f_al=82,.f_a=76,.f_d=98,.f_r=70,
+              .v_a=54,.v_d=108,.v_s=112,.v_r=68,.it_brill=16,.it_level=40,.at_brill=124,.at_level=84}},
+        .lfo_spd=62,.brill=64,.reso=64,.volume=100,.detune=68,.porta=16,.at_vco=26,
+        .cho_mode=0,.aat_delay=60,.aat_rise=100,.aat_level=80,.aat_fall=70,.mix=64,.vintage=40,
+        .kb_bl=90,.kb_bh=44,.kb_ll=64,.kb_lh=60},
+     .body=127,.reach=6,.air=400},
+    {.patch={                                    /* BRASS 2 */
+        .ch={{.feet=0,.wave=0,.sine=0,.hp_cut=10,.hp_res=100,.lp_cut=84,.lp_res=27,.vcf_lv=127,.level=118,
+              .f_il=36,.f_al=83,.f_a=74,.f_d=93,.v_a=49,.v_d=108,.v_s=102,.f_r=60,.v_r=50,.at_brill=50}},
+        .lfo_spd=62,.brill=64,.reso=64,.volume=100,.detune=64,.at_vco=20,.mix=0,.vintage=30,
+        .aat_delay=60,.aat_rise=100,.aat_level=60,.aat_fall=70,
+        .kb_bl=103,.kb_bh=33,.kb_ll=64,.kb_lh=64},
+     .body=64,.air=167},
+    {.patch={                                    /* BRASS 3 */
+        .ch={{.feet=0,.wave=0,.sine=34,.hp_cut=0,.hp_res=16,.lp_cut=43,.lp_res=9,.vcf_lv=127,.level=118,
+              .f_il=82,.f_al=118,.f_a=49,.f_d=88,.v_a=38,.v_d=110,.v_s=39,.f_r=60,.v_r=50,.at_brill=90}},
+        .lfo_spd=62,.brill=64,.reso=64,.volume=100,.detune=64,.at_vco=20,.mix=0,.vintage=30,
+        .aat_delay=60,.aat_rise=100,.aat_level=60,.aat_fall=70,
+        .kb_bl=70,.kb_bh=90,.kb_ll=64,.kb_lh=64},
+     .body=64,.air=292},
+    {.patch={                                    /* STRING 1 */
+        .ch={{.feet=0,.wave=0,.sine=2,.hp_cut=67,.hp_res=67,.lp_cut=126,.lp_res=30,.vcf_lv=127,.level=118,
+              .f_il=73,.f_al=79,.f_a=65,.f_d=88,.v_a=87,.v_d=28,.v_s=101,.f_r=60,.v_r=50,.at_brill=30}},
+        .lfo_spd=62,.brill=64,.reso=64,.volume=100,.detune=64,.at_vco=20,.mix=0,.vintage=30,
+        .aat_delay=60,.aat_rise=100,.aat_level=60,.aat_fall=70,
+        .kb_bl=85,.kb_bh=51,.kb_ll=64,.kb_lh=64},
+     .body=64,.air=309},
+};
+#endif

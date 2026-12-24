@@ -1,0 +1,88 @@
+# ARGO: handoff
+
+A Vangelis-style band module led by a CS-80, sibling of ORRERY (branch `argo-spike`, from 7599ac7). Nothing committed yet.
+
+The first spike came as a patch that was lost; stage 1 was built again on 2026-12-23, so figures quoted from the spike
+(23 / 31 / 40 % for 4 / 6 / 8 voices) are of other code.
+
+## Done
+
+1. The voice (`instruments/cs80.c`), 69 sounds, `argo/` with the ENSEMBLE pad and the hall, `argo/prof`.
+2. Expression: poly after-touch (panel keys that sense, MIDI An), channel pressure (Dn, mod wheel), CS-1's automatic
+   after-touch for notes no hand has pressed, the ribbon on SELECT, glide.
+   - core: `MD_CAP_POLY_PRESSURE`; a token on `MD_EVENT_PRESSURE` is accepted only by an instrument with it, and the
+     router sends it to the voice that sounds the note's pitch. Every other instrument is answered as before.
+   - "a hand is on it" is the first pressure with the note's token, 0 too: argo.c sends that 0 for a sensing key.
+
+   - BLADE LEAD (`instruments/cs80_own.h`, sound 69, what ARGO starts with): Joakim asked for the Blade Runner lead whose
+     filter opens with after-touch, played from a Hydrasynth. Pressure moves both of CS-1's filters and a 2.4 kHz
+     roll-off caps them: BODY (0 = CS-1) holds the high-pass, `air` lifts the roll-off. `reach` opens it
+     further than CS-1's three octaves. Its open sound is measured from the Blade Runner main theme (Joakim's own copy,
+     1:27 to 2:10: harmonics at 2.8 / 5.6 / 8 / 11 kHz are -6 / -10 / -13 / -20 dB against 1 kHz; a lean opens in
+     0.3 s, stays 1.1 to 1.4 s, closes in 1.3 s with its hall). No note of it is in the repository, and none goes in.
+     Rest to a full lean above 3 kHz: +44 dB at A3, +31 at A4. The pad starts at 0: its strings hid the opening.
+   - CS BRASS 2, CS BRASS 3, CS STRING 1 (70 to 72): fitted by `tools/cs80_match.py` to a real CS-80, mogigrumbles' packs
+     on Freesound (CC BY-NC: measured, never shipped; in Joakim's Downloads; robots.txt keeps Claude's crawler out, so
+     Joakim downloads). ../specscope judges. BASS (29628) is still 5 to 6 dB off and is not a sound yet. The packs are
+     velocity 127 without pressure: how far touch opens a real one is not known from them.
+   - The GX-80 plugin on this Mac renders offline with pedalboard: a second opinion on touch.
+
+3 (begun, 2026-12-23). The background (no core/session.c, bass line or sequence yet): keys under SPLIT (C4) are a chord
+   that stays until the next one; both OCT end it. Strings (BACK page: ENSEMBLE's machines and choirs, or a second CS-80:
+   CS STRING 1 and others), a drone on the chord's lowest note (a third CS-80), weather (SKY: electronic_fx), and
+   `argo/city.h` (CITY: rumble, slides, kettledrum with cymbal on the drone's note; ARP strikes it, REC starts a slide),
+   an echo for the lead, a cathedral. The background renders on the second core.
+   - Joakim: only the CS-80 as synth, so no Scintilla/Synthex, ARP or HARMONIC here; then: the Jarre string machines may
+     do as strings. Music-related effects are wanted, spaceships are not.
+   - Moods for stage 4, music always our own: slow minor pads, rain and a lonely lead; a muted pulse with echoing snare
+     and brass swells; an echoing bass sequence with a snare march; a fast bubbling sequence; soft arpeggios over warm
+     strings. Sounds Joakim listed: choir (VP-330), bells and electric piano (GS-1, Rhodes), timpani and cymbals.
+
+   Backings (2026-12-23): `argo/scenes.h`, nine and an EMPTY one, all our own (TEARS: Joakim asked for
+   the farewell-in-the-rain mood; made from the mood, not measured from a record): NIGHT RAIN, VICTORY, LONG MARCH, STAR FIELD,
+   CONQUEST, QUIET SEA, TEARS, LAST FLIGHT, LONG NIGHT. ALGORITHM picks one (it loads every page's values, the lead and the bass sound). FAT layers the
+   string machine and the CS-80's strings. While a chord is held a scene plays two bars of sixteenths: a bass or sequence made
+   of the chord's notes (`play_scene`), kettledrum, snare, cymbal (`argo/city.h`). BEAT page on ARP: TEMPO DRUM SNARE SPLIT;
+   REC strikes the kettledrum. The strings (4 CS-80 voices + the machine) and the bass are the second core's; lead, weather, drums
+   and room the first's.
+   Pieces to order: ACE Music V1 Flash on the Spark (`acemusic run "..." --abc`) writes a song and its score;
+   `tools/argo_play_abc.py` turns such a score into fm1-emu keys, so ARGO plays it. Heard against it, ARGO lacks fills
+   (falling tom rolls), breaks and rises between sections: its scenes went on the same from bar to bar (hence the parts, below).
+   Parts (SEQ steps through them, on the bar): QUIET, BUILD, FULL, with a bar of toms (`fill_step`, `city_tom`; a
+   scene without the beat `K`: a kettledrum roll and the big hit) into FULL;
+   `part_move` moves the strings', the line's and the bass's gains and filters. A scene with `held` has a bass that holds root
+   and octave (from Joakim: a buzzing bass and a flat mix were wrong, dynamics wanted) and its line plays only beside it.
+   The bass does not go to the hall and gives way under the big beat. The automatic after-touch: LFO again on TOUCH.
+   The big hit (`city_hit`, REC, and by itself in NIGHT RAIN after a swell of the rumble) is measured from the main theme at
+   1:10 (the one clear drum hit in Joakim's file): two strokes 0.53 s apart, rough boom near 110 Hz, crash 5 to 12 kHz about
+   4 dB under the boom, sinking 20 dB a second, 3 to 5 kHz slower. The scenes' drums use the same drum and crash.
+   The five ORRERY scenes (NEON, DAWN, TEMPLE, ICE, WIDE SKY) and core/session.c are not in ARGO yet.
+
+## Measured (fm1-emu at 240 MHz, percent of a block, one core)
+
+(Before BLADE LEAD.) BLADE BRASS, 4 / 6 / 8 voices: 20 / 29 / 37. Pad 11 (4 notes), 15 (6, its most). Hall 4.5. All with 8 voices 58.
+Heaviest of the 69 sounds on 8 voices: 41.5 mean, 44.3 the worst block. RAM 40.5 KiB, RAM code 3.7 KiB of 16.
+
+Estimated, not measured: a device at 1.5 times that. All of it at once with 8 voices would then be about 86 % of one
+core, before a bass or drums: hence six voices with the band and the split over two cores (stage 3).
+
+## Not tested
+
+A real FM-1 or SMK-37: load, how the pressure feels, listening. fm1-emu's pressure is a model of the key's pill.
+
+## Next
+
+3. The band on core/session.c: bass, drums, echo, balance, two cores; measure again. A key's pressure comes 100 times a
+   second: keep it out of the session's 128-command ring (argo.c's byte a note and a bit is the pattern).
+4. Scenes. 5. The demo. 6. A device, when Joakim says so.
+
+## 2026-12-24: the SMK-37 patches and main merged
+
+- Merged argo-ribbon's three patches (A0-01, A0-04, A0-05): `argo/smk_ribbon.h` (pads and wheel slide the lead),
+  `argo/night_fall.h` (scene 11, its own chord loop; the chords here are original, in E minor), `argo/pad_kit.h` (drums
+  on the lower pads, KNOB BANK switches). The routing mask is sixteen bits.
+- Checks: `tests/integration/argo_native.py` (ARGO natively under the sanitizers), `argo_emu.py --dock DIR`,
+  `argo_smk.py DOCK OUT` after a `--board smk37` build, `tests/native/{cs80,smk_ribbon}_test.c`.
+- Merged origin/main with STUDIO; ARGO does not use STUDIO's project, recorder or song yet. Edits to a scene are lost
+  when another is chosen. Next: keep every scene's edits (bank, SAVE), then a STEPS page for bass, drums and snare.
+- `orrery_emu.py` reads the slot table at 0x30000; fm1-dock 999d5fa has it at 0x14000: run with that until it is fixed.

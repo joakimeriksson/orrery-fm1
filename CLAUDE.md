@@ -20,6 +20,11 @@ WORK.json is live progress (`python3 tools/work.py status`), and work/agents/ ho
 - `instruments/harmonic.c` — the HARMONIC voice (two generators of sixteen harmonics: the RMI Harmonic Synthesizer's
   principle), the lead's third instrument after the 2600 and the Synthex. It is written here, not copied from
   fm1-harbor; its waves are `instruments/harmonic_tables.h`, drawn by `tools/gen_harmonic_tables.py`.
+- `argo/` — ARGO, a sibling module (not part of ORRERY): a CS-80 played by touch, a pad, a hall; the band comes later
+  (`work/agents/argo.md` has the stages and what is measured). `argo/prof` is its timing build. Its voice is
+  `instruments/cs80.c`, CS-1's as an instance: `tests/native/cs80_test.c` holds it to CS-1 sample for sample, so a
+  change to its sound is a new control that is neutral by default. `./take.py --cs1-only` copies `engines/cs1_*.h` from
+  ../fm1-dock; `tools/gen_cs80_sounds.py` makes the sounds. Panel checks: `tests/integration/argo_emu.py`.
 - The player's own sequences and song (`seq_t` in `module/orrery.c`, `lead_song()` and `md_band_song_at()` in
   `module/band.c`): four sequences of sixteen steps a setup on the lead track, the STEPS and SONG pages. The setup in
   hand is saved with the settings record (the two are exactly its 240 bytes); every setup's in bank 2 on SAVE.
