@@ -1,0 +1,51 @@
+# ARGO: the panel
+
+A CS-80 to lead with, over a backing that follows your chords or plays its own.
+
+## Playing
+
+| Control | |
+| --- | --- |
+| **ALGORITHM** | the scene |
+| **PRESETS** | the lead's sound |
+| **PLAY** | the scene plays its own chords, and the whole keyboard is the lead. Again: stop. A scene with none says NO CHORDS YET |
+| the keys, stopped | below SPLIT (C4) a chord, held until the next; from there up the lead |
+| **SEQ** | the part: QUIET, BUILD, FULL, on the bar. LAST FLIGHT and LONG NIGHT go through them by themselves, one each time round the chords, until you press it |
+| **SELECT** | the ribbon |
+| **REC** | the big double hit (NIGHT FALL: the lead falls) |
+| both **OCT** | everything off |
+| **SEL** + **PLAY** | HOLD |
+| **SAVE** | stores all scenes. `ARGO *`: something is not stored |
+| **SEL** + **SAVE** | this scene as you saved it; again: as it was made |
+
+Pages: **EDIT** PLAY, **LFO** TOUCH (again: automatic after-touch), **FX** ROOM, **ENV** BACK, **GLO** SKY, **SEL** CITY,
+**ARP** BEAT, STEPS, CHORDS.
+
+## STEPS (ARP twice): the bass, the drum and the snare
+
+Two bars of sixteenths, one bar on the screen. **SELECT** moves the cursor, the box.
+
+| Control | |
+| --- | --- |
+| KNOB1 LINE | BASS, DRUM or SNARE |
+| KNOB2 STEP | what is on the step. BASS: REST, HOLD (the note before goes on), ROOT, FIFTH, 7TH, OCT, 9TH, or NOTE 1 to 8, the chord's own notes from the lowest up. DRUM: HARD, SOFT, LOW (the fifth below), LOW S (soft), ROLL, BIG (the big beat). SNARE: HARD, SOFT, ROLL, CRASH, CR S |
+| KNOB3 SOUND | the bass line's sound |
+| KNOB4 LEVEL | the line's level |
+| **REC** | the first sixteen keys are the steps: press one to write or clear it. **OCT** chooses the bar. Again: the keys play |
+
+A scene with no bass line has a drone on the chord's lowest note instead. The drums and the snare are heard in FULL.
+
+## CHORDS (ARP three times): what PLAY goes round
+
+Up to eight chords. **SELECT** moves the cursor.
+
+| Control | |
+| --- | --- |
+| **REC** | play a chord, on any keys. When you let go it is written (its lowest four notes) and the cursor moves on. Again: done |
+| KNOB1 BEATS | how long this chord lasts, 1 to 16 |
+| KNOB2 CHORDS | how many there are: fewer takes the last away, more repeats it |
+| KNOB3 TOP | turns the chord over: its lowest note an octave up, or its highest down |
+| KNOB4 KEY | all the chords, a semitone a click |
+
+On both pages **SEL** + **REC** undoes (eight edits) and **SEL** + **ARP** clears the line or the chords. NIGHT FALL's notes
+are fixed.

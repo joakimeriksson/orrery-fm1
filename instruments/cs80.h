@@ -17,7 +17,7 @@
 #define MD_CS80_SETTINGS_VERSION 1u
 #define MD_CS80_SETTINGS_BYTES 11u      /* the parameters 1..11 in order, a byte each */
 #define MD_CS80_CS1_SOUNDS 69u          /* CS-1's (cs80_sounds.h), then ours (cs80_own.h) */
-#define MD_CS80_OWN_SOUNDS 4u
+#define MD_CS80_OWN_SOUNDS 5u
 #define MD_CS80_SOUNDS (MD_CS80_CS1_SOUNDS + MD_CS80_OWN_SOUNDS)
 #define MD_CS80_BLADE_LEAD 69u
 #define MD_CS80_VOICES 8u

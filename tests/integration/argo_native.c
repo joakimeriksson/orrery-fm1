@@ -14,6 +14,15 @@ static int f_load(void *p, uint32_t n) { if (n != f_rec_n) return 1; memcpy(p, f
 static void f_save(const void *p, uint32_t n) { assert(n <= 240); memcpy(f_rec, p, n); f_rec_n = n; }
 static int f_bank_load(uint32_t i, void *p, uint32_t n) { assert(i == 1); if (!f_bank_n) return -1; memcpy(p, f_bank, n < f_bank_n ? n : f_bank_n); return (int)f_bank_n; }
 static int f_bank_save(uint32_t i, const void *p, uint32_t n) { assert(i == 1); if (bank_broken) return -1; memcpy(f_bank, p, n); f_bank_n = n; bank_writes++; return 0; }
+static uint32_t lamps, cv_w, cv_h, long_text;
+static void f_led(uint32_t id, uint32_t on) { if (id >= 14 && id < 41) lamps = on ? lamps | 1u << (id - 14) : lamps & ~(1u << (id - 14)); }
+static uint32_t f_sense(void) { return 0xFFFFFu; }
+static void f_send(uint32_t a, uint32_t b, uint32_t c) { (void)a; (void)b; (void)c; }
+static void f_fill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { (void)c; assert(x >= 0 && y >= 0 && w >= 0 && h >= 0 && x + w <= 240 && y + h <= 240); }
+static void f_text(int32_t x, int32_t y, int32_t w, uint32_t big, const char *s, uint16_t fg, uint32_t mid) { (void)big; (void)fg; (void)mid; assert(x >= 0 && y >= 0 && x + w <= 240); if (w == 56 && strlen(s) > 7) long_text++; }
+static void f_cv(int32_t w, int32_t h, uint16_t c) { (void)c; cv_w = (uint32_t)w; cv_h = (uint32_t)h; }
+static void f_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { (void)c; assert(x >= 0 && y >= 0 && w >= 0 && h >= 0 && x + w <= (int32_t)cv_w && y + h <= (int32_t)cv_h); }
+static void f_blit(int32_t x, int32_t y) { assert(x >= 0 && y + (int32_t)cv_h <= 240); }
 static void log_line(const char *s) { (void)s; }
 static void blocks(int n)
 {
@@ -116,19 +125,114 @@ static void memory_test(hb_host_t *host)
         scene_load(1); blocks(3); o = original(1); check_heard(1, &o);
         scene_load(2); blocks(3); check_heard(2, &b);
         scene_load(9); blocks(3); o = original(9); check_heard(9, &o);
+        enum { OLD = offsetof(take_t, p) };      /* the banks of before STEPS and CHORDS: their knobs, the made notes */
+        w.count = 11; w.size = OLD; memcpy(f_bank, &w, 8);
+        for (uint32_t i = 0; i < 11; i++) { take_t t = i ? original(i) : a; memcpy(f_bank + 8 + i * OLD, &t, OLD); }
+        f_bank_n = 8 + 11 * OLD; f_rec_n = 0; restart(host); check_heard(0, &a);
         f_bank[0] ^= 1; f_rec_n = 0; restart(host); o = original(0); check_heard(0, &o); assert(!unsaved());
         f_bank_n = 0; restart(host); check_heard(0, &o);
     }
     printf("scene memory: a take %u bytes, the bank %u, the record %u\n", (unsigned)sizeof(take_t), (unsigned)f_bank_was, (unsigned)sizeof kept);
 }
+static void shifted(uint32_t b) { ui(HB_EV_BTN_DOWN | HB_BTN_SEL, 0); press_btn(b); ui(HB_EV_BTN_UP | HB_BTN_SEL, 0); }
+static void enc(uint32_t e, int32_t n) { ui(HB_EV_ENC | e, n); blocks(2); }
+static uint32_t gates(const md_cs80_state_t *s) { uint32_t n = 0; for (int i = 0; i < MD_CS80_VOICES; i++) n += s->voice[i].gate; return n; }
+static void edit_test(hb_host_t *host)
+{
+    take_t o;
+    /* every scene but EMPTY and NIGHT FALL goes round its chords by itself, and stops */
+    for (uint32_t n = 0; n < SCENE_N; n++) {
+        if (n == 9 || n == NIGHT_FALL) continue;
+        scene_load(n); blocks(3);
+        press_btn(HB_BTN_PLAY); blocks(4);
+        assert(loop_at == 1 && root >= 28 && root < 40 && tone_n >= 3);
+        midi(0x90, 50, 90); blocks(1); assert(down[AT_MIDI + 50] == 1); midi(0x80, 50, 0);   /* the lead's, the whole keyboard */
+        uint32_t beats_n = 0, seen_n = 0, was = 1;
+        for (uint32_t i = 0; i < CHORDS; i++) { beats_n += SCENES[n].ch[i].beats; seen_n |= 1u << i; if (!SCENES[n].ch[i].beats) { seen_n ^= 1u << i; break; } }
+        uint32_t left = beats_n * 60u * 44100u / 256u / SCENES[n].v[K_TEMPO], got = 1;
+        for (uint32_t i = 0; i < left + 2u; i++) { blocks(1); got |= 1u << (loop_at - 1u); was = loop_at; }
+        assert(got == seen_n && was == 1 && !lost);
+        if (SCENES[n].start) assert(part_ask == BUILD); else assert(part_ask == FULL);
+        press_btn(HB_BTN_PLAY); blocks(4);
+        assert(!loop_at && root < 0 && !gates(&back_state) && !gates(&drone_state));
+    }
+    scene_load(7); blocks(3); press_btn(HB_BTN_PLAY); press_btn(HB_BTN_SEQ);   /* a part by hand: they stop going by themselves */
+    blocks(6000); assert(part_ask == BUILD && loop_at);
+    all_off(); blocks(4); assert(!loop_at && !accompany && root < 0);
+    /* EMPTY: a line and chords from nothing */
+    scene_load(9); blocks(3);
+    page = PG_PLAY; press_btn(HB_BTN_PLAY); assert(!accompany && !strcmp(say, "NO CHORDS YET"));
+    press_btn(HB_BTN_ARP); assert(page == PG_BEAT); press_btn(HB_BTN_ARP); assert(page == PG_STEPS);
+    uint32_t booms_was = ask_boom; press_btn(HB_BTN_REC); assert(by_key && ask_boom == booms_was);
+    uint32_t lead = ring_w;
+    ui(HB_EV_KEY_DOWN | 0, 90); ui(HB_EV_KEY_UP | 0, 0); ui(HB_EV_KEY_DOWN | 4, 90); ui(HB_EV_KEY_UP | 4, 0);
+    ui(HB_EV_KEY_DOWN | 20, 90); ui(HB_EV_KEY_UP | 20, 0);
+    press_btn(HB_BTN_OCT_UP); ui(HB_EV_KEY_DOWN | 2, 90); ui(HB_EV_KEY_UP | 2, 0);
+    assert(kept.octave == 2 && !memcmp(kept.now.p.line[LOW], "0...0.............0.............", 32) && ring_w - lead == 2u && kept.now.v[K_DRONE] == 110);   /* (the bass's level) */
+    ui(HB_EV_KEY_DOWN | 2, 90); assert(kept.now.p.line[LOW][18] == '.');
+    shifted(HB_BTN_REC); assert(kept.now.p.line[LOW][18] == '0' && page == PG_STEPS && !strcmp(say, "UNDONE"));
+    draw(0); assert(lamps == 1u << 2);
+    press_btn(HB_BTN_REC); assert(!by_key && !lamps);
+    enc(HB_ENC_KNOB1, 1); enc(HB_ENC_SELECT, -18); assert(line_at == DRUM && cursor == 0);
+    enc(HB_ENC_KNOB2, 3); enc(HB_ENC_KNOB2, 3); assert(kept.now.p.line[DRUM][0] == 'K' && big_beat && boom_level == 70);
+    shifted(HB_BTN_REC); assert(kept.now.p.line[DRUM][0] == '.' && !big_beat);      /* the whole turn is one edit */
+    enc(HB_ENC_KNOB2, 1); enc(HB_ENC_KNOB3, 1); assert(line_state.sound == 72);
+    press_btn(HB_BTN_ARP); assert(page == PG_CHORDS);
+    press_btn(HB_BTN_REC); assert(chording);
+    midi(0x90, 72, 90); midi(0x90, 45, 90); midi(0x90, 60, 90); midi(0x90, 64, 90); midi(0x90, 48, 90); blocks(2);
+    midi(0x80, 45, 0); midi(0x80, 72, 0); midi(0x80, 60, 0); midi(0x80, 64, 0); assert(!kept.now.p.ch[0].beats); midi(0x80, 48, 0);
+    assert(kept.now.p.ch[0].beats == 8 && !memcmp(kept.now.p.ch[0].key, (uint8_t[]){45, 48, 60, 64}, 4) && chord_at == 1);
+    midi(0x90, 41, 90); midi(0x90, 57, 90); midi(0x80, 41, 0); midi(0x80, 57, 0); blocks(2);
+    assert(chord_at == 2 && chords() == 2);
+    press_btn(HB_BTN_REC); blocks(20); assert(!chording && !gates(&back_state) && root < 0);
+    enc(HB_ENC_SELECT, -1); enc(HB_ENC_KNOB1, -4); assert(kept.now.p.ch[1].beats == 4);
+    enc(HB_ENC_KNOB3, 1); assert(kept.now.p.ch[1].key[0] == 53 && kept.now.p.ch[1].key[1] == 57);
+    enc(HB_ENC_KNOB4, 2); assert(kept.now.p.ch[0].key[0] == 47 && kept.now.p.ch[1].key[1] == 59);
+    enc(HB_ENC_KNOB2, 2); assert(chords() == 4 && kept.now.p.ch[3].beats == 4);
+    enc(HB_ENC_KNOB2, -9); assert(chords() == 1); shifted(HB_BTN_REC); assert(chords() == 2);
+    press_btn(HB_BTN_PLAY); blocks(4); assert(loop_at == 1 && root == 35 && has[LOW] && !gates(&drone_state) && line_on);
+    press_btn(HB_BTN_ARP); press_btn(HB_BTN_ARP); assert(page == PG_STEPS); enc(HB_ENC_KNOB1, -1);
+    shifted(HB_BTN_ARP); blocks(60); assert(!has[LOW] && gates(&drone_state) == 1 && !line_on);   /* no line: the drone is the bass */
+    shifted(HB_BTN_REC); blocks(60); assert(has[LOW] && !gates(&drone_state));
+    for (int i = 0; i < 20; i++) shifted(HB_BTN_REC);
+    assert(!strcmp(say, "NOTHING TO UNDO"));
+    shifted(HB_BTN_PLAY); assert(latch && accompany); shifted(HB_BTN_PLAY); assert(!latch);
+    /* kept by the scene, by SAVE and over a restart; SEL + SAVE brings the made one */
+    o = kept.now; scene_load(3); blocks(3); scene_load(9); blocks(3); assert(same(&o, &kept.now) && !undo_n);
+    press_btn(HB_BTN_SAVE); restart(host); check_heard(9, &o); assert(!memcmp(&live, &o.p, sizeof live));
+    back_to(); o = original(9); check_heard(9, &o); assert(!has[DRUM] && !live.ch[0].beats);
+    /* chords from the hand still work with a line written into the scene */
+    scene_load(NIGHT_FALL); press_btn(HB_BTN_ARP); press_btn(HB_BTN_ARP); press_btn(HB_BTN_ARP); assert(page < PG_STEPS);
+    take_t bad = original(1); bad.p.line[1][3] = 'q'; assert(!take_ok(&bad, 1));
+    bad = original(1); bad.p.ch[2].beats = 17; assert(!take_ok(&bad, 1));
+    /* turned as wildly as a hand can, while it plays: always a take that is good */
+    uint32_t r = 7;
+    for (int i = 0; i < 6000; i++) {
+        r = r * 1664525u + 1013904223u;
+        uint32_t a = r >> 28, b = r >> 20 & 15u;
+        if (a < 6) ui(HB_EV_ENC | (HB_ENC_KNOB1 + b % 4u), (int32_t)(r >> 12 & 7u) - 3);
+        else if (a < 8) ui(HB_EV_ENC | HB_ENC_SELECT, (int32_t)(b % 5u) - 2);
+        else if (a < 11) { ui(HB_EV_KEY_DOWN | b, 90); if (r & 256u) blocks(1); ui(HB_EV_KEY_UP | b, 0); }
+        else if (a == 11) press_btn(HB_BTN_REC);
+        else if (a == 12) press_btn(HB_BTN_ARP);
+        else if (a == 13) press_btn(HB_BTN_PLAY);
+        else if (a == 14) shifted(b & 1u ? HB_BTN_REC : HB_BTN_ARP);
+        else if (b < 3) ui(HB_EV_ENC | HB_ENC_ALGORITHM, 1);
+        blocks(1);
+        if (i % 5 == 0) draw(0);
+        assert(take_ok(&kept.now, kept.now.v[K_SCENE]));
+    }
+    assert(!long_text);
+    all_off(); blocks(30); assert(root < 0 && !gates(&back_state) && !gates(&drone_state) && !gates(&cs_state));
+}
 int main(void)
 {
-    hb_host_t host = {.ms=now_ms,.load=f_load,.save=f_save,.bank_load_n=f_bank_load,.bank_save_n=f_bank_save,.log=log_line,.size=offsetof(hb_host_t, bank_save_n) + sizeof(void *)};
+    hb_host_t host = {.ms=now_ms,.load=f_load,.save=f_save,.bank_load_n=f_bank_load,.bank_save_n=f_bank_save,.log=log_line,.led=f_led,.sense_keys=f_sense,.midi_send=f_send,.fill=f_fill,.text=f_text,.cv_begin=f_cv,.cv_rect=f_rect,.cv_blit=f_blit,.size=offsetof(hb_host_t, bank_save_n) + sizeof(void *)};
     assert(!init(&host));
     smk = 1;
     blocks(4);
     assert(!strcmp(SCENES[9].name, "EMPTY"));
-    ui(HB_EV_ENC | HB_ENC_ALGORITHM, -1);
+    ui(HB_EV_ENC | HB_ENC_ALGORITHM, -2);
     blocks(4);
     assert(scene == NIGHT_FALL && cs_state.sound == 69 && cs_state.level == 98);
     assert(!kept_rain && !slide_level && !boom_level && !kept.now.v[K_THUNDER]);
@@ -240,5 +344,7 @@ int main(void)
     all_off(); blocks(4); smk = 0;
     f_rec_n = 0; restart(&host);
     memory_test(&host);
+    bank_writes = f_bank_n = f_rec_n = 0; restart(&host);
+    edit_test(&host);
     return 0;
 }

@@ -11,10 +11,8 @@ _Static_assert(sizeof(store_t) <= HB_BANK_MAX, "the scenes fit the bank");
 _Static_assert(sizeof kept <= 240, "the settings record");
 static take_t mine[SCENE_N];
 static store_t store, writing;                   /* writing: what goes to or comes from the flash */
-static uint32_t save_failed, t_say;
-static const char *say;                          /* the bottom line says it for two seconds */
+static uint32_t save_failed;
 
-static void say_it(const char *s) { say = s; t_say = H->ms(); drawn = ~0u; }
 static take_t original(uint32_t n)
 {
     take_t t = {0};
@@ -24,6 +22,9 @@ static take_t original(uint32_t n)
     t.cs[MD_CS80_SOUND - 1] = SCENES[n].lead;
     t.cs[MD_CS80_LEVEL - 1] = n == NIGHT_FALL ? 98 : 100;
     t.own = CS_ALWAYS;
+    const char *l[LINES] = {SCENES[n].low, SCENES[n].drum, SCENES[n].snare};
+    for (uint32_t k = 0; k < LINES; k++) for (uint32_t i = 0; i < STEPS; i++) t.p.line[k][i] = l[k] ? l[k][i] : '.';
+    for (uint32_t i = 0; i < CHORDS; i++) t.p.ch[i] = SCENES[n].ch[i];
     return t;
 }
 static int same(const take_t *a, const take_t *b)
@@ -34,10 +35,12 @@ static int same(const take_t *a, const take_t *b)
 }
 static int take_ok(const take_t *t, uint32_t n)  /* every value one its knob could have left */
 {
-    if (t->v[K_SCENE] != n || t->v[K_LOW] != SCENES[n].low_sound || t->cs[MD_CS80_SOUND - 1] >= MD_CS80_SOUNDS ||
+    if (t->v[K_SCENE] != n || t->cs[MD_CS80_SOUND - 1] >= MD_CS80_SOUNDS ||
         (t->own & CS_ALWAYS) != CS_ALWAYS || t->own & (CS_PLAYER | ~CS_ALL)) return 0;
+    if (!pat_ok(&t->p)) return 0;
     for (uint32_t p = 0; p < PAGES; p++) for (uint32_t i = 0; i < 4u; i++) {
         const knob_t *k = &KNOB[p][i];
+        if (k->kind > K_CS) continue;
         int32_t v = k->kind == K_CS ? t->cs[k->id - 1] : t->v[k->kind];
         if (k->kind == K_CS && !(t->own & CS_BIT(k->id))) { if (v) return 0; continue; }
         if (v < k->lo || v > k->hi) return 0;
@@ -88,6 +91,7 @@ static void take_send(void)                      /* kept.now to everything it mo
         param(TO_CS, id, kept.now.cs[id - 1]);   /* (SOUND is the first: it sets the ones that are not its own) */
         shown[id] = kept.now.cs[id - 1];
     }
+    pat_send();
     touch();
     drawn = ~0u;
 }

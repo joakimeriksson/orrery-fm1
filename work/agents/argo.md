@@ -97,3 +97,16 @@ A real FM-1 or SMK-37: load, how the pressure feels, listening. fm1-emu's pressu
 - LEVEL and OPEN used to stay from the scene before (NIGHT FALL's 98 did); they are each scene's own now.
 - Checked: `argo_native.py` (memory_test: restart, failed save, shorter and damaged bank), fm1-emu with `--flash` over a restart.
 - Next: a STEPS page for the bass, drums and snare, with undo.
+
+## 2026-12-24: STEPS, CHORDS, scenes that play by themselves, HER SONG (branch argo-scene-memory)
+
+- `argo/loop.h`: PLAY goes round a scene's chords (`ch` in scenes.h, ours) on play_scene()'s sixteenths; HOLD is SEL + PLAY now.
+  `argo/edit.h`: STEPS and CHORDS pages (ARP), eight undos (SEL + REC), clear (SEL + ARP). `argo/MANUAL.md` has the panel.
+- `take_t` ends with `pat_t p`, the scene's lines and chords: 170 B a scene, the bank 2048 B, the record 176 B (magic 0xA606).
+  A bank from before (34 B a scene) loads. The audio plays `live`, a copy.
+- Scene 11 HER SONG and the sound HER VOICE (73): Rachel's Song's mood (a wordless voice, a glassy ripple). NIGHT FALL is two
+  clicks back from NIGHT RAIN now. TEARS and LAST FLIGHT are the rain farewell and the end credits.
+- Joakim asked for "the same backing as in the movie": the sounds, instruments and shape are ours to match; the film's chords and
+  tunes stay out of this public repo. A player can write any chords in on CHORDS, on their own unit.
+- Checked: argo_native.py (edit_test: every scene's loop, editing, undo, restart, 6000 random turns with the screen), all
+  scenes played by hand identical to a0173c2 with the same clock. NIGHT FALL is not editable.

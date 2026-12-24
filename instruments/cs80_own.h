@@ -11,7 +11,7 @@
 #define CS80_OWN_H
 #include "cs80.h"
 typedef struct { md_cs80_patch_t patch; uint8_t body, reach; int16_t air; } cs80_own_t;
-#define CS80_OWN_NAME_LIST "BLADE LEAD","CS BRASS 2","CS BRASS 3","CS STRING 1",
+#define CS80_OWN_NAME_LIST "BLADE LEAD","CS BRASS 2","CS BRASS 3","CS STRING 1","HER VOICE",
 static const cs80_own_t CS80_OWN[MD_CS80_OWN_SOUNDS]={
     /* BLADE LEAD: BRASS 2's attack and keyboard, twice and a few cents apart, dark under a resting finger. A full lean
      * opens it to a nearly bare sawtooth, as the lead of Blade Runner's main titles does where it was measured (its
@@ -47,5 +47,17 @@ static const cs80_own_t CS80_OWN[MD_CS80_OWN_SOUNDS]={
         .aat_delay=60,.aat_rise=100,.aat_level=60,.aat_fall=70,
         .kb_bl=85,.kb_bh=51,.kb_ll=64,.kb_lh=64},
      .body=64,.air=309},
+    /* HER VOICE: a wordless singer. Two resonances that stay where they are whatever the note (near 800 and 1200 Hz, an
+     * open "ah"), breath, a slow start, and a vibrato that comes with pressure or the automatic curve. Ours, by ear of
+     * the spectrogram: no recording is behind it. */
+    {.patch={
+        .ch={{.feet=1,.wave=0,.sine=30,.noise=6,.vcf_lv=127,.level=118,.hp_cut=0,.hp_res=16,.lp_cut=66,.lp_res=88,.f_il=60,.f_al=66,.f_a=60,.f_d=80,.f_r=70,
+              .v_a=62,.v_d=100,.v_s=118,.v_r=66,.it_brill=8,.it_level=40,.at_brill=26,.at_level=50},
+             {.feet=1,.wave=0,.noise=10,.vcf_lv=127,.level=104,.hp_cut=62,.hp_res=60,.lp_cut=76,.lp_res=92,.f_il=60,.f_al=66,.f_a=62,.f_d=80,.f_r=70,
+              .v_a=66,.v_d=100,.v_s=116,.v_r=64,.it_brill=8,.it_level=40,.at_brill=30,.at_level=70}},
+        .lfo_spd=60,.brill=64,.reso=64,.volume=100,.detune=66,.porta=20,.at_vco=44,
+        .cho_mode=0,.aat_delay=62,.aat_rise=92,.aat_level=84,.aat_fall=70,.mix=64,.vintage=50,
+        .kb_bl=64,.kb_bh=64,.kb_ll=64,.kb_lh=60},
+     .body=127,.reach=0,.air=200},
 };
 #endif
