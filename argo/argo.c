@@ -295,12 +295,14 @@ static void line_off(void)
     if (line_on) (void)md_instrument_event(&line, &e);
     line_on = 0;
 }
+/* the kettledrums' notes; over a driving bass they keep above it, so that both are heard */
+static uint32_t kettle_hz(int32_t up) { return SCENES[scene].drive ? up ? hit_hz(root) * 3u / 4u : hit_hz(root) : drum_hz(root + up); }
 static void drum_step(char d, char s)
 {
     int32_t a = boom_level * 200, b = snare_level * 200;
-    if (d == 'X' || d == 'x' || d == 'r') city_drum(&city, drum_hz(root), d == 'X' ? a : d == 'x' ? a / 2 : a / 3);
+    if (d == 'X' || d == 'x' || d == 'r') city_drum(&city, kettle_hz(0), d == 'X' ? a : d == 'x' ? a / 2 : a / 3);
     if (d == 'K') { city_tom(&city, 210, 44, a); city_vast(&city, hit_hz(root), a * 2 / 3); }   /* the big beat, as large as the kettledrum */
-    if (d == 'F' || d == 'f') city_drum(&city, drum_hz(root + 7), d == 'F' ? a : a / 2);
+    if (d == 'F' || d == 'f') city_drum(&city, kettle_hz(7), d == 'F' ? a : a / 2);
     if (s == 'S' || s == 's' || s == 'r') city_snare(&city, s == 'S' ? b : s == 's' ? b / 2 : b / 3);
     if (s == 'C' || s == 'c') city_cymbal(&city, s == 'C' ? a * 2 / 3 : a / 3);
 }
@@ -323,7 +325,7 @@ static void line_note(const scene_t *q, char l, uint32_t at)
     }
 }
 /* the parts, and how the strings and the line come and go: gains and filters in Q12, moved a little every block */
-static uint32_t filling, part_age;
+static uint32_t filling, part_age, turned;
 static int32_t surge;                            /* the strings, up to the big hit: they open and swell, and fall back with it */
 static int32_t bass_gain, str_gain, str_open = 4096, line_gain = 4096, line_open = 4096;
 static int32_t toward(int32_t v, int32_t want, int32_t by) { return v < want - by ? v + by : v > want + by ? v - by : want; }
@@ -339,9 +341,14 @@ static void part_move(uint32_t n)
     /* the strings come in over three seconds; QUIET is 7 dB under FULL, and dark */
     if (silent && !str_gain) return;
     str_gain = toward(str_gain, silent ? 0 : part == QUIET ? 1700 : part == BUILD ? 1500 + slow / 2 : held ? 6400 : 4096, silent ? by / 4 + 1 : by / 32 + 1);
-    bass_gain = !held ? 4096 : toward(bass_gain, silent ? 0 : part == QUIET ? 3300 : part == BUILD ? 3000 : 9000, by / 12 + 1);
+    bass_gain = !held ? 4096 : toward(bass_gain, silent ? 0 : part == QUIET ? 3300 : part == BUILD ? 3000 : SCENES[scene].drive ? 4200 : 9000, by / 12 + 1);
     str_open = toward(str_open, part == QUIET ? 700 : part == BUILD ? 700 + slow / 2 : SCENES[scene].dark ? SCENES[scene].dark : 4096, by / 24 + 1);
     surge = toward(surge, city.build && city.build < 2000u ? 4096 : 0, city.build ? by / 28 + 1 : by / 5 + 1);
+    if (SCENES[scene].drive) {                   /* it never buzzes: 500 Hz in BUILD, opening to about 1.6 kHz in FULL */
+        line_gain = part == BUILD ? 2600 + slow : toward(line_gain, 11000, by / 4 + 1);
+        line_open = part == BUILD ? 280 + slow / 8 : toward(line_open, 860, by / 24 + 1);
+        return;
+    }
     line_gain = part == BUILD ? 3600 + slow * 2 : held ? toward(line_gain, 1300, by / 8 + 1) : 4096;
     line_open = part == BUILD ? 500 + slow * slow / 3000 : held ? toward(line_open, 1600, by / 8 + 1) : 4096;
 }
@@ -362,7 +369,7 @@ static uint32_t beats(void)                      /* a scene with the big beat (K
 }
 static void fill_step(uint32_t at)               /* a bar of toms, falling; or a roll on the kettledrum that grows */
 {
-    if (!beats()) { city_drum(&city, drum_hz(root), boom_level * (int32_t)(20u + at * at / 2u)); return; }
+    if (!beats()) { city_drum(&city, kettle_hz(0), boom_level * (int32_t)(20u + at * at / 2u)); return; }
     static const uint16_t FROM[16] = {330, 0, 0, 330, 0, 0, 290, 0, 290, 0, 250, 250, 210, 210, 175, 145};
     int32_t a = boom_level * 170;
     if (FROM[at]) { city_tom(&city, FROM[at], FROM[at] * 2u / 5u, at < 8u ? a * 3 / 4 : a); city_vast(&city, FROM[at] * 128u, a / 2); }
@@ -384,6 +391,7 @@ static void play_scene(uint32_t n)
     if (again && step_at >= LONG / 2u) {         /* the second of a double stroke */
         again = 0;
         if (filling) { if (q->start != 2u) fill_step((step + 31u) % 16u); }
+        else if (turned) fill_step(15u - loop_left);
         else if (part == FULL) drum_step(live.line[DRUM][(step + 31u) % 32u] == 'r' ? 'r' : '.', live.line[SNARE][(step + 31u) % 32u] == 'r' ? 'r' : '.');
     }
     /* a chord is heard some 40 ms after its first key: the note that just began on the old one begins again on the new */
@@ -411,8 +419,13 @@ static void play_scene(uint32_t n)
     if (part != FULL) d = s = '.';
     if (part == QUIET) l = '.';
     if (filling && q->start != 2u) fill_step(step % 16u);
+    /* the last half bar of the round: a roll that grows, and a cymbal as the first chord comes back */
+    uint32_t turn = q->drive && part == FULL && loop_on && !filling && (loop_i + 1u >= CHORDS || !live.ch[loop_i + 1u].beats) && loop_left < 8u;
+    if (turn) { d = '.'; fill_step(15u - loop_left); }
+    if (turned && !turn && part == FULL) city_cymbal(&city, boom_level * 90);
+    turned = turn;
     drum_step(d, s);
-    again = d == 'r' || s == 'r' || (filling && !beats());
+    again = d == 'r' || s == 'r' || ((filling || turn) && !beats());
     if (l != '-') line_note(q, l, step);
     step = (step + 1u) % 32u;
 }

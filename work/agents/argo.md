@@ -138,3 +138,5 @@ A real FM-1 or SMK-37: load, how the pressure feels, listening. fm1-emu's pressu
   surge, the hit, all of it. night.h's moves (peel, rise, swoop, cascade) are the shapes measured at 2:10, 2:58, 3:18 and 3:02.
 - The great drum (city_vast_t): two more players late and detuned left and right, a skin an octave under, two room taps (61, 83 ms) with feedback;
   strings and bass duck up to 6 dB; city_round() on the drums' sum. The big hit's note is kept in 87..127 Hz (the record's is about 110).
+- LAST FLIGHT (`drive`): eighths on the root as the bass, dark (line_open 860), kettledrums tuned above it (kettle_hz), a roll and a cymbal each
+  round. Balanced so that bass and drums measure alike (-15.4 / -15.3 dB). No recording of End Titles measured yet.

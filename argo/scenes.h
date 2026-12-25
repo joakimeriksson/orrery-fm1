@@ -3,7 +3,8 @@
  * opens, no drums) and FULL, with a fill on the toms before it. `held`: the sound of a bass that holds the root and its octave
  * while the line plays beside it (0: the line is the bass). `start`: 1 to begin QUIET. `dark`: how far FULL opens
  * the strings, of 4096 (1000: about 1.7 kHz, 12 dB an octave; 0: all). `start` 2: it unfolds like a film's opening: deep tones, then
- * strings, a surge, the big hit, and all of it. `breath`: how loud the deep tones are (night_breath), 0 none */
+ * strings, a surge, the big hit, and all of it. `breath`: how loud the deep tones are (night_breath), 0 none.
+ * `drive` (with `held`): in FULL the line is the bass, dark and dry, the held one steps back under it; a roll leads into the chords' next round */
 /* ARGO's backings. A scene is every value of the pages, the lead's and the bass's sounds, and what plays by itself while
  * a chord is held: two bars of sixteenths a line. The chords are the player's: a line only says which note of them.
  *   low    . silence  - the last goes on  0 root  5 fifth  7 seventh  8 octave  9 tenth ... a to h: the chord's own notes from
@@ -16,7 +17,7 @@
 typedef struct { uint8_t key[4], beats; } chord_t;                       /* beats 0: the chords end before it */
 enum { LOW, DRUM, SNARE, LINES, STEPS = 32, CHORDS = 8 };
 typedef struct { char line[LINES][STEPS]; chord_t ch[CHORDS]; } pat_t;   /* what a scene plays, as the player has it */
-typedef struct { const char *name; uint8_t lead, low_sound, up; const char *low, *drum, *snare; uint8_t v[K_KEPT], held, start; chord_t ch[CHORDS]; uint16_t dark; uint8_t breath; } scene_t;
+typedef struct { const char *name; uint8_t lead, low_sound, up; const char *low, *drum, *snare; uint8_t v[K_KEPT], held, start; chord_t ch[CHORDS]; uint16_t dark; uint8_t breath, drive; } scene_t;
 enum { NIGHT_FALL = 10 };  /* (after EMPTY: scene numbers are saved) */
 #define ALWAYS [K_SPLIT] = 60
 static const scene_t SCENES[] = {
@@ -55,10 +56,10 @@ static const scene_t SCENES[] = {
       [K_HALL] = 72, [K_WIND] = 7, [K_RAIN] = 36, [K_THUNDER] = 18, [K_TEMPO] = 54},
      .ch = {{{34,53,57,62},8}, {{31,50,58,62},8}, {{39,55,58,62},8}, {{41,53,57,60},8}}, .dark = 1500},
     {"LAST FLIGHT", 69, 28, 0,                   /* the credits roll: almost nothing, then strings, then all of it */
-     "bcdgbcdgbcdgbcdg" "bcdgbcdgbcdgbcdg", "K...........K...K...........K...", "........S...............S.......",
-     {ALWAYS, [K_COLOUR] = 20, [K_BACK] = 100, [K_SOUND] = 2, [K_FAT] = 60, [K_DRONE] = 110, [K_LOW_ECHO] = 12, [K_ECHO] = 28, [K_TIME] = 38,
-      [K_HALL] = 58, [K_DRUM] = 100, [K_SNARE] = 75, [K_MOVE] = 15, [K_TEMPO] = 118}, 71, 1,
-     .ch = {{{40,52,55,59},8}, {{48,52,55,60},4}, {{38,50,54,57},4}, {{40,52,55,59},4}, {{45,52,57,60},4}, {{43,50,55,59},4}, {{47,54,57,59},4}}},
+     "0.0.8.0.0.0.8.5." "0.0.8.0.0.5.8.7.", "X.....x.F.......X.......F...x.rr", "........S...............S.......",
+     {ALWAYS, [K_COLOUR] = 20, [K_BACK] = 90, [K_SOUND] = 2, [K_FAT] = 60, [K_DRONE] = 110, [K_LOW_ECHO] = 12, [K_ECHO] = 28, [K_TIME] = 38,
+      [K_HALL] = 58, [K_DRUM] = 72, [K_SNARE] = 62, [K_MOVE] = 15, [K_TEMPO] = 118}, 71, 1,
+     .ch = {{{40,52,55,59},8}, {{48,52,55,60},4}, {{38,50,54,57},4}, {{40,52,55,59},4}, {{45,52,57,60},4}, {{43,50,55,59},4}, {{47,54,57,59},4}}, .drive = 1},
     {"LONG NIGHT", 69, 61, 24,                   /* slow and dark: the lead alone over strings, a roll, the big hit, and away */
      "h-------........f-------........", "................x...........x...", 0,
      {ALWAYS, [K_COLOUR] = 20, [K_RUMBLE] = 20, [K_BACK] = 66, [K_SOUND] = 2, [K_FAT] = 60, [K_DRONE] = 110, [K_LOW_ECHO] = 35, [K_ECHO] = 30, [K_TIME] = 58,

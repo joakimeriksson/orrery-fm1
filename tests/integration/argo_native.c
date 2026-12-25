@@ -256,6 +256,18 @@ static void night_test(void)
         assert(end < 512 * 100 * 8);
     }
 }
+/* LAST FLIGHT by itself: FULL's line is the bass, held back in BUILD; one roll and one cymbal a round, not more */
+static void drive_test(void)
+{
+    all_off(); scene_load(7); blocks(3); press_btn(HB_BTN_PLAY);
+    uint32_t b = 0, rolls = 0, was = 0;
+    for (; b < 172u * 60u && part != FULL; b++) { blocks(1); if (part == BUILD && part_age) assert(line_open < 1000 && line_gain <= 6000); }
+    assert(part == FULL);
+    for (b = 0; b < 172u * 34u; b++) { blocks(1); if (turned && !was) rolls++; was = turned; }
+    assert(rolls == 2u && line_open == 860 && line_gain == 11000 && bass_gain == 4200);   /* a round is 16.3 seconds */
+    press_btn(HB_BTN_PLAY); blocks(20); assert(!turned || root >= 0);
+    all_off(); blocks(20);
+}
 /* the great drum: the same in any spans, rounded within bounds however thickly it is struck, and silent again */
 static void vast_test(void)
 {
@@ -467,5 +479,6 @@ int main(void)
     night_test();
     opening_test();
     vast_test();
+    drive_test();
     return 0;
 }
