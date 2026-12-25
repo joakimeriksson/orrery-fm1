@@ -63,13 +63,13 @@ static void edit_start(void)                     /* another scene */
 {
     edit_end();
     undo_n = edit_id = cursor = chord_at = 0;
-    if (kept.now.v[K_SCENE] == NIGHT_FALL && page >= PG_STEPS) page = PG_BEAT;
+    if (kept.now.v[K_SCENE] == NIGHT_FALL && EDITING) page = PG_BEAT;
 }
 static void edit_page(void)
 {
     edit_id = 0;
     page = page == PG_BEAT ? PG_STEPS : page == PG_STEPS ? PG_CHORDS : PG_BEAT;
-    if (page >= PG_STEPS && kept.now.v[K_SCENE] == NIGHT_FALL) { page = PG_BEAT; say_it("ITS NOTES ARE FIXED"); }
+    if (EDITING && kept.now.v[K_SCENE] == NIGHT_FALL) { page = PG_BEAT; say_it("ITS NOTES ARE FIXED"); }
 }
 static void edit_undo(void)
 {
@@ -82,7 +82,7 @@ static void edit_undo(void)
 }
 static void edit_clear(void)
 {
-    if (page < PG_STEPS) return;
+    if (!EDITING) return;
     edit_push(0);
     if (page == PG_STEPS) for (uint32_t i = 0; i < STEPS; i++) kept.now.p.line[line_at][i] = '.';
     else { for (uint32_t i = 0; i < CHORDS; i++) kept.now.p.ch[i] = (chord_t){{0}, 0}; chord_at = 0; if (accompany) accompany = 0; }
@@ -138,6 +138,8 @@ static int32_t edit_get(uint32_t kind)
     uint32_t top = 0;
     for (uint32_t i = 0; i < 4u; i++) if (c->key[i] > top) top = c->key[i];
     switch (kind) {
+    case E_CH: return kept.lead_ch;
+    case E_NONE: return 0;
     case E_LINE: return (int32_t)line_at;
     case E_STEP: return (int32_t)mark_of(line_at, kept.now.p.line[line_at][cursor]);
     case E_LEVEL: return kept.now.v[LINE_LEVEL[line_at]];
@@ -204,6 +206,7 @@ static void edit_text(char *t, uint32_t kind, int32_t v)   /* a knob's value; at
 {
     if (kind == E_LINE) (void)word(t, LINE_NAME[line_at]);
     else if (kind == E_STEP) (void)word(t, MARK_NAME[line_at][v]);
+    else if (kind == E_CH && !v) (void)word(t, "OFF");
     else if ((kind == E_TOP || kind == E_KEY) && v) (void)note_name(t, (uint32_t)v);
     else (void)number(t, v);
 }

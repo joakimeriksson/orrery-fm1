@@ -110,3 +110,21 @@ A real FM-1 or SMK-37: load, how the pressure feels, listening. fm1-emu's pressu
   tunes stay out of this public repo. A player can write any chords in on CHORDS, on their own unit.
 - Checked: argo_native.py (edit_test: every scene's loop, editing, undo, restart, 6000 random turns with the screen), all
   scenes played by hand identical to a0173c2 with the same clock. NIGHT FALL is not editable.
+- LEAD CH (EDIT twice, SETUP): a MIDI channel whose every note is the lead's (`AT_LEAD` places, so the same note can be a chord's
+  too); the player's, not a scene's (`kept.lead_ch`, in the bits beside `automatic`: the record's size and magic are as they
+  were). Not channel 1 on an SMK-37: its outer keys come on it. Checked: `channel_test` in argo_native.c, once in fm1-emu.
+- 2026-12-24, "why is the lead not opening with AT": the automatic curve opened every MIDI note within 2 dB of a full lean, and
+  channel pressure or MPE never stopped it, so a lean was not heard. Now a channel that has sent any pressure (`feels`) gets no
+  curve; the first note after power-on still has it until its first pressure. The sounds differ much too: BLADE LEAD gains some
+  25 dB above 3 kHz, CS-1's BLADE BRASS 1 to 6: CS-1 has a fixed roll-off at 2.4 kHz that only our own sounds lift (`air`), so OPEN adds nothing to it.
+
+## The lean opens further (2026-12-25)
+- BLADE LEAD rests about ten semitones darker and quieter (`reach` 14; a sound with reach goes below CS-1's -6 dB); the full lean is as
+  it was fitted. The second voice comes with pressure: two equal ones beat, and a dark note went away at each beat.
+- OPEN (TOUCH_BRILL) now closes the low-pass at rest (up to 48 semitones) and opens it (up to 12), and lifts the tone roll-off. At 0
+  every CS-1 sound is still CS-1's sample for sample. `lead_open()` in argo.c: what each lead starts with.
+- Emulator, above 1.5 kHz, rest to lean: BLADE LEAD 11/9/15 dB before, 25/18/32 now (A4, D5, E4); VICTORY 4/3/5, now 18/10/21.
+- argo_emu.py's "beside" compares with `rest`: `top_off` caught the two voices at another moment of their beat.
+- SMOOTH (parameter 13, not saved; ARGO turns it on for the lead and the drone): two lags of four blocks on the hands' pressure, one on
+  BRILL and RESO. Off, every CS-1 sound is still exact. The cutoff's distance from a smooth line: 0.30 -> 0.04 semitones (a message
+  each 10 ms, a lean of 0.4 s), 35 ms later. The FM-1's own keys report 100 times a second.

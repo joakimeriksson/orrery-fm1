@@ -60,7 +60,7 @@ static void restart(hb_host_t *host)             /* the RAM of the scenes gone, 
     assert(!init(host));
     blocks(2);
 }
-static void turn(uint32_t button, uint32_t knob, int32_t clicks) { press_btn(button); ui(HB_EV_ENC | (HB_ENC_KNOB1 + knob), clicks); blocks(2); }
+static void turn(uint32_t button, uint32_t knob, int32_t clicks) { page = PG_ROOM; press_btn(button); ui(HB_EV_ENC | (HB_ENC_KNOB1 + knob), clicks); blocks(2); }
 static void check_heard(uint32_t n, const take_t *t)   /* what plays is what the take says */
 {
     assert(scene == n && kept.now.v[K_SCENE] == n && same(&kept.now, t));
@@ -214,7 +214,7 @@ static void edit_test(hb_host_t *host)
         else if (a < 8) ui(HB_EV_ENC | HB_ENC_SELECT, (int32_t)(b % 5u) - 2);
         else if (a < 11) { ui(HB_EV_KEY_DOWN | b, 90); if (r & 256u) blocks(1); ui(HB_EV_KEY_UP | b, 0); }
         else if (a == 11) press_btn(HB_BTN_REC);
-        else if (a == 12) press_btn(HB_BTN_ARP);
+        else if (a == 12) press_btn(b == 3 ? HB_BTN_EDIT : HB_BTN_ARP);
         else if (a == 13) press_btn(HB_BTN_PLAY);
         else if (a == 14) shifted(b & 1u ? HB_BTN_REC : HB_BTN_ARP);
         else if (b < 3) ui(HB_EV_ENC | HB_ENC_ALGORITHM, 1);
@@ -224,6 +224,43 @@ static void edit_test(hb_host_t *host)
     }
     assert(!long_text);
     all_off(); blocks(30); assert(root < 0 && !gates(&back_state) && !gates(&drone_state) && !gates(&cs_state));
+}
+/* a keyboard that senses opens its notes by the hand alone, from its first pressure on; one that does not, by the curve */
+static int32_t opened(void) { int32_t m = 0; for (int i = 0; i < MD_CS80_VOICES; i++) if (cs_state.voice[i].gate && cs_state.voice[i].at_eff > m) m = cs_state.voice[i].at_eff; return m; }
+static void feel_test(void)
+{
+    all_off(); scene_load(9); blocks(200); feels = 0;
+    midi(0x93, 76, 90); blocks(700); assert(opened() > 8000);                          /* no pressure: the curve */
+    midi(0xD3, 0, 0); blocks(1200); assert(opened() < 400);                             /* the held note is the hand's now */
+    midi(0xD3, 127, 0); blocks(60); assert(opened() > 30000); midi(0xD3, 0, 0); midi(0x83, 76, 0); blocks(300);
+    midi(0x93, 76, 90); blocks(700); assert(opened() < 400); midi(0x83, 76, 0); blocks(300);
+    midi(0x92, 76, 90); blocks(700); assert(opened() > 8000); midi(0x82, 76, 0); blocks(300);   /* another keyboard: still the curve */
+    midi(0xA2, 60, 5); midi(0x92, 76, 90); blocks(700); assert(opened() < 400);
+    midi(0xA2, 76, 127); blocks(60); assert(opened() > 30000); all_off(); blocks(300);
+}
+static void channel_test(hb_host_t *host)
+{
+    scene_load(0); blocks(3); page = PG_TOUCH; heard = 0;
+    press_btn(HB_BTN_EDIT); assert(page == PG_PLAY); press_btn(HB_BTN_EDIT); assert(page == PG_SETUP && !strcmp(setup_hint(), "PLAY A MIDI KEY"));
+    midi(0x91, 50, 90); assert(down[AT_MIDI + 50] == 2 && !strcmp(setup_hint(), "LAST KEY: CH 2"));   /* OFF: by the split */
+    enc(HB_ENC_KNOB1, 2); blocks(20);            /* turned while a key is down: it does not hang */
+    assert(kept.lead_ch == 2 && !fingers && !down[AT_MIDI + 50]); midi(0x81, 50, 0);
+    enc(HB_ENC_KNOB2, 3); draw(0); all_off(); blocks(100);
+    /* the same note on both: a chord's and the lead's, each with its own end and pressure */
+    midi(0x90, 45, 80); midi(0x90, 52, 80); midi(0x91, 45, 90); midi(0x91, 72, 90); blocks(30);
+    assert(down[AT_MIDI + 45] == 2 && down[AT_LEAD + 45] == 1 && fingers == 2 && root == 33 && gates(&cs_state) == 2);
+    midi(0xA1, 45, 100); midi(0xA0, 45, 30); blocks(2); assert(pressure[AT_LEAD + 45] == 100 && pressure[AT_MIDI + 45] == 0);
+    midi(0xD0, 90, 0); blocks(2); assert(!cs_state.channel_pressure);
+    midi(0xD1, 90, 0); blocks(2); assert(cs_state.channel_pressure == 90); midi(0xD1, 0, 0);
+    midi(0x81, 45, 0); blocks(2); assert(fingers == 2 && gates(&cs_state) == 1);
+    midi(0x80, 45, 0); midi(0x80, 52, 0); blocks(2); assert(!fingers && gates(&back_state) >= 2);   /* the chord stays */
+    ui(HB_EV_KEY_DOWN | 0, 90); assert(down[AT_KEYS] == 2); ui(HB_EV_KEY_UP | 0, 0);              /* the unit's own keys: by the split */
+    midi(0xB1, 64, 127); midi(0x91, 72, 0); assert(waiting[AT_LEAD + 72]);
+    enc(HB_ENC_KNOB1, 1); blocks(4); assert(kept.lead_ch == 3 && !gates(&cs_state)); midi(0xB1, 64, 0);
+    save(); restart(host); assert(kept.lead_ch == 3 && kept.automatic == 1);
+    page = PG_SETUP; smk = 1; enc(HB_ENC_KNOB1, -2); assert(!kept.lead_ch); enc(HB_ENC_KNOB1, 1); assert(kept.lead_ch == 2);
+    enc(HB_ENC_KNOB1, -1); assert(!kept.lead_ch); smk = 0; enc(HB_ENC_KNOB1, 1); assert(kept.lead_ch == 1); enc(HB_ENC_KNOB1, 40); assert(kept.lead_ch == 16);
+    enc(HB_ENC_KNOB1, -40); assert(!kept.lead_ch); all_off(); blocks(4);
 }
 int main(void)
 {
@@ -346,5 +383,8 @@ int main(void)
     memory_test(&host);
     bank_writes = f_bank_n = f_rec_n = 0; restart(&host);
     edit_test(&host);
+    f_rec_n = 0; restart(&host);      /* (the random turns reached SETUP too) */
+    channel_test(&host);
+    feel_test();
     return 0;
 }

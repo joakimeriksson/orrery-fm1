@@ -27,9 +27,10 @@
 #define MD_CS80_CHORUS 2048u
 enum { MD_CS80_SOUND = 1, MD_CS80_LEVEL, MD_CS80_BRILLIANCE, MD_CS80_RESONANCE, MD_CS80_GLIDE, MD_CS80_AUTO,
        MD_CS80_VOICE_COUNT, MD_CS80_TOUCH, MD_CS80_VIBRATO, MD_CS80_TOUCH_BRILL, MD_CS80_BODY,
-       MD_CS80_RIBBON };                /* the ribbon, 1/256 semitone: played, not saved */
+       MD_CS80_RIBBON,                  /* the ribbon, 1/256 semitone: played, not saved */
+       MD_CS80_SMOOTH };                /* 1: the hands' pressure, BRILLIANCE and RESONANCE glide from value to value; 0: steps, as CS-1's. Not saved */
 /* A sound sets BRILLIANCE, RESONANCE, GLIDE and VIBRATO (the vibrato pressure brings); they then move from it. TOUCH
- * scales the hands' pressure, TOUCH_BRILL adds to how far pressure opens the filters. BODY
+ * scales the hands' pressure, TOUCH_BRILL makes pressure move the low-pass further: a resting finger closes it, a lean opens it. BODY
  * keeps the high-pass from following the pressure (0 follows, as on CS-1; 127 stays): the note opens and keeps its low
  * end. A sound sets it, and CS-1's set 0. */
 #define MD_CS80_RIBBON_MAX (24 * 256)
@@ -61,14 +62,15 @@ typedef struct {
     uint8_t note, velocity, gate, start, seen, active, hand, pressure;   /* start: a note waits for its tick */
     int32_t at_eff, at_from, at_to;     /* the pressure in effect (Q15), and this block's ramp */
     uint32_t aat_t, age, rng;
-    int32_t aat;                        /* the automatic curve, Q24 */
+    int32_t aat, ease[2];               /* the automatic curve, Q24; the hands' pressure on its way (SMOOTH), Q23 */
     int32_t pitch256, pb256, from256, drift, drift_to;
     md_cs80_chan_t c[2];
 } md_cs80_voice_t;
 typedef struct {
     md_cs80_patch_t patch;
-    uint8_t sound, level, automatic, voices, touch, touch_brill, body, reach, channel_pressure, ring_start, ring_stage;
+    uint8_t sound, level, automatic, voices, touch, touch_brill, body, reach, smooth, channel_pressure, ring_start, ring_stage;
     uint32_t at, ages, noise, lfo_phase, pwm_phase[2], ring_phase, chorus_phase, chorus_w;
+    int32_t brill_now, reso_now;        /* those two as they sound, 1/256 */
     int32_t bend256, ribbon256, ribbon_now, last256, lfo_random, ring_env, ring_inc, chorus_fb;
     int32_t lfo[MD_CS80_TICKS], pwm[2][MD_CS80_TICKS];
     md_cs80_filter_t tone;

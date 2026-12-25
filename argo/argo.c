@@ -49,17 +49,18 @@ static volatile uint8_t tones[8], tone_n;        /* the chord's notes from the l
 static md_instrument_t cs, back, pad, drone, line, sky;
 static md_effect_t hall, echo;
 
-enum { PG_PLAY, PG_TOUCH, PG_ROOM, PG_BACK, PG_SKY, PG_CITY, PG_BEAT, PG_STEPS, PG_CHORDS, PAGES };
+enum { PG_PLAY, PG_TOUCH, PG_ROOM, PG_BACK, PG_SKY, PG_CITY, PG_BEAT, PG_STEPS, PG_CHORDS, PG_SETUP, PAGES };
+#define EDITING (page == PG_STEPS || page == PG_CHORDS)
 enum { K_BACK, K_SOUND, K_FAT, K_DRONE, K_ECHO, K_TIME, K_HALL, K_LOW_ECHO, K_WIND, K_RAIN, K_THUNDER, K_COLOUR, K_RUMBLE,
        K_SLIDES, K_MOVE, K_TEMPO, K_DRUM, K_SNARE, K_SPLIT, K_SCENE, K_LOW, K_KEPT, K_CS = K_KEPT,
-       E_LINE, E_STEP, E_LEVEL, E_BEATS, E_COUNT, E_TOP, E_KEY };   /* E_: the editing pages' (edit.h) */
+       E_LINE, E_STEP, E_LEVEL, E_BEATS, E_COUNT, E_TOP, E_KEY, E_CH, E_NONE };   /* E_: the editing pages' (edit.h) */
 #include "scenes.h"
 static pat_t live;                               /* the scene's patterns and chords for the audio; each byte is good by itself */
 static volatile uint8_t has[LINES], big_beat;    /* a line with anything in it; the drum's has the big beat */
 static volatile uint32_t loop_ask, loop_at, step_now;   /* PLAY: counted up; for the screen: the chord + 1, the sixteenth */
 
-/* ---- the notes there can be: a key's, a MIDI key's, PLAY's. A note's token is its place + 1 */
-enum { AT_KEYS = 0, AT_MIDI = 27, AT_PLAY = AT_MIDI + 128, PLACES = AT_PLAY + 128,
+/* ---- the notes there can be: a key's, a MIDI key's, PLAY's, one of LEAD CH's. A note's token is its place + 1 */
+enum { AT_KEYS = 0, AT_MIDI = 27, AT_PLAY = AT_MIDI + 128, AT_LEAD = AT_PLAY + 128, PLACES = AT_LEAD + 128,
        DRONE_TOKEN = PLACES + 1, LINE_TOKEN = PLACES + 2, OCTAVE_TOKEN = PLACES + 3, SKY_TOKEN = PLACES + 4 };
 enum { TO_CS = 1, TO_PAD = 2, TO_HALL = 4, TO_BACK = 8, TO_DRONE = 16, TO_SKY = 32, TO_ECHO = 64, TO_LINE = 128, TO_KIT = 256, TO_STRINGS = TO_PAD | TO_BACK };
 typedef struct { md_event_t e; uint16_t to; } item_t;
@@ -151,7 +152,7 @@ static void begin(uint32_t place, uint32_t note, uint32_t velocity, uint32_t han
     moved[place / 32u] &= ~(1u << place % 32u);
     e.data.note.key = (uint8_t)note;
     e.data.note.velocity = (uint8_t)(velocity < 1u ? 1u : velocity > 127u ? 127u : velocity);
-    if (!accompany && (chording || note < split)) {                          /* the background's: the first finger after none starts a new chord */
+    if (!accompany && (chording || (note < split && place < AT_LEAD))) {                          /* the background's: the first finger after none starts a new chord */
         if (!fingers) for (uint32_t i = 0; i < PLACES; i++) chord_end(i);
         else chord_end(place);
         for (uint32_t i = 0; i < PLACES; i++) if (chord[i] == note + 1u) return;   /* (it sounds: another key's) */
@@ -517,11 +518,12 @@ static const char *const CS_BACK[] = {"CS STRING 1", "STRINGS 81", "STRING MACHI
 typedef struct { uint16_t own; uint8_t cs[MD_CS80_SETTINGS_BYTES], v[K_KEPT]; pat_t p; } take_t;
 #define CS_BIT(id) (1u << ((id) - 1u))
 #define CS_ALL ((1u << MD_CS80_SETTINGS_BYTES) - 1u)
-#define CS_ALWAYS (CS_BIT(MD_CS80_SOUND) | CS_BIT(MD_CS80_LEVEL) | CS_BIT(MD_CS80_TOUCH_BRILL))   /* no sound sets the last two */
+#define CS_ALWAYS (CS_BIT(MD_CS80_SOUND) | CS_BIT(MD_CS80_LEVEL) | CS_BIT(MD_CS80_TOUCH_BRILL))   /* no sound sets LEVEL; OPEN is lead_open()'s */
 #define CS_PLAYER (CS_BIT(MD_CS80_AUTO) | CS_BIT(MD_CS80_VOICE_COUNT) | CS_BIT(MD_CS80_TOUCH))    /* the same in every scene */
-static struct { uint16_t magic; uint8_t octave, automatic, voices, touch; take_t now; } kept;
+/* lead_ch: the MIDI channel whose every note is the lead's, 1 to 16; 0 none, SPLIT parts them all */
+static struct { uint16_t magic; uint8_t octave, automatic : 1, lead_ch : 5, voices, touch; take_t now; } kept;
 typedef struct { const char *name; uint8_t kind, id; int16_t lo, hi, step; } knob_t;
-static const char *const PAGE_NAME[PAGES] = {"PLAY", "TOUCH", "ROOM", "BACK", "SKY", "CITY", "BEAT", "STEPS", "CHORDS"};
+static const char *const PAGE_NAME[PAGES] = {"PLAY", "TOUCH", "ROOM", "BACK", "SKY", "CITY", "BEAT", "STEPS", "CHORDS", "SETUP"};
 static const knob_t KNOB[PAGES][4] = {
     {{"BRILL", K_CS, MD_CS80_BRILLIANCE, 0, 127, 2}, {"RESO", K_CS, MD_CS80_RESONANCE, 0, 127, 2},
      {"GLIDE", K_CS, MD_CS80_GLIDE, 0, 127, 2}, {"LEVEL", K_CS, MD_CS80_LEVEL, 0, 200, 4}},
@@ -540,7 +542,8 @@ static const knob_t KNOB[PAGES][4] = {
     {{"LINE", E_LINE, 0, 0, LINES - 1, 1}, {"STEP", E_STEP, 0, 0, 14, 1},
      {"SOUND", K_LOW, 0, 0, MD_CS80_SOUNDS - 1, 1}, {"LEVEL", E_LEVEL, 0, 0, 200, 5}},
     {{"BEATS", E_BEATS, 0, 1, 16, 1}, {"CHORDS", E_COUNT, 0, 0, CHORDS, 1},
-     {"TOP", E_TOP, 0, 0, 127, 1}, {"KEY", E_KEY, 0, 0, 127, 1}}};
+     {"TOP", E_TOP, 0, 0, 127, 1}, {"KEY", E_KEY, 0, 0, 127, 1}},
+    {{"LEAD CH", E_CH, 0, 0, 16, 1}, {"", E_NONE, 0, 0, 1, 1}, {"", E_NONE, 0, 0, 1, 1}, {"", E_NONE, 0, 0, 1, 1}}};
 static ribbon_t ribbon;
 static uint32_t page, page_before, drawn = ~0u, t_meter, t_save, dirty, buttons;
 static int32_t seen[MD_CS80_RIBBON + 1];
@@ -668,11 +671,13 @@ static void weather(uint32_t now)
         t_roll = now + 14000u + roll(20000u);
     }
 }
+/* OPEN a lead starts with: CS-1's brasses and flute, and the voice, hardly change under a lean without it */
+static uint32_t lead_open(uint32_t sound) { return sound == 0u || sound == 38u ? 127u : sound == 60u ? 90u : sound == 73u ? 50u : 0u; }
 static void cs_param(uint32_t id, int32_t v)
 {
     param(TO_CS, id, v);
     shown[id] = v;                               /* (render() writes them all again once it has it) */
-    if (id == MD_CS80_AUTO) kept.automatic = (uint8_t)v;
+    if (id == MD_CS80_AUTO) kept.automatic = v != 0;
     else if (id == MD_CS80_VOICE_COUNT) kept.voices = (uint8_t)v;
     else if (id == MD_CS80_TOUCH) kept.touch = (uint8_t)v;
     else {
@@ -680,6 +685,7 @@ static void cs_param(uint32_t id, int32_t v)
             if (!(CS_ALWAYS & CS_BIT(i))) { kept.now.own &= (uint16_t)~CS_BIT(i); kept.now.cs[i - 1] = 0; }
         kept.now.own |= (uint16_t)CS_BIT(id);
         kept.now.cs[id - 1] = (uint8_t)v;
+        if (id == MD_CS80_SOUND) cs_param(MD_CS80_TOUCH_BRILL, (int32_t)lead_open((uint32_t)v));
     }
     touch();
 }
@@ -703,9 +709,39 @@ static void scene_load(uint32_t n)
     edit_start();
     take_send();
 }
+static uint8_t note_ch[128];                     /* the channel each MIDI note last came on */
+static uint32_t heard;                           /* the channel the last MIDI note came on, 1 to 16; 0 none yet */
+/* The channels a pressure has come on: that keyboard senses, so its notes open by the hand alone. The automatic after-touch
+ * opened them nearly as far by itself, and a lean was not to be heard (channel pressure and MPE never stopped it). */
+static uint32_t feels;
+static void felt(uint32_t st)
+{
+    uint32_t bit = 1u << (st & 15u);
+    if (feels & bit) return;
+    feels |= bit;
+    for (uint32_t i = AT_MIDI; i < PLACES; i++)  /* what is held already: the hand's from now */
+        if ((i < AT_PLAY || i >= AT_LEAD) && down[i] == 1u && note_ch[(i - AT_MIDI) % 128u] == (st & 15u)) moved[i / 32u] |= 1u << i % 32u;
+}
+static uint32_t is_lead(uint32_t st) { return kept.lead_ch && (st & 15u) + 1u == kept.lead_ch; }
+static uint32_t midi_place(uint32_t st, uint32_t d1) { return (is_lead(st) ? AT_LEAD : AT_MIDI) + d1; }
+static void lead_ch_to(int32_t v, int32_t way)
+{
+    v = v < 0 ? 0 : v > 16 ? 16 : v;
+    if (smk && v == 1) v = way > 0 ? 2 : 0;      /* (an SMK-37's outer keys come as channel 1) */
+    if ((uint32_t)v == kept.lead_ch) return;
+    for (uint32_t i = AT_MIDI; i < PLACES; i++) {   /* a held key's end would look for it at another place */
+        if (i >= AT_PLAY && i < AT_LEAD) continue;
+        if (down[i] == 2u) finish(i); else if (down[i] || waiting[i]) end(i);
+    }
+    kept.lead_ch = (uint8_t)v & 31u;
+    touch();
+    drawn = ~0u;
+}
 static void knob_turn(uint32_t i, int32_t clicks)
 {
     const knob_t *k = &KNOB[page][i];
+    if (k->kind == E_NONE) return;
+    if (k->kind == E_CH) { lead_ch_to((int32_t)kept.lead_ch + clicks, clicks); return; }
     if (k->kind > K_CS) { edit_turn(k, clicks); return; }
     int32_t v = knob_get(k) + clicks * k->step;
     v = v < k->lo ? k->lo : v > k->hi ? k->hi : v;
@@ -775,9 +811,9 @@ static void ui(uint32_t ev, int32_t arg)
         else if (id == HB_BTN_SEQ) { part_ask = (part_ask + 1u) % 3u; part_hand = 1; }   /* the next part, on the bar */
         else if (buttons >> HB_BTN_SEL & 1u && id == HB_BTN_ARP) { page = page_before; edit_clear(); }
         else if (buttons >> HB_BTN_SEL & 1u && id == HB_BTN_REC) { page = page_before; edit_undo(); }
-        else if (id == HB_BTN_REC && page >= PG_STEPS) edit_rec();
+        else if (id == HB_BTN_REC && EDITING) edit_rec();
         else if (id == HB_BTN_ARP) { edit_end(); edit_page(); }
-        else if (id == HB_BTN_EDIT) page = PG_PLAY;
+        else if (id == HB_BTN_EDIT) page = page == PG_PLAY ? PG_SETUP : PG_PLAY;
         else if (id == HB_BTN_LFO) { if (page == PG_TOUCH) cs_param(MD_CS80_AUTO, !shown[MD_CS80_AUTO]); page = PG_TOUCH; }   /* again: the automatic after-touch */
         else if (id == HB_BTN_FX) page = PG_ROOM;
         else if (id == HB_BTN_ENV) page = PG_BACK;
@@ -791,11 +827,11 @@ static void ui(uint32_t ev, int32_t arg)
             else for (uint32_t i = 0; i < PLACES; i++)
                 if (down[i] == 1u || waiting[i]) { falling = 1; break; }
         }
-        if (page < PG_STEPS && id != HB_BTN_SEL) edit_end();
+        if (!EDITING && id != HB_BTN_SEL) edit_end();
         drawn = ~0u;
         return;
     case HB_EV_ENC:
-        if (id == HB_ENC_SELECT && page >= PG_STEPS) edit_cursor(arg);
+        if (id == HB_ENC_SELECT && EDITING) edit_cursor(arg);
         else if (id == HB_ENC_SELECT) ribbon_turn(&ribbon, arg, H->ms());
         else if (id == HB_ENC_ALGORITHM) scene_load((uint32_t)((int32_t)(kept.now.v[K_SCENE] + SCENE_N * 64u) + arg) % SCENE_N);
         else if (id >= HB_ENC_KNOB1 && id <= HB_ENC_KNOB4) knob_turn(id - HB_ENC_KNOB1, arg);
@@ -825,11 +861,17 @@ static void midi(uint32_t st, uint32_t d1, uint32_t d2)
         return;
     }
     switch (st & 0xF0u) {
-    case 0x90u: if (d2) { begin(AT_MIDI + d1, d1, d2, 0); return; }   /* (its first pressure says a hand is there) */
-        finish(AT_MIDI + d1); return;
-    case 0x80u: finish(AT_MIDI + d1); return;
-    case 0xA0u: press(AT_MIDI + d1, d2); return;
-    case 0xD0u: press_all(d1); return;
+    case 0x90u:
+        if (d2) {
+            if (heard != (st & 15u) + 1u) { heard = (st & 15u) + 1u; if (page == PG_SETUP) drawn = ~0u; }
+            note_ch[d1] = (uint8_t)(st & 15u);
+            begin(midi_place(st, d1), d1, d2, feels >> (st & 15u) & 1u);
+            return;
+        }   /* (its first pressure says a hand is there) */
+        finish(midi_place(st, d1)); return;
+    case 0x80u: finish(midi_place(st, d1)); return;
+    case 0xA0u: felt(st); press(midi_place(st, d1), d2); return;
+    case 0xD0u: felt(st); if (!kept.lead_ch || is_lead(st)) press_all(d1); return;   /* (not from the keyboard that plays the chords) */
     case 0xE0u: {
         if (smk) {
             strip.wheel = smk_wheel((int32_t)(d2 << 7 | d1) - 8192);
@@ -883,6 +925,13 @@ static char *number(char *p, int32_t v)
     *p = 0;
     return p;
 }
+static const char *setup_hint(void)              /* which channel a keyboard is on: play it and see */
+{
+    static char t[32];
+    if (!heard) return "PLAY A MIDI KEY";
+    (void)number(word(t, "LAST KEY: CH "), (int32_t)heard);
+    return t;
+}
 static void draw_page(void)
 {
     char t[16];
@@ -904,6 +953,7 @@ static void draw_page(void)
         const knob_t *q = &KNOB[page][k];
         int32_t x = 4 + 59 * (int32_t)k, v = knob_get(q), w = edit_bar(q, v);
         H->fill(x, 156, 56, 52, C_BLACK);
+        if (q->kind == E_NONE) continue;
         H->text(x, 156, 56, 0, q->name, C_GREY, 1);
         if (q->kind >= K_CS + 1 || (page == PG_STEPS && k == 2u)) edit_text(t, q->kind, v); else (void)number(t, v);
         H->text(x, 178, 56, 0, t, C_TEXT, 1);
@@ -911,7 +961,7 @@ static void draw_page(void)
         H->fill(x + 2, 202, w, 4, C_GOLD);
     }
     H->fill(0, 212, 240, 28, C_BLACK);
-    const char *hint = say ? say : page >= PG_STEPS ? edit_hint() : kept.now.v[K_SCENE] == NIGHT_FALL && page != PG_TOUCH ? nf_hint() :
+    const char *hint = say ? say : page == PG_SETUP ? setup_hint() : EDITING ? edit_hint() : kept.now.v[K_SCENE] == NIGHT_FALL && page != PG_TOUCH ? nf_hint() :
         page == PG_BACK ? back_name() : page == PG_TOUCH ? (shown[MD_CS80_AUTO] ? "LFO: AUTO ON" : "LFO: AUTO OFF") :
         latch ? "HOLD ON" : SCENES[kept.now.v[K_SCENE]].name;
     H->text(4, 216, 232, 0, hint, say || latch || accompany ? C_GOLD : C_GREY, 1);
@@ -929,7 +979,7 @@ static void draw_meter(void)
 {
     int32_t span = drum_bank ? 56 : 74;
     H->cv_begin(240, span + 10, C_BLACK);
-    if (page >= PG_STEPS) { edit_draw(span + 10); H->cv_blit(0, 66); return; }
+    if (EDITING) { edit_draw(span + 10); H->cv_blit(0, 66); return; }
     for (uint32_t i = 0; i < MD_CS80_VOICES; i++) {
         int32_t x = 6 + 29 * (int32_t)i, h = meter_seen[i] ? (meter_seen[i] - 1) * span / 127 : 0;
         H->cv_rect(x, 4, 24, span + 2, C_DIM);
@@ -951,7 +1001,7 @@ static void draw(uint32_t full)
     if (nf_tick != shown_tick) { shown_tick = nf_tick; drawn = ~0u; }
     if (say && now - t_say >= 2000u) { say = 0; drawn = ~0u; }
     static uint32_t step_seen;
-    if (page >= PG_STEPS && step_seen != (step_now | loop_at << 8)) { step_seen = step_now | loop_at << 8; change = 1; }
+    if (EDITING && step_seen != (step_now | loop_at << 8)) { step_seen = step_now | loop_at << 8; change = 1; }
     if (drawn != page) { draw_page(); drawn = page; change = 1; }
     if (now - t_meter >= 40u) {
         t_meter = now;
@@ -1006,19 +1056,21 @@ static int init(const hb_host_t *h)
         return 1;
     }
     store_load();
-    if (H->load(&kept, sizeof kept) || kept.magic != MAGIC || kept.octave > 4u || kept.automatic > 1u || !kept.voices ||
+    if (H->load(&kept, sizeof kept) || kept.magic != MAGIC || kept.octave > 4u || kept.lead_ch > 16u || !kept.voices ||
         kept.voices > MD_CS80_VOICES || kept.touch > 200u || kept.now.v[K_SCENE] >= SCENE_N || !take_ok(&kept.now, kept.now.v[K_SCENE])) {
-        kept.octave = 2; kept.automatic = 1; kept.voices = 6; kept.touch = 100;
+        kept.octave = 2; kept.automatic = 1; kept.lead_ch = 0; kept.voices = 6; kept.touch = 100;
         kept.now = store.s[0];
     }
     set(&cs, MD_CS80_AUTO, kept.automatic);
     set(&cs, MD_CS80_VOICE_COUNT, kept.voices);
     set(&cs, MD_CS80_TOUCH, kept.touch);
+    set(&cs, MD_CS80_SMOOTH, 1);
     for (uint32_t id = 1; id <= MD_CS80_SETTINGS_BYTES; id++) if (kept.now.own & CS_BIT(id)) set(&cs, id, kept.now.cs[id - 1]);
     /* the background does not play itself louder; the drone and a scene's line have two voices */
     set(&back, MD_CS80_AUTO, 0);
     set(&back, MD_CS80_VOICE_COUNT, 4);
     set(&drone, MD_CS80_AUTO, 0);
+    set(&drone, MD_CS80_SMOOTH, 1);              /* (its swell comes every 50 ms) */
     set(&drone, MD_CS80_VOICE_COUNT, 2);
     set(&line, MD_CS80_AUTO, 0);
     set(&line, MD_CS80_VOICE_COUNT, 2);

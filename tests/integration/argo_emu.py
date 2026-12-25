@@ -90,7 +90,7 @@ def main():
     check("MIDI poly after-touch", d["midi_", 67] > 2.5 and abs(d["midi_", 60]) < 1.2,
           f"G4 pressed {d['midi_', 67]:+.1f} dB, C4 {d['midi_', 60]:+.1f} dB")
     own = level("top", 75, 4.4, 5.2) - level("top_off", 75, 4.4, 5.2)
-    beside = level("top", 60, 4.4, 5.2) - level("top_off", 60, 4.4, 5.2)
+    beside = level("top", 60, 4.4, 5.2) - level("rest", 60, 4.4, 5.2)   # (played at the same moment: its two voices beat alike)
     check("automatic curve", own > 2.5 and abs(beside) < 1.2,
           f"a key that cannot sense {own:+.1f} dB with it, the sensing key beside it {beside:+.1f}")
     curve = level("midi_curve", 60, 4.4, 5.2) - level("midi_rest", 60, 4.4, 5.2)

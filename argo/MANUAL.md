@@ -18,8 +18,26 @@ A CS-80 to lead with, over a backing that follows your chords or plays its own.
 | **SAVE** | stores all scenes. `ARGO *`: something is not stored |
 | **SEL** + **SAVE** | this scene as you saved it; again: as it was made |
 
-Pages: **EDIT** PLAY, **LFO** TOUCH (again: automatic after-touch), **FX** ROOM, **ENV** BACK, **GLO** SKY, **SEL** CITY,
+Pages: **EDIT** PLAY (again: SETUP), **LFO** TOUCH (again: automatic after-touch), **FX** ROOM, **ENV** BACK, **GLO** SKY, **SEL** CITY,
 **ARP** BEAT, STEPS, CHORDS.
+
+## How far a lean opens the lead (LFO: TOUCH)
+
+BLADE LEAD rests dark and quiet, and a full lean opens it. **KNOB1 TOUCH** is how hard you have to press: turn it up if a
+comfortable press does not open it all the way. **KNOB3 OPEN** makes any lead rest darker and open further. A lead sound comes
+with its own OPEN: BLADE LEAD at 0, the brasses of VICTORY and CONQUEST at 127.
+
+## Two keyboards (EDIT twice: SETUP)
+
+**KNOB1 LEAD CH**: the MIDI channel that always plays the lead, on all of its keys, whatever SPLIT says. OFF (as it comes):
+every key goes by SPLIT. The bottom line shows the channel of the last MIDI key played, so play the keyboard and set that
+one. It is kept for all scenes.
+
+- The FM-1's own keys and every other channel still go by SPLIT. **OCT-** twice puts all the FM-1's keys under C4: chords.
+- Channel pressure from the other channels is left out, so a chord does not open the lead. The mod wheel, pitch bend and pedal
+  of any keyboard are the lead's.
+- The dock's OPTIONS > MIDI CH has to be ALL (as it comes): on one channel, everything reaches ARGO as channel 1.
+- On an SMK-37 channel 1 is not offered: its own outer keys use it. Put the other keyboard on channel 2.
 
 ## STEPS (ARP twice): the bass, the drum and the snare
 

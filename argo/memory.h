@@ -20,6 +20,7 @@ static take_t original(uint32_t n)
     t.v[K_SCENE] = (uint8_t)n;
     t.v[K_LOW] = SCENES[n].low_sound;
     t.cs[MD_CS80_SOUND - 1] = SCENES[n].lead;
+    t.cs[MD_CS80_TOUCH_BRILL - 1] = (uint8_t)lead_open(SCENES[n].lead);
     t.cs[MD_CS80_LEVEL - 1] = n == NIGHT_FALL ? 98 : 100;
     t.own = CS_ALWAYS;
     const char *l[LINES] = {SCENES[n].low, SCENES[n].drum, SCENES[n].snare};
