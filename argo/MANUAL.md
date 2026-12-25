@@ -27,6 +27,11 @@ BLADE LEAD rests dark and quiet, and a full lean opens it. **KNOB1 TOUCH** is ho
 comfortable press does not open it all the way. **KNOB3 OPEN** makes any lead rest darker and open further. A lead sound comes
 with its own OPEN: BLADE LEAD at 0, the brasses of VICTORY and CONQUEST at 127.
 
+## The night (GLO: SKY, SEL: CITY)
+
+RAIN is a soft patter, THUNDER rolls far away, RUMBLE is the deep bed under everything. SLIDES brings the long falling tones, and
+glass: a bell on a note of your chord now and then, and seldom a cascade of them falling through it.
+
 ## Two keyboards (EDIT twice: SETUP)
 
 **KNOB1 LEAD CH**: the MIDI channel that always plays the lead, on all of its keys, whatever SPLIT says. OFF (as it comes):

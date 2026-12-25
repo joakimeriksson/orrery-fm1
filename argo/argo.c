@@ -29,6 +29,7 @@ static volatile uint32_t falling;        /* UI requests, audio owns the ramp */
 static volatile int32_t encoder_pitch;
 static int32_t strip_pitch;              /* Q16, audio only */
 #include "city.h"
+#include "night.h"
 #include "pad_kit.h"
 
 static pad_kit_t kit;
@@ -42,8 +43,9 @@ static md_electronic_fx_state_t sky_state;
 static md_fx_reverb_t hall_state;
 static md_fx_echo_t echo_state;
 static city_t city;
+static night_t night;
 static volatile uint32_t ask_boom, ask_build, ask_slide;    /* counted up by the main loop: one more of it */
-static volatile int32_t kept_rain, rumble, boom_level, snare_level, slide_level, fat, low_echo, tempo = 80;
+static volatile int32_t kept_rain, kept_thunder, rumble, boom_level, snare_level, slide_level, fat, low_echo, tempo = 80;
 static volatile uint32_t scene;
 static volatile uint8_t tones[8], tone_n;        /* the chord's notes from the lowest up, for a scene's line */
 static md_instrument_t cs, back, pad, drone, line, sky;
@@ -283,6 +285,7 @@ static uint32_t drum_hz(int32_t key)             /* a kettle's reach, C2 to B2; 
     static const uint16_t HZ[12] = {16744, 17740, 18795, 19912, 21096, 22350, 23680, 25088, 26580, 28160, 29834, 31608};
     return HZ[(uint32_t)key % 12u];
 }
+static uint32_t bell_inc(int32_t key) { return key < 36 ? 0 : (drum_hz(key) * 380u) << ((uint32_t)key / 12u - 3u); }
 static void line_off(void)
 {
     md_event_t e = {.kind = MD_EVENT_NOTE_OFF, .source = MD_SOURCE_PANEL, .token = LINE_TOKEN};
@@ -333,7 +336,7 @@ static void part_move(uint32_t n)
     if (silent && !str_gain) return;
     str_gain = toward(str_gain, silent ? 0 : part == QUIET ? 1700 : part == BUILD ? 1500 + slow / 2 : held ? 6400 : 4096, silent ? by / 4 + 1 : by / 32 + 1);
     bass_gain = !held ? 4096 : toward(bass_gain, silent ? 0 : part == QUIET ? 3300 : part == BUILD ? 3000 : 9000, by / 12 + 1);
-    str_open = toward(str_open, part == QUIET ? 700 : part == BUILD ? 700 + slow / 2 : 4096, by / 24 + 1);
+    str_open = toward(str_open, part == QUIET ? 700 : part == BUILD ? 700 + slow / 2 : SCENES[scene].dark ? SCENES[scene].dark : 4096, by / 24 + 1);
     line_gain = part == BUILD ? 3600 + slow * 2 : held ? toward(line_gain, 1300, by / 8 + 1) : 4096;
     line_open = part == BUILD ? 500 + slow * slow / 3000 : held ? toward(line_open, 1600, by / 8 + 1) : 4096;
 }
@@ -436,7 +439,6 @@ static void rest_draw(uint32_t n)                /* the weather and the drums: t
     {
         static uint32_t slides, dice = 77u;
         city.rumble = rumble;
-        city.hush += (kept_rain > city.hush) - (kept_rain < city.hush);
         if (slides != ask_slide) {               /* two at once, one a good way under the other */
             uint32_t a, b;
             slides = ask_slide;
@@ -446,6 +448,11 @@ static void rest_draw(uint32_t n)                /* the weather and the drums: t
         }
         MD_FAR(city_snare_add)(&city, low, n);
         MD_FAR(city_render_add)(&city, dry_rest, n);
+        night.rain = kept_rain; night.thunder = kept_thunder; night.glass = slide_level;
+        uint8_t now[8];
+        for (uint32_t i = 0; i < 8u; i++) now[i] = tones[i];
+        night_tick(&night, n, now, root >= 0 ? tone_n : 0, bell_inc);
+        MD_FAR(night_render_add)(&night, dry_rest, n);
     }
     STOP(P_SKY);
 }
@@ -595,6 +602,7 @@ static void kept_send(uint32_t k)                /* one of the kept values to wh
     case K_HALL: hall_level = v; break;
     case K_WIND: param(TO_SKY, MD_FX_WIND, v); break;
     case K_RAIN: kept_rain = v; break;
+    case K_THUNDER: kept_thunder = v; break;
     case K_RUMBLE: rumble = v; break;
     case K_SLIDES: slide_level = v; break;
     case K_DRUM: boom_level = v; break;
@@ -620,21 +628,11 @@ static void kept_send(uint32_t k)                /* one of the kept values to wh
     default: break;
     }
 }
-/* the weather: a drop now and then (more with RAIN), a roll of thunder far apart; and the drone, once a chord is in */
-static uint32_t dice = 0x1D872B41u, t_drop, t_roll, t_slide, t_boom, t_swell, swell, hit_n;
+/* slides and booms far apart, the drone's swell; and the drone itself, once a chord is in. (night.h has the weather.) */
+static uint32_t dice = 0x1D872B41u, t_slide, t_boom, t_swell, swell;
 static uint32_t roll(uint32_t n) { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return dice % n; }
-static void hit(uint32_t recipe, uint32_t note, uint32_t velocity)
-{
-    md_event_t e = {.kind = MD_EVENT_NOTE_ON, .source = MD_SOURCE_PANEL};
-    e.token = SKY_TOKEN + hit_n++ % 4096u;
-    e.data.note.key = (uint8_t)note;
-    e.data.note.velocity = (uint8_t)velocity;
-    param(TO_SKY, MD_FX_KIT, (int32_t)recipe + 1);
-    (void)put(TO_SKY, &e, 48u);
-}
 static void weather(uint32_t now)
 {
-    uint32_t rain = kept.now.v[K_RAIN], thunder = kept.now.v[K_THUNDER];
     if (chord_new && now - t_chord >= 40u) {
         uint32_t low = 128u;
         uint32_t m = 0;
@@ -643,16 +641,6 @@ static void weather(uint32_t now)
         tone_n = (uint8_t)m;
         for (uint32_t i = 0; i < PLACES; i++) if (chord[i] && chord[i] - 1u < low) low = chord[i] - 1u;
         if (low < 128u) { while (low >= 40u) low -= 12u; while (low < 28u) low += 12u; drone_to((int32_t)low); }
-    }
-    if (rain && (int32_t)(now - t_drop) >= 0) {
-        uint32_t held = 0, pick;                 /* a drop, or a chime on a note of the chord, two to four octaves up */
-        for (uint32_t i = 0; i < PLACES; i++) held += chord[i] != 0;
-        if (loop_at && tone_n) { if (!roll(7u)) hit(MD_FX_PING, tones[roll(tone_n)] + 24u + 12u * roll(3u), 14u + roll(10u + rain / 2u)); else hit(MD_FX_DROP, 84u + roll(28u), 4u + roll(6u + rain / 3u)); }
-        else if (held && !roll(7u)) {
-            pick = roll(held);
-            for (uint32_t i = 0; i < PLACES; i++) if (chord[i] && !pick--) { hit(MD_FX_PING, chord[i] - 1u + 24u + 12u * roll(3u), 14u + roll(10u + rain / 2u)); break; }
-        } else hit(MD_FX_DROP, 84u + roll(28u), 4u + roll(6u + rain / 3u));
-        t_drop = now + 25u + roll(60u + (100u - rain) * 6u);
     }
     if (!kept.now.v[K_SLIDES]) t_slide = now + 3000u;
     else if ((int32_t)(now - t_slide) >= 0) { ask_slide++; t_slide = now + 16000u + roll(20000u); }
@@ -664,11 +652,6 @@ static void weather(uint32_t now)
         swell += 25000000u + (city_sine(swell / 5u) >> 2) * 600u;
         e.data.value = ((city_sine(swell) + 32768) >> 9) * kept.now.v[K_MOVE] / 100;
         if (droning || loop_at) (void)put(TO_DRONE, &e, 64u);
-    }
-    if (!thunder) t_roll = now + 4000u;
-    else if ((int32_t)(now - t_roll) >= 0) {
-        hit(MD_FX_THUNDER, 36u + roll(12u), 20u + thunder);
-        t_roll = now + 14000u + roll(20000u);
     }
 }
 /* OPEN a lead starts with: CS-1's brasses and flute, and the voice, hardly change under a lean without it */
@@ -1087,9 +1070,10 @@ static int init(const hb_host_t *h)
     }
     take_send();
     dirty = 0;
-    t_drop = t_roll = t_slide = t_boom = H->ms() + 6000u;
+    t_slide = t_boom = H->ms() + 6000u;
     t_slide += 5000u;
     city_init(&city);
+    night_init(&night);
     hb_play_entry(H, play_key);
     H->log("argo: CS-80, strings, drone, weather, city, echo and hall");
     return 0;

@@ -128,3 +128,9 @@ A real FM-1 or SMK-37: load, how the pressure feels, listening. fm1-emu's pressu
 - SMOOTH (parameter 13, not saved; ARGO turns it on for the lead and the drone): two lags of four blocks on the hands' pressure, one on
   BRILL and RESO. Off, every CS-1 sound is still exact. The cutoff's distance from a smooth line: 0.30 -> 0.04 semitones (a message
   each 10 ms, a lean of 0.4 s), 35 ms later. The FM-1's own keys report 100 times a second.
+
+## The night behind the lead (2026-12-25)
+- argo/night.h: ARGO's own rain, thunder and glass; ORRERY's effects box only plays the wind now. Glass and its cascades go with SLIDES.
+- NIGHT RAIN's bands were fitted to the theme's own background (1:14 to 2:30): the deep bed +10 dB, strings darker (`dark` in scenes.h),
+  nothing over 6 kHz but the cymbal. RUMBLE is twice as loud for the same number. TEARS, LONG NIGHT, NIGHT FALL, HER SONG follow by ear of
+  the numbers only: we have no record of those.

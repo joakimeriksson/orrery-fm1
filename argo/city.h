@@ -20,7 +20,7 @@ typedef struct {
     int32_t lp, lp2, hp, boom, head, stick, thud, rough;   /* Q24 levels dying away: the drum's note, its
                                                  * upper modes, the mallet; what roughens the note */
     int32_t splash, slap, wash, top[2], mid[2], low[2];   /* the crash: its top, its first moment, its middle */
-    int32_t hit_amp, hush;                       /* hush: 0 .. 100, the rain's steady part */
+    int32_t hit_amp;
     uint32_t hit_hz, build, second;              /* the big hit: control steps to the first stroke, to the other */
     uint32_t boom_inc, boom_end;
     int32_t snare, wires, snare_top, tom;
@@ -104,9 +104,9 @@ MD_HOT static void city_render_add(city_t *c, int32_t *out, uint32_t n)
             c->swell += 687195u;                /* nine seconds */
             breath = 22000 + ((city_sine(c->swell) * 5000) >> 15) + ((city_sine(c->swell * 3u + (c->swell >> 1)) * 5000) >> 15);
             want = c->rumble * breath / 100;
-            if (c->build) {                     /* up to three times as loud */
+            if (c->build) {                     /* up to twice as loud */
                 uint32_t gone = c->build < 1800u ? 1800u - c->build : 0;
-                want += (want >> 9) * (int32_t)(gone >> 1) + (int32_t)gone;
+                want += (want >> 10) * (int32_t)(gone >> 1) + (int32_t)(gone >> 1);
                 if (want > 32767) want = 32767;
             }
             c->gain += (want - c->gain) >> 6;
@@ -134,7 +134,7 @@ MD_HOT static void city_render_add(city_t *c, int32_t *out, uint32_t n)
         c->lp += ((white * 256 - c->lp) >> 15) * 420;            /* 90 Hz, then 260 Hz; 25 Hz off the bottom */
         c->lp2 += ((c->lp - c->lp2) >> 12) * 150;
         c->hp += (c->lp2 - c->hp) >> 8;
-        l = (((c->lp2 - c->hp) >> 7) * c->gain) >> 14;
+        l = (((c->lp2 - c->hp) >> 7) * c->gain) >> 13;
         if (c->boom > 256) {
             /* the note times slow noise is a band of noise about it: a great loose skin, not a tuned one */
             uint32_t p = c->boom_phase;
@@ -154,8 +154,8 @@ MD_HOT static void city_render_add(city_t *c, int32_t *out, uint32_t n)
             c->tom_phase += c->tom_inc;
         }
         q = l;
-        if (c->wash > 2048 || c->hush) {        /* the crash, and the hush of rain: noise of its own left and right */
-            int32_t a = (c->splash >> 11) + (c->slap >> 11) + c->hush * 2, b = (c->wash >> 10) + c->hush * 9, w = white;
+        if (c->wash > 2048) {        /* the crash: noise of its own left and right */
+            int32_t a = (c->splash >> 11) + (c->slap >> 11), b = (c->wash >> 10), w = white;
             for (uint32_t k = 0; k < 2u; k++) {
                 int32_t v;
                 c->top[k] += (w - c->top[k]) >> 1;               /* over 5 kHz; and 2 to 5 kHz */

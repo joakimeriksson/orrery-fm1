@@ -227,6 +227,35 @@ static void edit_test(hb_host_t *host)
 }
 /* a keyboard that senses opens its notes by the hand alone, from its first pressure on; one that does not, by the curve */
 static int32_t opened(void) { int32_t m = 0; for (int i = 0; i < MD_CS80_VOICES; i++) if (cs_state.voice[i].gate && cs_state.voice[i].at_eff > m) m = cs_state.voice[i].at_eff; return m; }
+/* night.h: nothing with the knobs at 0; each part sounds, within bounds, in any spans; and dies away again */
+static void night_test(void)
+{
+    static const uint8_t KEYS[4] = {45, 52, 57, 60};
+    for (uint32_t part = 0; part < 4u; part++) {
+        night_t s, twin;
+        int64_t sum = 0, end = 0;
+        int32_t most = 0;
+        night_init(&s);
+        for (uint32_t b = 0; b < 12000u; b++) {
+            int32_t x[512] = {0}, y[512] = {0};
+            uint32_t on = b < 10000u;
+            s.rain = on && part == 1u ? 100 : 0; s.thunder = on && part == 2u ? 100 : 0; s.glass = on && part == 3u ? 100 : 0;
+            night_tick(&s, 256, KEYS, 4, bell_inc);
+            twin = s;
+            night_render_add(&s, x, 256);
+            night_render_add(&twin, y, 100); night_render_add(&twin, y + 200, 156);
+            assert(!memcmp(x, y, sizeof x));
+            for (uint32_t i = 0; i < 512u; i++) {
+                int32_t a = x[i] < 0 ? -x[i] : x[i];
+                if (a > most) most = a;
+                if (b < 10000u) sum += a; else if (b >= 11900u) end += a;
+            }
+        }
+        printf("night %u: largest %d\n", part, most);
+        assert(part ? sum > 100000 && most > 200 && most < 32768 : !sum && !most);
+        assert(end < 512 * 100 * 8);
+    }
+}
 static void feel_test(void)
 {
     all_off(); scene_load(9); blocks(200); feels = 0;
@@ -292,7 +321,7 @@ int main(void)
     midi(0x90, 47, 80);
     blocks(600);
     assert(cs_state.ribbon256 == -11*256 && !back_state.ribbon256 && !drone_state.ribbon256);
-    assert(!ask_boom && !ask_slide && !hit_n);
+    assert(!ask_boom && !ask_slide);
     rec();
     blocks(40);
     assert(!cs_state.ribbon256);
@@ -386,5 +415,6 @@ int main(void)
     f_rec_n = 0; restart(&host);      /* (the random turns reached SETUP too) */
     channel_test(&host);
     feel_test();
+    night_test();
     return 0;
 }
