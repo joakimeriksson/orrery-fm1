@@ -184,7 +184,7 @@ MIX.
 
 | Control | |
 | --- | --- |
-| ALGORITHM | the sound, numbered 0 to 100. The list wraps in both directions |
+| ALGORITHM | the sound, numbered 0 to 109. The list wraps in both directions; SWELL LEAD (100) is one click left of SOFT LEAD, the nine from 101 before it |
 | SELECT | the run: OFF, or a rise of notes from each key you press |
 | KNOB1 | CUTOFF: darker or brighter than the sound's own |
 | KNOB2 | RESO: the filter's resonance |
@@ -193,7 +193,7 @@ MIX.
 
 The sounds are grouped by instrument (all named in [the lists](#the-lead-sounds)):
 
-- **0 SOFT LEAD**, **2 .. 11**, and **100 SWELL LEAD** use the ARP 2600. CUTOFF, RESO and GLIDE work on these.
+- **0 SOFT LEAD**, **2 .. 11**, **100 SWELL LEAD** and **101 .. 109** (flute, whistle, brass, sync and more) use the ARP 2600. CUTOFF, RESO and GLIDE work on these.
 - **1 LASER HARP** and **12 .. 90**: the Synthex's own sounds. They take only LEVEL: the other three knobs do nothing.
 - **91 .. 99**: the harmonic voice (plucks, bells, pipes, a combo organ). Also LEVEL only.
 
@@ -254,7 +254,7 @@ themselves: see [sections](#sections-of-a-backing-seq-three-times).
 
 | Control | |
 | --- | --- |
-| ALGORITHM | the sound: ten ARP 2600 patches (P1 .. P10) |
+| ALGORITHM | the sound: twenty of the ARP 2600's (P1 .. P20) |
 | SELECT | the line it plays: eight sequences (S1 .. S8). BAND scenes only. A sequence brings its own tempo |
 | KNOB1 | CUTOFF |
 | KNOB2 | SWEEP: shown as "--". It does nothing in this version |
@@ -638,7 +638,7 @@ why it was refused.
 | **SEL** | the next row of knobs. **Held** (more than half a second): LIVE. While it is held the keys are the shortcuts below |
 | **PLAY** | start and stop (on SONG: the song). **ARP** held with **PLAY**: the song from its section edited. **HOME** held with **PLAY**: every note off |
 | **ARP** | the song (SONG). In step entry: a rest |
-| **REC** | on the steps: step entry when stopped, a recorded pass while the band plays, or the EDIT row's operation; on SONG: a section added, or the EDIT row's operation |
+| **REC** | on the steps: step entry when stopped, a recorded pass while the band plays, or the EDIT row's operation; on SONG: a section added, or the EDIT row's operation; on a sound's page: the sound as you found it, and back |
 | **SAVE** | save the project (stopped; while the band plays it is saved when you stop). **SEL** held with **SAVE**: the saved project back |
 | **HOME** briefly | back to the scene |
 
@@ -654,6 +654,31 @@ All of the instrument's parameters, four at a time: **SELECT** (or SEL) chooses 
 four. **ALGORITHM** changes the instrument: the lead's 2600, Synthex and HARMONIC, the strings' Eminent and
 ENSEMBLE (the bass, drums and box have one, and say so). **PRESETS** loads one of the instrument's presets. A value
 that is played rather than kept (the effects box's KIT SOUND) shows LIVE. The keys play the part.
+
+Under the row is the sound's number and name: the preset it is, with a **\*** when you have changed it, or FROM and the
+nearest one when it is far from them all.
+
+**REC** puts back the sound as it was when you opened the page; **REC** again brings yours back, so you can compare the
+two while the band plays. Opening the page again (its button) makes the sound you have now the one to come back to;
+so does editing another instrument on that part.
+
+**SEL** held with **REC** copies the sound to the other part that plays the same instrument: the bass's 2600 sound to
+the lead, or the lead's to the bass. An edited sound is kept in the project ([SAVE](#saving-a-studio-project)); there
+is no list of your own sounds to share between projects.
+
+The ARP 2600's rows (the bass, and the lead's first instrument):
+
+| Row | KNOB1 | KNOB2 | KNOB3 | KNOB4 |
+| --- | --- | --- | --- | --- |
+| FILTER | cutoff | resonance | KEYTRK: how far it follows the keys | drive |
+| FILTER ENV | attack | decay | sustain | release |
+| AMP ENV | attack | decay | sustain | release |
+| OSC 1 | wave | octave | pulse width | level |
+| OSC 2 | wave | octave | detune (50 is none) | level |
+| MIXER | the sub's level | noise | ring modulator | sync: oscillator 2 to 1 |
+| LFO | wave | rate | to pitch | to pulse width |
+| MOD | ENV>F: filter envelope to cutoff | LFO>F: LFO to cutoff | S&H>F: sample and hold to cutoff | ENV>P: filter envelope to oscillator 2's pitch |
+| PLAY | glide | accent | level | |
 
 ### Steps (SEQ)
 
@@ -891,7 +916,7 @@ Any controller can do what the SMK-37's pads, faders and wheels do: they are pla
 | --- | --- |
 | notes (any channel but the pads') | the lead |
 | pitch bend | the lead, two semitones either way |
-| program change 0 .. 99 | the lead's sound, by its number |
+| program change 0 .. 109 | the lead's sound, by its number |
 | CC 7 | the lead's level |
 | CC 74 | the lead's cutoff |
 | CC 70, 71, 72, 73 | the levels of the strings, the bass, the drums, the effects box |
@@ -914,6 +939,7 @@ ORRERY does not follow a MIDI clock and sends no MIDI: fm1-dock gives a module n
 | 12 .. 90 | the Synthex's factory sounds, below | Synthex |
 | 91 .. 99 | HARMONIC PLUCK, HOLLOW PLUCK, GLASS BELLS, PIPES, BRIGHT REED, SOFT FLUTE, OCTAVE CHIME, NASAL LEAD, COMBO ORGAN | harmonic voice |
 | 100 | SWELL LEAD | ARP 2600 |
+| 101 .. 109 | BREATHY FLUTE, HOLLOW SQUARE, SLOW SWEEP, GLASSY SINE, RESO WHISTLE, SYNC LEAD, SOFT BRASS, VIBRATO LEAD, AIR VOICE | ARP 2600 |
 
 The Synthex's (the screen shows the first fifteen letters, in capitals):
 
@@ -948,8 +974,9 @@ HUGE ENSEMBLE, RUNNING PAD.
 
 ### The bass
 
-Sounds P1 .. P10: WARM BASS, PLUCK SEQ, GLASS PLUCK, ARP LEAD, LASER SYNC, S&H SPACE, PERCUSSIVE, SEQ BASS, SUB BASS,
-TWIN SAWS.
+Sounds P1 .. P20: WARM BASS, PLUCK SEQ, GLASS PLUCK, ARP LEAD, LASER SYNC, S&H SPACE, PERCUSSIVE, SEQ BASS, SUB BASS,
+TWIN SAWS, BREATHY FLUTE, HOLLOW SQUARE, SLOW SWEEP, GLASSY SINE, RESO WHISTLE, SYNC LEAD, SOFT BRASS, VIBRATO LEAD,
+AIR VOICE, SOFT LEAD. STUDIO's PRESETS has the same twenty, in this order, for the bass and the lead.
 
 | Sequence | Links | Its tempo |
 | --- | --- | --- |

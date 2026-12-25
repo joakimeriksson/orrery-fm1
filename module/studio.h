@@ -10,7 +10,9 @@
  *
  * Pages and controls (MANUAL.md, STUDIO):
  *   EDIT GLO ENV LFO   the strings', lead's, bass's, drums' sound (LFO again: the effects box's). SELECT the row of
- *                      four parameters, KNOB1..4 those, ALGORITHM the track's instrument (its choices), PRESETS a preset
+ *                      four parameters (named by the instrument where it names them), KNOB1..4 those, ALGORITHM the
+ *                      track's instrument (its choices), PRESETS a preset, REC the sound as the page found it and
+ *                      back, SEL + REC a copy of it to another part that plays the same instrument
  *   SEQ                STEPS of the track (SEQ again: the next track). SELECT the step, OCT- / OCT+ the sixteen shown,
  *                      keys 1..16 a step each (a rest: a note; a note: a rest), SEL the row: NOTE (pitch, gate,
  *                      velocity, chance), CHORD or HITS, FLAGS (tie, slide, accent), LOCK (parameter, value, clear),
@@ -67,6 +69,7 @@ enum { ST_SONG_SECTION, ST_SONG_MUTES, ST_SONG_EDIT, ST_SONG_ROWS };
 enum { ST_KEY_NONE, ST_KEY_NOTE, ST_KEY_STEP, ST_KEY_MOD, ST_KEY_ENTRY };
 #define ST_KEYS 27u
 #define ST_ITEMS 72u
+#define ST_SOUND_MAX 48u        /* the longest sound payload REC on SOUND keeps (a 2600's is 36) */
 
 typedef struct {
     int16_t x, y, w;
@@ -121,6 +124,10 @@ typedef struct {
     uint8_t section, song_op, song_go;      /* SONG: the section edited; its EDIT row's operation; a start waiting
                                              * for the song to reach audio (its section + 1) */
     uint8_t rec, rec_mode, count_in;        /* a pass armed (the recorder runs it); OVERDUB/REPLACE; bars */
+    /* SOUND: each track's payload as its page found it, never written by REC, and the player's own while REC has put
+     * the found one back (mine_n 0: none) */
+    struct { uint32_t inst; uint8_t n, mine_n, found[ST_SOUND_MAX], mine[ST_SOUND_MAX]; } kept[MD_TRACKS];
+    uint8_t sel_live;                       /* this hold of SEL opened LIVE from a sound's page: REC still copies */
     uint32_t sel_t, home_t, msg_t;
     char msg[30];
     md_step_t last[MD_TRACKS];              /* what a key writes into an empty step: the track's last written */

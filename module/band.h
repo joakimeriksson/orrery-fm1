@@ -2,6 +2,7 @@
 #ifndef MD_BAND_H
 #define MD_BAND_H
 #include "module/seq.h"
+#include "engines/arp_engine.h"
 
 /* ORRERY' four parts as sequencer patterns (M3-04). The engines' own sequencers stay off:
  * the ARP 1601 sequences and the Mini Pops rhythms are converted here into editable patterns
@@ -165,4 +166,6 @@ uint32_t md_band_fx_key(const md_band_settings_t *, uint32_t degree);
 /* The velocity an event of that sound (1..13) plays at: the recipes differ in strength and the long ones sit further
  * back than the struck ones, the sequence evens them. */
 uint32_t md_band_fx_velocity(uint32_t sound);
+/* the bass's sequence n (engines/arp_presets.h, linked once: here) */
+const arp_seq_t *md_band_seq(uint32_t n);
 #endif
