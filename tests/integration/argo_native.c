@@ -329,6 +329,10 @@ static void opening_test(void)
 static void feel_test(void)
 {
     all_off(); scene_load(9); blocks(200); feels = 0;
+    assert(!kept.automatic);                                                           /* nobody asked: only a hand opens */
+    midi(0x93, 76, 90); blocks(900); assert(opened() < 400);
+    midi(0xB3, 1, 127); blocks(60); assert(opened() > 30000); midi(0xB3, 1, 0); midi(0x83, 76, 0); blocks(300);
+    page = PG_TOUCH; press_btn(HB_BTN_LFO); assert(kept.automatic == 1); blocks(3);
     midi(0x93, 76, 90); blocks(700); assert(opened() > 8000);                          /* no pressure: the curve */
     midi(0xD3, 0, 0); blocks(1200); assert(opened() < 400);                             /* the held note is the hand's now */
     midi(0xD3, 127, 0); blocks(60); assert(opened() > 30000); midi(0xD3, 0, 0); midi(0x83, 76, 0); blocks(300);
@@ -336,6 +340,7 @@ static void feel_test(void)
     midi(0x92, 76, 90); blocks(700); assert(opened() > 8000); midi(0x82, 76, 0); blocks(300);   /* another keyboard: still the curve */
     midi(0xA2, 60, 5); midi(0x92, 76, 90); blocks(700); assert(opened() < 400);
     midi(0xA2, 76, 127); blocks(60); assert(opened() > 30000); all_off(); blocks(300);
+    page = PG_TOUCH; press_btn(HB_BTN_LFO); assert(!kept.automatic); blocks(3);
 }
 static void channel_test(hb_host_t *host)
 {
@@ -356,7 +361,8 @@ static void channel_test(hb_host_t *host)
     ui(HB_EV_KEY_DOWN | 0, 90); assert(down[AT_KEYS] == 2); ui(HB_EV_KEY_UP | 0, 0);              /* the unit's own keys: by the split */
     midi(0xB1, 64, 127); midi(0x91, 72, 0); assert(waiting[AT_LEAD + 72]);
     enc(HB_ENC_KNOB1, 1); blocks(4); assert(kept.lead_ch == 3 && !gates(&cs_state)); midi(0xB1, 64, 0);
-    save(); restart(host); assert(kept.lead_ch == 3 && kept.automatic == 1);
+    kept.automatic = 1; save(); restart(host); assert(kept.lead_ch == 3 && kept.automatic == 1);      /* the player's: it stays */
+    kept.chosen = 0; save(); restart(host); assert(kept.lead_ch == 3 && !kept.automatic && kept.chosen);   /* an older record's: off, once */
     page = PG_SETUP; smk = 1; enc(HB_ENC_KNOB1, -2); assert(!kept.lead_ch); enc(HB_ENC_KNOB1, 1); assert(kept.lead_ch == 2);
     enc(HB_ENC_KNOB1, -1); assert(!kept.lead_ch); smk = 0; enc(HB_ENC_KNOB1, 1); assert(kept.lead_ch == 1); enc(HB_ENC_KNOB1, 40); assert(kept.lead_ch == 16);
     enc(HB_ENC_KNOB1, -40); assert(!kept.lead_ch); all_off(); blocks(4);

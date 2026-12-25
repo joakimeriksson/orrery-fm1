@@ -9,7 +9,8 @@
  *
  * Touch: a key that senses force (twenty of the FM-1's twenty-seven) gives its own note its own pressure, and so does
  * polyphonic after-touch over MIDI; channel pressure and the mod wheel press every note. The other keys, the SMK-37's
- * and a keyboard that sends none have CS-1's automatic after-touch (instruments/cs80.h says how the two meet).
+ * and a keyboard that sends none can have CS-1's automatic after-touch (LFO twice; instruments/cs80.h says how the two
+ * meet). It is off until the player asks for it: a note opens when a hand opens it.
  *
  * The main loop (ui, midi, draw) never touches an instrument: notes and controls go through a ring to render(), in
  * the audio interrupt. A note's pressure does not: only its latest value matters, so it is a byte a note and a bit
@@ -590,8 +591,9 @@ typedef struct { uint16_t own; uint8_t cs[MD_CS80_SETTINGS_BYTES], v[K_KEPT]; pa
 #define CS_ALL ((1u << MD_CS80_SETTINGS_BYTES) - 1u)
 #define CS_ALWAYS (CS_BIT(MD_CS80_SOUND) | CS_BIT(MD_CS80_LEVEL) | CS_BIT(MD_CS80_TOUCH_BRILL))   /* no sound sets LEVEL; OPEN is lead_open()'s */
 #define CS_PLAYER (CS_BIT(MD_CS80_AUTO) | CS_BIT(MD_CS80_VOICE_COUNT) | CS_BIT(MD_CS80_TOUCH))    /* the same in every scene */
-/* lead_ch: the MIDI channel whose every note is the lead's, 1 to 16; 0 none, SPLIT parts them all */
-static struct { uint16_t magic; uint8_t octave, automatic : 1, lead_ch : 5, voices, touch; take_t now; } kept;
+/* chosen: automatic is what the player set. A record from when it was on from the start has a 0 here, and is turned off once.
+ * lead_ch: the MIDI channel whose every note is the lead's, 1 to 16; 0 none, SPLIT parts them all */
+static struct { uint16_t magic; uint8_t octave, automatic : 1, lead_ch : 5, chosen : 1, voices, touch; take_t now; } kept;
 typedef struct { const char *name; uint8_t kind, id; int16_t lo, hi, step; } knob_t;
 static const char *const PAGE_NAME[PAGES] = {"PLAY", "TOUCH", "ROOM", "BACK", "SKY", "CITY", "BEAT", "STEPS", "CHORDS", "SETUP"};
 static const knob_t KNOB[PAGES][4] = {
@@ -1105,9 +1107,10 @@ static int init(const hb_host_t *h)
     store_load();
     if (H->load(&kept, sizeof kept) || kept.magic != MAGIC || kept.octave > 4u || kept.lead_ch > 16u || !kept.voices ||
         kept.voices > MD_CS80_VOICES || kept.touch > 200u || kept.now.v[K_SCENE] >= SCENE_N || !take_ok(&kept.now, kept.now.v[K_SCENE])) {
-        kept.octave = 2; kept.automatic = 1; kept.lead_ch = 0; kept.voices = 6; kept.touch = 100;
+        kept.octave = 2; kept.automatic = 0; kept.lead_ch = 0; kept.voices = 6; kept.touch = 100;
         kept.now = store.s[0];
     }
+    if (!kept.chosen) { kept.automatic = 0; kept.chosen = 1; }
     set(&cs, MD_CS80_AUTO, kept.automatic);
     set(&cs, MD_CS80_VOICE_COUNT, kept.voices);
     set(&cs, MD_CS80_TOUCH, kept.touch);

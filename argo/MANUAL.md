@@ -27,6 +27,9 @@ BLADE LEAD rests dark and quiet, and a full lean opens it. **KNOB1 TOUCH** is ho
 comfortable press does not open it all the way. **KNOB3 OPEN** makes any lead rest darker and open further. A lead sound comes
 with its own OPEN: BLADE LEAD at 0, the brass of CONQUEST at 127. CHARIOTS's lead is STAGE PIANO: how hard you strike sets how loud and bright it is, and a lean does nothing.
 
+A lead opens only when you open it: by after-touch or the mod wheel. If your keys do not sense, **LFO** pressed again on its page
+(NOTE REPEAT on the SMK-37) lets long notes open slowly by themselves; the screen says `AUTO ON` or `AUTO OFF`. It is off until you ask.
+
 ## The night (GLO: SKY, SEL: CITY)
 
 RAIN is a soft patter, THUNDER rolls far away, RUMBLE is the deep bed under everything. SLIDES brings the long falling tones, and

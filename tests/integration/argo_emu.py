@@ -22,16 +22,18 @@ PICK = "700:8,750:8^,900:e6:1,1100:8,1150:8^,"
 # the detents of a turn come one after another, so a page is left only when its turns are done
 DRY = "1150:mC000,1200:2,1230:2^,1260:e2:-9,1260:e4:-31,"      # the ROOM page: no echo, no hall
 PLAIN = "1800:5,1830:5^,1860:e3:-17,2150:7,2160:7^,2170:e2:-9,2170:e3:-10,2170:e4:-10,2900:3,2910:3^,2920:e2:-16,2920:e3:-13,2920:e4:-18,"               # the TOUCH page: no vibrato (it would smear what is measured)
+AUTO = "2100:5,2130:5^,"                      # LFO again on its page: the automatic after-touch on
 MS = 5400
 # note keys are 14 + k; k 7 is C4, 14 G4 (both sense); k 22 is D#5, on the row that does not
 RUNS = {
     "rest": "2400:21@90,2420:28@90",
     "lean": "2400:21@90,2420:28@90,3000:28~127",
-    "top": "2400:21@90,2420:36",
-    "top_off": "2100:5,2130:5^,2200:5,2230:5^,2400:21@90,2420:36",   # LFO, twice: the automatic after-touch off
+    "top": AUTO + "2400:21@90,2420:36",
+    "top_off": "2400:21@90,2420:36",             # as it comes: no automatic after-touch
     "midi_rest": "2400:m903C5A,2410:m90435A,2450:mA03C00,2460:mA04300",
     "midi_lean": "2400:m903C5A,2410:m90435A,2450:mA03C00,2460:mA04300,3000:mA0437F",
-    "midi_curve": "2400:m903C5A",
+    "midi_curve": AUTO + "2400:m903C5A",
+    "midi_plain": "2400:m903C5A",
     "ribbon": "2400:21@90,3400:e0:8",
 }
 
@@ -94,7 +96,9 @@ def main():
     check("automatic curve", own > 2.5 and abs(beside) < 1.2,
           f"a key that cannot sense {own:+.1f} dB with it, the sensing key beside it {beside:+.1f}")
     curve = level("midi_curve", 60, 4.4, 5.2) - level("midi_rest", 60, 4.4, 5.2)
-    check("MIDI without pressure", curve > 2.5, f"plays the curve: {curve:+.1f} dB over a hand that rests")
+    check("MIDI without pressure", curve > 2.5, f"plays the curve when it is on: {curve:+.1f} dB over a hand that rests")
+    plain = level("midi_plain", 60, 4.4, 5.2) - level("midi_rest", 60, 4.4, 5.2)
+    check("nothing opens by itself", abs(plain) < 1.2, f"MIDI without pressure, as it comes: {plain:+.1f} dB")
     up = max(pitch("ribbon", 3.4 + i / 50, 3.48 + i / 50, 261.63) for i in range(25))
     back = pitch("ribbon", 4.9, 5.3, 261.63)
     check("ribbon", up > 1.0 and abs(back) < 0.2, f"up {up:.1f} semitones, then back to {back:+.2f}")
