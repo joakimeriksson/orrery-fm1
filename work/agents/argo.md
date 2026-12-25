@@ -134,3 +134,7 @@ A real FM-1 or SMK-37: load, how the pressure feels, listening. fm1-emu's pressu
 - NIGHT RAIN's bands were fitted to the theme's own background (1:14 to 2:30): the deep bed +10 dB, strings darker (`dark` in scenes.h),
   nothing over 6 kHz but the cymbal. RUMBLE is twice as loud for the same number. TEARS, LONG NIGHT, NIGHT FALL, HER SONG follow by ear of
   the numbers only: we have no record of those.
+- NIGHT CITY (scene 12, `start` 2): the titles' order of things with our own chords: deep tones (night_breath, on the second core), strings, a bar's
+  surge, the hit, all of it. night.h's moves (peel, rise, swoop, cascade) are the shapes measured at 2:10, 2:58, 3:18 and 3:02.
+- The great drum (city_vast_t): two more players late and detuned left and right, a skin an octave under, two room taps (61, 83 ms) with feedback;
+  strings and bass duck up to 6 dB; city_round() on the drums' sum. The big hit's note is kept in 87..127 Hz (the record's is about 110).

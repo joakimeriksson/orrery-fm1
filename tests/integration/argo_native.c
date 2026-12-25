@@ -256,6 +256,55 @@ static void night_test(void)
         assert(end < 512 * 100 * 8);
     }
 }
+/* the great drum: the same in any spans, rounded within bounds however thickly it is struck, and silent again */
+static void vast_test(void)
+{
+    static city_t s, twin;
+    int32_t most = 0;
+    city_init(&s);
+    for (uint32_t b = 0; b < 1400u; b++) {
+        int32_t x[512] = {0}, y[512] = {0};
+        if (b < 300u && b % 20u == 0) city_drum(&s, b % 40u ? 110u * 256u : 82u * 256u, 25400);
+        twin = s;
+        city_render_add(&s, x, 256);
+        city_render_add(&twin, y, 77); city_render_add(&twin, y + 154, 179);
+        assert(!memcmp(x, y, sizeof x));
+        for (uint32_t i = 0; i < 512u; i++) { int32_t v = x[i] < 0 ? -x[i] : x[i]; if (v > most) most = v; if (b >= 1390u) assert(v < 8); }
+    }
+    printf("great drum: largest %d\n", (int)most);
+    assert(most > 13000 && most < 32000);
+}
+/* the deep tones: in any spans, within bounds, silent again; and an opening scene goes from them to the big hit by itself */
+static void opening_test(void)
+{
+    night_breath_t s, twin;
+    int32_t most = 0;
+    night_breath_init(&s);
+    for (uint32_t b = 0; b < 4000u; b++) {
+        int32_t x[512] = {0}, y[512] = {0};
+        uint32_t inc = b < 3000u ? bell_inc(b < 1500u ? 38 : 43) >> 1 : 0;
+        twin = s;
+        night_breath_add(&s, x, 256, inc, 8000);
+        night_breath_add(&twin, y, 77, inc, 8000); night_breath_add(&twin, y + 154, 179, inc, 8000);
+        assert(!memcmp(x, y, sizeof x));
+        for (uint32_t i = 0; i < 512u; i++) { int32_t v = x[i] < 0 ? -x[i] : x[i]; if (v > most) most = v; if (b >= 3990u) assert(!v); }
+    }
+    assert(most > 4000 && most < 20000);
+    all_off(); scene_load(12); blocks(3); press_btn(HB_BTN_PLAY);
+    uint32_t hits = 0, surged = 0, b = 0;
+    int32_t was = 0;
+    assert(part_ask == QUIET);
+    for (; b < 172u * 60u && !hits; b++) {
+        blocks(1);
+        if (surge > 2000) surged = 1;
+        if (part != FULL) assert(!night.glass || part == BUILD || filling);
+        if (city.second && !was) hits++;
+        was = (int32_t)city.second;
+    }
+    assert(hits == 1u && surged && b > 172u * 40u && b < 172u * 52u);
+    blocks(200); assert(part == FULL);
+    press_btn(HB_BTN_PLAY); all_off(); blocks(20);
+}
 static void feel_test(void)
 {
     all_off(); scene_load(9); blocks(200); feels = 0;
@@ -298,7 +347,7 @@ int main(void)
     smk = 1;
     blocks(4);
     assert(!strcmp(SCENES[9].name, "EMPTY"));
-    ui(HB_EV_ENC | HB_ENC_ALGORITHM, -2);
+    ui(HB_EV_ENC | HB_ENC_ALGORITHM, -3);
     blocks(4);
     assert(scene == NIGHT_FALL && cs_state.sound == 69 && cs_state.level == 98);
     assert(!kept_rain && !slide_level && !boom_level && !kept.now.v[K_THUNDER]);
@@ -416,5 +465,7 @@ int main(void)
     channel_test(&host);
     feel_test();
     night_test();
+    opening_test();
+    vast_test();
     return 0;
 }

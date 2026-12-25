@@ -2,7 +2,8 @@
 /* A scene has three parts, SEQ steps through them on the bar: QUIET (strings, dark and low, and a held bass), BUILD (its line
  * opens, no drums) and FULL, with a fill on the toms before it. `held`: the sound of a bass that holds the root and its octave
  * while the line plays beside it (0: the line is the bass). `start`: 1 to begin QUIET. `dark`: how far FULL opens
- * the strings, of 4096 (1000: about 1.7 kHz, 12 dB an octave; 0: all) */
+ * the strings, of 4096 (1000: about 1.7 kHz, 12 dB an octave; 0: all). `start` 2: it unfolds like a film's opening: deep tones, then
+ * strings, a surge, the big hit, and all of it. `breath`: how loud the deep tones are (night_breath), 0 none */
 /* ARGO's backings. A scene is every value of the pages, the lead's and the bass's sounds, and what plays by itself while
  * a chord is held: two bars of sixteenths a line. The chords are the player's: a line only says which note of them.
  *   low    . silence  - the last goes on  0 root  5 fifth  7 seventh  8 octave  9 tenth ... a to h: the chord's own notes from
@@ -15,14 +16,14 @@
 typedef struct { uint8_t key[4], beats; } chord_t;                       /* beats 0: the chords end before it */
 enum { LOW, DRUM, SNARE, LINES, STEPS = 32, CHORDS = 8 };
 typedef struct { char line[LINES][STEPS]; chord_t ch[CHORDS]; } pat_t;   /* what a scene plays, as the player has it */
-typedef struct { const char *name; uint8_t lead, low_sound, up; const char *low, *drum, *snare; uint8_t v[K_KEPT], held, start; chord_t ch[CHORDS]; uint16_t dark; } scene_t;
+typedef struct { const char *name; uint8_t lead, low_sound, up; const char *low, *drum, *snare; uint8_t v[K_KEPT], held, start; chord_t ch[CHORDS]; uint16_t dark; uint8_t breath; } scene_t;
 enum { NIGHT_FALL = 10 };  /* (after EMPTY: scene numbers are saved) */
 #define ALWAYS [K_SPLIT] = 60
 static const scene_t SCENES[] = {
     {"NIGHT RAIN", 69, 71, 0, 0, 0, 0,              /* slow minor pads, rain, a lonely lead */
      {ALWAYS, [K_COLOUR] = 20, [K_BACK] = 50, [K_SOUND] = 0, [K_FAT] = 45, [K_DRONE] = 140, [K_ECHO] = 28, [K_TIME] = 45, [K_HALL] = 62, [K_WIND] = 12,
       [K_RAIN] = 35, [K_THUNDER] = 45, [K_RUMBLE] = 45, [K_SLIDES] = 35, [K_DRUM] = 80, [K_MOVE] = 60, [K_TEMPO] = 60},
-     .ch = {{{45,52,57,59},6}, {{41,53,57,59},6}, {{50,53,57},6}, {{40,52,55,59},6}}, .dark = 1000},
+     .ch = {{{45,52,57,59},6}, {{41,53,57,59},6}, {{50,53,57},6}, {{40,52,55,59},6}}, .dark = 1000, .breath = 40},
     {"VICTORY", 0, 66, 12,                           /* a steady muted pulse, an echoing snare, brass */
      "0000000000000000" "0000000000005588", "X...............X.......x...F...", "....s.......s.......s.......s.C.",
      {ALWAYS, [K_COLOUR] = 20, [K_BACK] = 85, [K_SOUND] = 2, [K_FAT] = 55, [K_DRONE] = 130, [K_LOW_ECHO] = 20, [K_ECHO] = 22, [K_TIME] = 44, [K_HALL] = 55,
@@ -68,11 +69,15 @@ static const scene_t SCENES[] = {
     [NIGHT_FALL] = {"NIGHT FALL", 69, 71, 0, 0, 0, 0,
      {ALWAYS, [K_COLOUR] = 20, [K_BACK] = 48, [K_FAT] = 45, [K_DRONE] = 120,
       [K_ECHO] = 40, [K_TIME] = 52, [K_HALL] = 78, [K_WIND] = 12,
-      [K_RUMBLE] = 35, [K_MOVE] = 60, [K_TEMPO] = 60}, .dark = 1000},
+      [K_RUMBLE] = 35, [K_MOVE] = 60, [K_TEMPO] = 60}, .dark = 1000, .breath = 40},
     {"HER SONG", 73, 64, 24,                     /* a wordless voice over glass and harp that ripple through an echo; no drums */
      "a...c...d...f.h...g...f...d.c.b.", 0, 0,
      {ALWAYS, [K_COLOUR] = 45, [K_BACK] = 58, [K_SOUND] = 0, [K_FAT] = 45, [K_DRONE] = 130, [K_LOW_ECHO] = 55, [K_ECHO] = 30, [K_TIME] = 48,
       [K_HALL] = 74, [K_WIND] = 6, [K_RAIN] = 8, [K_TEMPO] = 66},
      .ch = {{{35,54,57,62},8}, {{43,55,59,62},8}, {{38,54,57,61},8}, {{45,52,57,61},8},
-            {{40,55,59,66},8}, {{35,54,57,62},8}, {{43,54,59,62},8}, {{42,52,57,61},8}}, .dark = 2000}};
+            {{40,55,59,66},8}, {{35,54,57,62},8}, {{43,54,59,62},8}, {{42,52,57,61},8}}, .dark = 2000},
+    {"NIGHT CITY", 69, 71, 0, 0, 0, 0,              /* an opening: the deep tones alone, strings, a surge and the big hit, then the whole night */
+     {ALWAYS, [K_COLOUR] = 20, [K_BACK] = 55, [K_SOUND] = 0, [K_FAT] = 60, [K_DRONE] = 90, [K_ECHO] = 32, [K_TIME] = 48, [K_HALL] = 70, [K_WIND] = 10,
+      [K_RAIN] = 24, [K_THUNDER] = 24, [K_RUMBLE] = 48, [K_SLIDES] = 55, [K_DRUM] = 58, [K_MOVE] = 50, [K_TEMPO] = 66}, 0, 2,
+     .ch = {{{38,50,53,57},6}, {{34,50,53,57},6}, {{43,50,53,58},6}, {{45,50,52,57},6}}, .dark = 1300, .breath = 100}};
 #define SCENE_N (sizeof SCENES / sizeof SCENES[0])

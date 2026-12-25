@@ -14,7 +14,16 @@ typedef struct {
     uint32_t phase, inc, age, length, fall;     /* fall: 1/65536 of the pitch a control step (64 frames) */
     int32_t amp, pan, haze;
 } city_slide_t;
+#define CITY_ROOM 4096u
+/* What makes the kettledrum large: two more players, a little late and a little out of tune, left and right; a skin an
+ * octave under the note that sinks to it; and a stone room that answers after 61 and 83 ms, darker each time round. */
 typedef struct {
+    uint32_t wait[2], phase[2], under, under_inc, under_end, pos, awake;
+    int32_t player[2], amp, skin, dark;          /* Q24 levels */
+    int16_t room[CITY_ROOM];
+} city_vast_t;
+typedef struct {
+    city_vast_t vast;
     uint32_t rng, at, swell, boom_phase;
     int32_t rumble, gain;                       /* percent wanted; Q15 now */
     int32_t lp, lp2, hp, boom, head, stick, thud, rough;   /* Q24 levels dying away: the drum's note, its
@@ -48,10 +57,22 @@ static void city_slide(city_t *c, uint32_t hz, uint32_t fall, uint32_t seconds, 
 }
 MD_INLINE void city_strike(int32_t *level, int32_t amp) { if (*level < amp << 9) *level = amp << 9; }
 /* a kettledrum on hz_q8 (the chord's note, so that it is of the music), struck a little sharp; amp Q15 */
-static void city_drum(city_t *c, uint32_t hz_q8, int32_t amp)
+/* the size of a stroke, without the stroke: the players, the skin under it and the room */
+static void city_vast(city_t *c, uint32_t hz_q8, int32_t amp)
 {
     c->boom_end = hz_q8 * 380u;
     c->boom_inc = c->boom_end + (c->boom_end >> 3);
+    c->vast.wait[0] = 480u; c->vast.wait[1] = 1130u;             /* 11 and 26 ms */
+    c->vast.amp = amp;
+    c->vast.under_inc = c->boom_end;
+    c->vast.under_end = c->boom_end >> 1;
+    if (c->vast.skin < 256) c->vast.under = 0;
+    city_strike(&c->vast.skin, amp);
+    c->vast.awake = MD_SAMPLE_RATE * 4u;
+}
+static void city_drum(city_t *c, uint32_t hz_q8, int32_t amp)
+{
+    city_vast(c, hz_q8, amp);
     city_strike(&c->boom, amp);
     city_strike(&c->head, amp);
     city_strike(&c->stick, amp);
@@ -95,6 +116,13 @@ static void city_snare(city_t *c, int32_t amp)
     city_strike(&c->snare, amp);
     city_strike(&c->wires, amp);
 }
+/* the tips of the drums rounded: from 13000 a quarter of what is over, so several strokes on each other stay in range */
+MD_INLINE int32_t city_round(int32_t v)
+{
+    if (v > 13000) return 13000 + ((v - 13000) >> 2);
+    if (v < -13000) return -13000 - ((-13000 - v) >> 2);
+    return v;
+}
 MD_HOT static void city_render_add(city_t *c, int32_t *out, uint32_t n)
 {
     uint32_t at = c->at, r = c->rng;
@@ -122,6 +150,9 @@ MD_HOT static void city_render_add(city_t *c, int32_t *out, uint32_t n)
             c->slap -= (c->slap >> 5) + (c->slap > 0);
             c->wash -= (c->wash >> 10) + (c->wash > 0);
             c->boom_inc -= (c->boom_inc - c->boom_end) >> 5;
+            c->vast.under_inc -= (c->vast.under_inc - c->vast.under_end) >> 6;
+            c->vast.skin -= (c->vast.skin * 3 >> 10) + (c->vast.skin > 0);   /* half a second to a third */
+            for (uint32_t k = 0; k < 2u; k++) c->vast.player[k] -= (c->vast.player[k] >> 8) + (c->vast.player[k] > 0);
             for (uint32_t k = 0; k < CITY_SLIDES; k++) {
                 city_slide_t *s = &c->slide[k];
                 if (s->age >= s->length) continue;
@@ -135,6 +166,7 @@ MD_HOT static void city_render_add(city_t *c, int32_t *out, uint32_t n)
         c->lp2 += ((c->lp - c->lp2) >> 12) * 150;
         c->hp += (c->lp2 - c->hp) >> 8;
         l = (((c->lp2 - c->hp) >> 7) * c->gain) >> 13;
+        int32_t bed = l, side = 0;
         if (c->boom > 256) {
             /* the note times slow noise is a band of noise about it: a great loose skin, not a tuned one */
             uint32_t p = c->boom_phase;
@@ -154,6 +186,27 @@ MD_HOT static void city_render_add(city_t *c, int32_t *out, uint32_t n)
             c->tom_phase += c->tom_inc;
         }
         q = l;
+        if (c->vast.awake) {
+            city_vast_t *v = &c->vast;
+            int32_t two[2] = {0, 0}, a, b, in;
+            v->awake--;
+            for (uint32_t k = 0; k < 2u; k++) {
+                if (v->wait[k] && !--v->wait[k]) { city_strike(&v->player[k], v->amp); if (v->player[k] == v->amp << 9) v->phase[k] = 0; }
+                if (v->player[k] < 512) continue;
+                two[k] = ((city_sine(v->phase[k]) + (city_sine(v->phase[k] + (v->phase[k] >> 1)) >> 2)) * (v->player[k] / 700)) >> 15;
+                v->phase[k] += k ? c->boom_inc + (c->boom_inc >> 6) : c->boom_inc - (c->boom_inc >> 6);
+            }
+            side = (city_sine(v->under) * (v->skin / 700)) >> 15;
+            v->under += v->under_inc;
+            a = v->room[(v->pos - 2690u) % CITY_ROOM]; b = v->room[(v->pos - 3660u) % CITY_ROOM];
+            in = ((l - bed + side) >> 1) + ((two[0] + two[1]) >> 1) + ((a + b) * 15 >> 6);
+            v->dark += (in * 256 - v->dark) >> 3;
+            in = v->dark >> 8;
+            v->room[v->pos++ % CITY_ROOM] = (int16_t)(in > 32767 ? 32767 : in < -32767 ? -32767 : in);
+            l += side + two[0] + (two[1] >> 2) + ((a * 3 + b) >> 2);
+            q += side + two[1] + (two[0] >> 2) + ((b * 3 + a) >> 2);
+            l = bed + city_round(l - bed); q = bed + city_round(q - bed);
+        }
         if (c->wash > 2048) {        /* the crash: noise of its own left and right */
             int32_t a = (c->splash >> 11) + (c->slap >> 11), b = (c->wash >> 10), w = white;
             for (uint32_t k = 0; k < 2u; k++) {

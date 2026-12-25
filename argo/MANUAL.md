@@ -30,7 +30,14 @@ with its own OPEN: BLADE LEAD at 0, the brasses of VICTORY and CONQUEST at 127.
 ## The night (GLO: SKY, SEL: CITY)
 
 RAIN is a soft patter, THUNDER rolls far away, RUMBLE is the deep bed under everything. SLIDES brings the long falling tones, and
-glass: a bell on a note of your chord now and then, and seldom a cascade of them falling through it.
+glass: a bell on a note of your chord now and then. Every quarter of a minute or so something moves over the city: a tone peels off
+the chord and sinks, or rises, or swoops down, or a cascade of glass falls through it.
+
+The kettledrum is several players in a stone room: the strings and the bass give way as it lands. DRUM on the BEAT page is how loud.
+
+**NIGHT CITY** (one click back from NIGHT RAIN) unfolds like a film's opening. Press PLAY: deep tones breathe alone, the strings come in,
+everything surges, and after some 47 seconds the big hit lands. Then the whole keyboard is yours, on top of the night. SEQ goes on to the
+next part when you want it instead. REC is the big hit, at any time.
 
 ## Two keyboards (EDIT twice: SETUP)
 
