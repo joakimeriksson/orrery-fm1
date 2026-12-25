@@ -29,6 +29,8 @@ typedef struct {
     int32_t lp, lp2, hp, boom, head, stick, thud, rough;   /* Q24 levels dying away: the drum's note, its
                                                  * upper modes, the mallet; what roughens the note */
     int32_t splash, slap, wash, top[2], mid[2], low[2];   /* the crash: its top, its first moment, its middle */
+    int32_t tic, tic_a, tic_b;                  /* a tick over a running bass: noise over 5 kHz, gone in 30 ms */
+    int32_t roar, roar_lp[2], roar_dc[2];       /* many drums rolling at once: noise from 150 to 900 Hz, left and right */
     int32_t hit_amp;
     uint32_t hit_hz, build, second;              /* the big hit: control steps to the first stroke, to the other */
     uint32_t boom_inc, boom_end;
@@ -115,6 +117,26 @@ static void city_snare(city_t *c, int32_t amp)
 {
     city_strike(&c->snare, amp);
     city_strike(&c->wires, amp);
+}
+static void city_tic(city_t *c, int32_t amp) { city_strike(&c->tic, amp); }
+static void city_tic_add(city_t *c, int32_t *out, uint32_t n)
+{
+    uint32_t r = c->rng ^ 0x3C3C9876u;
+    if (c->tic < 4096 && c->roar < 4096) return;
+    for (uint32_t i = 0; i < n; i++) {
+        int32_t v = (int32_t)(city_noise(&r) >> 16) - 32768;
+        c->tic_a += (v - c->tic_a) >> 1; v -= c->tic_a;
+        c->tic_b += (v - c->tic_b) >> 1; v -= c->tic_b;
+        v = (v * (c->tic >> 10)) >> 14;
+        c->tic -= c->tic >> 9;
+        for (uint32_t k = 0; k < 2u; k++) {
+            int32_t w = (int32_t)(city_noise(&r) >> 16) - 32768;
+            c->roar_lp[k] += (w - c->roar_lp[k]) >> 3;
+            c->roar_dc[k] += (c->roar_lp[k] * 16 - c->roar_dc[k]) >> 6;
+            out[2u * i + k] += v + (((c->roar_lp[k] - (c->roar_dc[k] >> 4)) * (c->roar >> 10)) >> 12);
+        }
+        c->roar -= c->roar >> 13;
+    }
 }
 /* the tips of the drums rounded: from 13000 a quarter of what is over, so several strokes on each other stay in range */
 MD_INLINE int32_t city_round(int32_t v)

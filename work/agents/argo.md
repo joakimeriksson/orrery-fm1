@@ -140,3 +140,19 @@ A real FM-1 or SMK-37: load, how the pressure feels, listening. fm1-emu's pressu
   strings and bass duck up to 6 dB; city_round() on the drums' sum. The big hit's note is kept in 87..127 Hz (the record's is about 110).
 - LAST FLIGHT (`drive`): eighths on the root as the bass, dark (line_open 860), kettledrums tuned above it (kettle_hz), a roll and a cymbal each
   round. Balanced so that bass and drums measure alike (-15.4 / -15.3 dB). No recording of End Titles measured yet.
+
+2026-12-25, VICTORY's first round: STAGE PIANO is sound 74 (ours, two layers, no pressure); `layer` names the CS-80
+sound FAT brings under the string machine (VICTORY: CS BRASS 2, one channel a note: SOFT BRASS, two, took the worst block to
+62 %); `drive` 2 has the line in QUIET too. The snare was -46 dB alone, now about -31. No recording of Titles was at hand.
+
+2026-12-25, LAST FLIGHT's backing after a listener's microphone recording of the credits (98 s, mono, nothing usable under 60 Hz; not
+in the repository, none of its notes used). Measured there: 113.1 BPM; a bass in sixteenths, 86 to 226 Hz, that climbs; a tick on
+every sixteenth, hardest on two and four; a one-bar roll each fourth bar, +5.6 dB at 250 to 800 Hz; long falls after some of the rolls.
+Ours: `drive` 1 has all four (tick_step, roll_step, city_tic_add's tick and roar); the roll is +1.4 dB there, the ticks softer.
+
+2026-12-25, a round through all scenes: VICTORY is now called CHARIOTS (same number). LONG MARCH, STAR FIELD, CONQUEST, QUIET SEA and TEARS
+begin QUIET and grow (5 to 12 dB); `drive` 3 with `bright` and `loud` is a figure that opens. Levels were set on each part alone:
+drums down, LONG MARCH's snare up from -38 to -26 dB, LONG NIGHT's bass under its strings. LONG MARCH leads with UNKNOWN MAN.
+PHASE STRINGS as STAR FIELD's layer took the worst block to 62 %: not used. NIGHT RAIN, NIGHT CITY, NIGHT FALL as they were.
+
+2026-12-25: first time on a real FM-1 (fm1-dock 98f7856, module crc 39a8bda3): runs, two cores, 0 overruns, worst 32 % with no busy scene played yet.

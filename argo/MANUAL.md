@@ -10,7 +10,7 @@ A CS-80 to lead with, over a backing that follows your chords or plays its own.
 | **PRESETS** | the lead's sound |
 | **PLAY** | the scene plays its own chords, and the whole keyboard is the lead. Again: stop. A scene with none says NO CHORDS YET |
 | the keys, stopped | below SPLIT (C4) a chord, held until the next; from there up the lead |
-| **SEQ** | the part: QUIET, BUILD, FULL, on the bar. LAST FLIGHT and LONG NIGHT go through them by themselves, one each time round the chords, until you press it |
+| **SEQ** | the part: QUIET, BUILD, FULL, on the bar. Most scenes begin QUIET and go through them by themselves, one each time round the chords, until you press it |
 | **SELECT** | the ribbon |
 | **REC** | the big double hit (NIGHT FALL: the lead falls) |
 | both **OCT** | everything off |
@@ -25,7 +25,7 @@ Pages: **EDIT** PLAY (again: SETUP), **LFO** TOUCH (again: automatic after-touch
 
 BLADE LEAD rests dark and quiet, and a full lean opens it. **KNOB1 TOUCH** is how hard you have to press: turn it up if a
 comfortable press does not open it all the way. **KNOB3 OPEN** makes any lead rest darker and open further. A lead sound comes
-with its own OPEN: BLADE LEAD at 0, the brasses of VICTORY and CONQUEST at 127.
+with its own OPEN: BLADE LEAD at 0, the brass of CONQUEST at 127. CHARIOTS's lead is STAGE PIANO: how hard you strike sets how loud and bright it is, and a lean does nothing.
 
 ## The night (GLO: SKY, SEL: CITY)
 

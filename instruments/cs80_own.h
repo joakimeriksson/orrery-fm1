@@ -11,7 +11,7 @@
 #define CS80_OWN_H
 #include "cs80.h"
 typedef struct { md_cs80_patch_t patch; uint8_t body, reach; int16_t air; } cs80_own_t;
-#define CS80_OWN_NAME_LIST "BLADE LEAD","CS BRASS 2","CS BRASS 3","CS STRING 1","HER VOICE",
+#define CS80_OWN_NAME_LIST "BLADE LEAD","CS BRASS 2","CS BRASS 3","CS STRING 1","HER VOICE","STAGE PIANO",
 static const cs80_own_t CS80_OWN[MD_CS80_OWN_SOUNDS]={
     /* BLADE LEAD: BRASS 2's attack and keyboard, twice and a few cents apart, dark under a resting finger. A full lean
      * opens it to a nearly bare sawtooth, as the lead of Blade Runner's main titles does where it was measured (its
@@ -60,5 +60,16 @@ static const cs80_own_t CS80_OWN[MD_CS80_OWN_SOUNDS]={
         .cho_mode=0,.aat_delay=62,.aat_rise=92,.aat_level=84,.aat_fall=70,.mix=64,.vintage=50,
         .kb_bl=64,.kb_bh=64,.kb_ll=64,.kb_lh=60},
      .body=127,.reach=0,.air=200},
+    /* STAGE PIANO: a body that rings and a hard, bright strike that is gone in a second; how hard the key is hit sets both the
+     * level and the brightness, and a lean adds nothing, as on a piano. Ours: no recording is behind it. */
+    {.patch={
+        .ch={{.feet=1,.wave=0,.sine=40,.vcf_lv=127,.level=127,.hp_cut=0,.hp_res=16,.lp_cut=62,.lp_res=10,.f_il=64,.f_al=96,.f_a=0,.f_d=84,.f_r=70,
+              .v_a=0,.v_d=112,.v_s=0,.v_r=52,.it_brill=84,.it_level=124},
+             {.feet=1,.wave=1,.pw=100,.vcf_lv=127,.level=127,.hp_cut=30,.hp_res=16,.lp_cut=88,.lp_res=10,.f_il=64,.f_al=104,.f_a=0,.f_d=72,.f_r=70,
+              .v_a=0,.v_d=96,.v_s=0,.v_r=50,.it_brill=112,.it_level=127}},
+        .lfo_spd=62,.brill=64,.reso=64,.volume=127,.detune=65,.mix=64,.vintage=10,
+        .aat_delay=60,.aat_rise=100,.aat_level=0,.aat_fall=70,
+        .kb_bl=64,.kb_bh=56,.kb_ll=64,.kb_lh=62},
+     .body=127,.reach=0,.air=300},
 };
 #endif

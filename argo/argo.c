@@ -299,7 +299,7 @@ static void line_off(void)
 static uint32_t kettle_hz(int32_t up) { return SCENES[scene].drive ? up ? hit_hz(root) * 3u / 4u : hit_hz(root) : drum_hz(root + up); }
 static void drum_step(char d, char s)
 {
-    int32_t a = boom_level * 200, b = snare_level * 200;
+    int32_t a = boom_level * 200, b = snare_level * (SCENES[scene].drive == 1u ? 200 : 380);
     if (d == 'X' || d == 'x' || d == 'r') city_drum(&city, kettle_hz(0), d == 'X' ? a : d == 'x' ? a / 2 : a / 3);
     if (d == 'K') { city_tom(&city, 210, 44, a); city_vast(&city, hit_hz(root), a * 2 / 3); }   /* the big beat, as large as the kettledrum */
     if (d == 'F' || d == 'f') city_drum(&city, kettle_hz(7), d == 'F' ? a : a / 2);
@@ -341,12 +341,18 @@ static void part_move(uint32_t n)
     /* the strings come in over three seconds; QUIET is 7 dB under FULL, and dark */
     if (silent && !str_gain) return;
     str_gain = toward(str_gain, silent ? 0 : part == QUIET ? 1700 : part == BUILD ? 1500 + slow / 2 : held ? 6400 : 4096, silent ? by / 4 + 1 : by / 32 + 1);
-    bass_gain = !held ? 4096 : toward(bass_gain, silent ? 0 : part == QUIET ? 3300 : part == BUILD ? 3000 : SCENES[scene].drive ? 4200 : 9000, by / 12 + 1);
+    bass_gain = !held ? 4096 : toward(bass_gain, silent ? 0 : part == QUIET ? 3300 : part == BUILD ? 3000 : SCENES[scene].drive == 1u ? 1400 : SCENES[scene].drive ? 4200 : 9000, by / 12 + 1);
     str_open = toward(str_open, part == QUIET ? 700 : part == BUILD ? 700 + slow / 2 : SCENES[scene].dark ? SCENES[scene].dark : 4096, by / 24 + 1);
     surge = toward(surge, city.build && city.build < 2000u ? 4096 : 0, city.build ? by / 28 + 1 : by / 5 + 1);
+    if (SCENES[scene].drive == 3u) {             /* a figure: heard from the first bar, a third open, and all of it in FULL */
+        int32_t loud = SCENES[scene].loud, bright = SCENES[scene].bright;
+        line_gain = toward(line_gain, part == QUIET ? loud * 5 / 8 : part == BUILD ? loud * 5 / 8 + loud * slow / 12000 : loud, by / 8 + 1);
+        line_open = toward(line_open, part == QUIET ? bright / 3 : part == BUILD ? bright / 3 + bright * slow / 9000 : bright, by / 16 + 1);
+        return;
+    }
     if (SCENES[scene].drive) {                   /* it never buzzes: 500 Hz in BUILD, opening to about 1.6 kHz in FULL */
-        line_gain = part == BUILD ? 2600 + slow : toward(line_gain, 11000, by / 4 + 1);
-        line_open = part == BUILD ? 280 + slow / 8 : toward(line_open, 860, by / 24 + 1);
+        line_gain = part == QUIET ? 2600 : part == BUILD ? 2600 + slow : toward(line_gain, SCENES[scene].drive == 1u ? 10500 : 11000, by / 4 + 1);
+        line_open = part == QUIET ? 280 : part == BUILD ? 280 + slow / 8 : toward(line_open, SCENES[scene].bright ? SCENES[scene].bright : SCENES[scene].drive == 1u ? 1300 : 860, by / 24 + 1);
         return;
     }
     line_gain = part == BUILD ? 3600 + slow * 2 : held ? toward(line_gain, 1300, by / 8 + 1) : 4096;
@@ -374,6 +380,23 @@ static void fill_step(uint32_t at)               /* a bar of toms, falling; or a
     int32_t a = boom_level * 170;
     if (FROM[at]) { city_tom(&city, FROM[at], FROM[at] * 2u / 5u, at < 8u ? a * 3 / 4 : a); city_vast(&city, FROM[at] * 128u, a / 2); }
 }
+/* a driving scene's top and turns: a tick on every sixteenth, hardest on two and four; and each fourth bar a roll on the
+ * kettledrum, full from its first stroke, that a long fall follows. (So the credits of the film go; the notes are ours.) */
+static uint32_t run;                             /* sixteenths since FULL */
+static void tick_step(uint32_t at)
+{
+    static const uint8_t HARD[8] = {70, 28, 52, 44, 100, 40, 48, 58};
+    int32_t open = part == FULL ? 4096 : part == BUILD ? (int32_t)(part_age >> 7) : 0;
+    int32_t amp = snare_level * 8 * HARD[at % 8u];
+    city_tic(&city, ((amp > 48000 ? 48000 : amp) * (open > 4096 ? 4096 : open)) >> 12);
+}
+static void roll_step(uint32_t at)
+{
+    city_drum(&city, kettle_hz(at / 8u % 2u ? 7 : 0), boom_level * (at ? at % 4u ? at % 2u ? 45 : 60 : 90 : 150));
+    city_strike(&city.head, boom_level * 200);   /* its skin and sticks: many players, not one note */
+    city_strike(&city.stick, boom_level * (at % 4u ? 200 : 320));
+    city_strike(&city.roar, boom_level * (at % 4u ? 220 : 280));
+}
 static void play_scene(uint32_t n)
 {
     const scene_t *q = &SCENES[scene];
@@ -386,16 +409,16 @@ static void play_scene(uint32_t n)
     city_tick(&city, n);
     loop_move();
     part_move(n);
-    if (root < 0 || !(has[LOW] || has[DRUM] || has[SNARE] || loop_on)) { line_off(); step = 0; step_at = LONG; again = 0; return; }
+    if (root < 0 || !(has[LOW] || has[DRUM] || has[SNARE] || loop_on)) { line_off(); step = 0; step_at = LONG; again = 0; turned = run = 0; return; }
     step_at += n * (uint32_t)tempo;
     if (again && step_at >= LONG / 2u) {         /* the second of a double stroke */
         again = 0;
         if (filling) { if (q->start != 2u) fill_step((step + 31u) % 16u); }
-        else if (turned) fill_step(15u - loop_left);
+        else if (turned) { if (q->drive == 2u) fill_step(15u - loop_left); }
         else if (part == FULL) drum_step(live.line[DRUM][(step + 31u) % 32u] == 'r' ? 'r' : '.', live.line[SNARE][(step + 31u) % 32u] == 'r' ? 'r' : '.');
     }
     /* a chord is heard some 40 ms after its first key: the note that just began on the old one begins again on the new */
-    if (line_on && part != QUIET && root != line_root && has[LOW] && step_at < LONG * 3u / 4u) {
+    if (line_on && (part != QUIET || SCENES[scene].drive >= 2u) && root != line_root && has[LOW] && step_at < LONG * 3u / 4u) {
         uint32_t was = (step + 31u) % 32u;
         char l = live.line[LOW][was];
         if (l != '-' && l != '.') line_note(q, l, was);
@@ -416,16 +439,23 @@ static void play_scene(uint32_t n)
             } else if (part_ask == FULL && has[DRUM]) filling = 1; else { part = part_ask; part_age = 0; }
         }
     }
-    if (part != FULL) d = s = '.';
-    if (part == QUIET) l = '.';
+    if (part != FULL) { d = '.'; if (part != BUILD || q->drive != 2u || !q->bright) s = '.'; else if (s == 'S') s = 's'; }   /* (a march's snare comes first, from afar) */
+    if (part == QUIET && q->drive < 2u) l = '.';
     if (filling && q->start != 2u) fill_step(step % 16u);
     /* the last half bar of the round: a roll that grows, and a cymbal as the first chord comes back */
-    uint32_t turn = q->drive && part == FULL && loop_on && !filling && (loop_i + 1u >= CHORDS || !live.ch[loop_i + 1u].beats) && loop_left < 8u;
+    uint32_t turn = q->drive == 2u && part == FULL && loop_on && !filling && (loop_i + 1u >= CHORDS || !live.ch[loop_i + 1u].beats) && loop_left < 8u;
     if (turn) { d = '.'; fill_step(15u - loop_left); }
+    if (q->drive == 1u) {
+        run = part == FULL && !filling ? run + 1u : 0;
+        turn = run && (run - 1u) % 64u >= 48u;
+        if (turn) { d = '.'; roll_step((run - 1u) % 16u); }
+        else if (turned && part == FULL && slide_level) city_slide(&city, 9000u, 165u, 3u, slide_level * 220, 16384);
+        tick_step(step);
+    }
     if (turned && !turn && part == FULL) city_cymbal(&city, boom_level * 90);
     turned = turn;
     drum_step(d, s);
-    again = d == 'r' || s == 'r' || ((filling || turn) && !beats());
+    again = d == 'r' || s == 'r' || ((filling || (turn && q->drive == 2u)) && !beats());
     if (l != '-') line_note(q, l, step);
     step = (step + 1u) % 32u;
 }
@@ -475,6 +505,7 @@ static void rest_draw(uint32_t n)                /* the weather and the drums: t
             city_slide(&city, 950u + a, 2u + b / 8u % 5u, 9u, slide_level * 26, 32768 - (int32_t)(b >> 17));
         }
         MD_FAR(city_snare_add)(&city, low, n);
+        MD_FAR(city_tic_add)(&city, dry_rest, n);
         MD_FAR(city_render_add)(&city, dry_rest, n);
         night.rain = first ? kept_rain / 3 : kept_rain; night.thunder = first ? 0 : kept_thunder; night.glass = first ? 0 : slide_level;
         uint8_t now[8];
@@ -613,7 +644,7 @@ static void strings_send(void)
     if (mine && n == 6u) m *= 2;                 /* (its breathy choir is a good deal quieter than its strings) */
     param(TO_PAD, MD_ENSEMBLE_PRESET, mine ? (int32_t)n : 0);
     param(TO_PAD, MD_ENSEMBLE_LEVEL, m > 200 ? 200 : m);
-    param(TO_BACK, MD_CS80_SOUND, (int32_t)cs_named(mine ? CS_BACK[0] : CS_BACK[n - ENS_N_PRESETS]));
+    param(TO_BACK, MD_CS80_SOUND, (int32_t)cs_named(mine ? SCENES[kept.now.v[K_SCENE]].layer ? SCENES[kept.now.v[K_SCENE]].layer : CS_BACK[0] : CS_BACK[n - ENS_N_PRESETS]));
     param(TO_BACK, MD_CS80_LEVEL, mine ? other : v);
     machine = (int32_t)mine;
     fat = kept.now.v[K_FAT];
@@ -688,7 +719,7 @@ static void weather(uint32_t now)
     }
 }
 /* OPEN a lead starts with: CS-1's brasses and flute, and the voice, hardly change under a lean without it */
-static uint32_t lead_open(uint32_t sound) { return sound == 0u || sound == 38u ? 127u : sound == 60u ? 90u : sound == 73u ? 50u : 0u; }
+static uint32_t lead_open(uint32_t sound) { return sound == 0u || sound == 5u || sound == 38u ? 127u : sound == 60u ? 90u : sound == 73u ? 50u : 0u; }
 static void cs_param(uint32_t id, int32_t v)
 {
     param(TO_CS, id, v);

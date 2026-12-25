@@ -264,9 +264,18 @@ static void drive_test(void)
     for (; b < 172u * 60u && part != FULL; b++) { blocks(1); if (part == BUILD && part_age) assert(line_open < 1000 && line_gain <= 6000); }
     assert(part == FULL);
     for (b = 0; b < 172u * 34u; b++) { blocks(1); if (turned && !was) rolls++; was = turned; }
-    assert(rolls == 2u && line_open == 860 && line_gain == 11000 && bass_gain == 4200);   /* a round is 16.3 seconds */
+    assert(rolls == 4u && line_open == 1300 && line_gain == 10500 && bass_gain == 1400);   /* a roll each fourth bar, 8.5 seconds */
     press_btn(HB_BTN_PLAY); blocks(20); assert(!turned || root >= 0);
     all_off(); blocks(20);
+}
+/* CHARIOTS: its pulse is there from the first bar, muted, and its lead is the piano */
+static void pulse_test(void)
+{
+    uint32_t b, heard = 0;
+    all_off(); scene_load(1); blocks(3); press_btn(HB_BTN_PLAY);
+    for (b = 0; b < 172u * 8u; b++) { blocks(1); assert(part == QUIET); heard += line_on != 0; }
+    assert(heard > 172u && line_open <= 280 && shown[MD_CS80_SOUND] == 74);
+    press_btn(HB_BTN_PLAY); all_off(); blocks(20);
 }
 /* the great drum: the same in any spans, rounded within bounds however thickly it is struck, and silent again */
 static void vast_test(void)
@@ -480,5 +489,6 @@ int main(void)
     opening_test();
     vast_test();
     drive_test();
+    pulse_test();
     return 0;
 }
