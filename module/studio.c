@@ -271,7 +271,10 @@ static const char *short_name(const char *name)   /* a knob's name in six letter
 {
     static const char *const LONG[][2] = {{"RESONANCE", "RESO"}, {"FEEDBACK", "FEEDBK"}, {"VELOCITY", "VELO"},
                                           {"STRINGS", "STRNGS"}, {"DAMPING", "DAMP"}, {"SWEEP TIME", "SWEEPT"},
-                                          {"PITCH SWEEP", "SWEEP"}, {"MOD DEPTH", "MODDEP"}};
+                                          {"PITCH SWEEP", "SWEEP"}, {"MOD DEPTH", "MODDEP"},
+                                          {"PULSE WIDTH", "WIDTH"}, {"SUSTAIN", "SUST"}, {"RELEASE", "REL"}, {"KEYBOARD TRACK", "KEYTRK"},
+                                          {"FILTER ENV", "ENV>F"}, {"LFO FILTER", "LFO>F"}, {"SAMPLE HOLD FILTER", "S&H>F"},
+                                          {"ENVELOPE PITCH", "ENV>P"}};
     static char cut[8];
     uint32_t i;
     for (i = 0; i < sizeof LONG / sizeof LONG[0]; i++) {
@@ -294,12 +297,12 @@ static void knob(st_t *st, uint32_t k, const char *name, const char *val, uint8_
 }
 static void knob_none(st_t *st, uint32_t k) { knob(st, k, "", "", 0, C_GREY); }
 /* a processor's parameter i on knob k: target is its namespace on track t (0 for the instrument) */
-static void knob_param(st_t *st, uint32_t k, const md_processor_desc_t *d, uint32_t i, uint32_t t, uint16_t space)
+static void knob_param(st_t *st, uint32_t k, const md_processor_desc_t *d, uint32_t i, uint32_t t, uint16_t space, uint32_t skip)
 {
     if (!d || i >= d->param_count) { knob_none(st, k); return; }
     const md_param_desc_t *pd = &d->params[i];
-    char name[10], val[12];
-    put_upper(name, pd->name, 8);
+    char val[12];
+    const char *name = pd->name + skip;
     int32_t v;
     if (md_edit_param_get(st->c.editor, t, (uint16_t)(space | pd->id), &v)) { knob(st, k, name, "LIVE", 0, C_GREY); return; }
     value_text(val, pd, v);
@@ -315,7 +318,18 @@ static void turn_param(st_t *st, const md_processor_desc_t *d, uint32_t i, uint3
     v = clamp(v + clicks * step_of(pd), pd->min, pd->max);
     (void)done(st, md_edit_param(st->c.editor, t, (uint16_t)(space | pd->id), v));
 }
-static uint32_t rows_of(const md_processor_desc_t *d) { return d && d->param_count ? (d->param_count + 3u) / 4u : 1u; }
+static uint32_t rows_of(const md_processor_desc_t *d)
+{
+    return d && d->row_count ? d->row_count : d && d->param_count ? (d->param_count + 3u) / 4u : 1u;
+}
+/* the parameter (its index) on knob k of a row: the descriptor's named rows, or four at a time in its order */
+static uint32_t row_param(const md_processor_desc_t *d, uint32_t row, uint32_t k)
+{
+    if (!d || !d->row_count) return row * 4u + k;
+    uint32_t i = 0, id = row < d->row_count ? d->rows[row].id[k] : 0u;
+    while (i < d->param_count && d->params[i].id != id) i++;
+    return i;                                           /* (param_count: an empty place) */
+}
 
 /* ---- live notes ---- */
 static md_session_t *S_(st_t *st) { return st->c.session; }
@@ -561,14 +575,77 @@ static void sound_choice(st_t *st, int32_t d)
     st->row = 0;
     seal(st);
 }
-static uint8_t preset_now[MD_TRACKS];
-static void sound_preset(st_t *st, int32_t d)
+static const uint8_t *sound_of(const st_t *st, uint32_t t) { return &proj(st)->sound[md_project_sound_offset(proj(st), t)]; }
+/* the preset nearest the track's sound: the one with the fewest bytes different (of equals, one with the same first
+ * byte: a patch number); *off the count, 0 when it is that preset */
+static uint32_t preset_near(const st_t *st, const md_instrument_desc_t *id, uint32_t *off)
+{
+    const uint8_t *now = sound_of(st, st->track);
+    uint32_t n = proj(st)->track[st->track].sound_bytes, best = 0, least = ~0u;
+    for (uint32_t i = 0; i < id->preset_count; i++) {
+        const md_preset_t *pr = &id->presets[i];
+        uint32_t d = 0;
+        for (uint32_t k = 0; k < n; k++) d += 2u * (k >= pr->settings_bytes || pr->settings[k] != now[k]) + (!k && pr->settings[0] != now[0]);
+        if (d < least) { least = d; best = i; }
+    }
+    *off = least / 2u;
+    return best;
+}
+static void sound_keep(st_t *st)                /* the track's sound is the one REC comes back to */
+{
+    const md_track_settings_t *tr = &proj(st)->track[st->track];
+    uint32_t n = tr->sound_bytes > ST_SOUND_MAX ? 0u : tr->sound_bytes;
+    st->kept[st->track].inst = tr->instrument;
+    st->kept[st->track].n = (uint8_t)n;
+    st->kept[st->track].mine_n = 0;
+    memcpy(st->kept[st->track].found, sound_of(st, st->track), n);
+}
+static void sound_ready(st_t *st)               /* before an edit: kept, unless it is (another instrument: from its own) */
+{
+    const md_track_settings_t *tr = &proj(st)->track[st->track];
+    if (st->kept[st->track].inst != tr->instrument || st->kept[st->track].n != tr->sound_bytes) sound_keep(st);
+}
+static void sound_forget(st_t *st) { for (uint32_t t = 0; t < MD_TRACKS; t++) st->kept[t].inst = 0; }
+/* REC: the sound as found, or, when the track has that one, the player's own again. What the track has decides, so an
+ * undo or an edit in between is taken as it is */
+static void sound_swap(st_t *st)
 {
     uint32_t t = st->track;
+    sound_ready(st);
+    uint32_t n = st->kept[t].n, own = memcmp(st->kept[t].found, sound_of(st, t), n) != 0;
+    if (!own && (!st->kept[t].mine_n || !memcmp(st->kept[t].mine, st->kept[t].found, n))) { say(st, "THE SOUND AS IT WAS FOUND"); return; }
+    if (own) { memcpy(st->kept[t].mine, sound_of(st, t), n); st->kept[t].mine_n = (uint8_t)n; }
+    seal(st);
+    int status = md_edit_sound(st->c.editor, t, proj(st)->track[t].sound_version, own ? st->kept[t].found : st->kept[t].mine, n);
+    seal(st);
+    if (!done(st, status)) say(st, own ? "AS IT WAS. REC: YOURS" : "YOURS AGAIN");
+}
+static uint32_t sound_twin(const st_t *st)      /* another track that plays the same instrument (MD_TRACKS: none) */
+{
+    uint32_t t = 0;
+    while (t < MD_TRACKS && (t == st->track || proj(st)->track[t].instrument != proj(st)->track[st->track].instrument)) t++;
+    return t;
+}
+static void sound_copy(st_t *st)                /* SEL + REC */
+{
+    uint8_t now[ST_SOUND_MAX];
+    uint32_t t = sound_twin(st), n = proj(st)->track[st->track].sound_bytes;
+    if (t >= MD_TRACKS || n > sizeof now) { say(st, "NO OTHER PART PLAYS THIS"); return; }
+    memcpy(now, sound_of(st, st->track), n);        /* (the editor's own buffers move under an edit) */
+    seal(st);
+    if (!done(st, md_edit_sound(st->c.editor, t, proj(st)->track[st->track].sound_version, now, n))) say(st, t ? "SOUND COPIED TO LEAD" : "SOUND COPIED TO BASS");
+    seal(st);
+}
+static void sound_preset(st_t *st, int32_t d)
+{
+    uint32_t t = st->track, off;
     const md_instrument_desc_t *id = inst_desc(st, t);
     if (!id || !id->preset_count) { say(st, "NO PRESETS"); return; }
-    preset_now[t] = (uint8_t)clamp((int32_t)preset_now[t] + d, 0, (int32_t)id->preset_count - 1);
-    const md_preset_t *pr = &id->presets[preset_now[t]];
+    uint32_t near = preset_near(st, id, &off);
+    int32_t want = clamp((int32_t)near + d, 0, (int32_t)id->preset_count - 1);
+    if (want == (int32_t)near && !off) return;
+    const md_preset_t *pr = &id->presets[want];
+    sound_ready(st);
     seal(st);
     (void)done(st, md_edit_sound(st->c.editor, t, id->processor.settings_version, pr->settings, pr->settings_bytes));
     seal(st);
@@ -625,6 +702,7 @@ static void sound_page(st_t *st, uint32_t t)
     if (st->page == ST_SOUND && st->track == t && t == 3u) t = 4u;   /* LFO again: the effects box */
     go(st, ST_SOUND);
     select_track(st, t);
+    sound_keep(st);
 }
 static void entry_toggle(st_t *st)
 {
@@ -908,6 +986,7 @@ static void load_do(st_t *st)
     st->saved_rev = md_edit_revision(e);
     for (uint32_t t = 0; t < MD_TRACKS; t++) st->pattern[t] = proj(st)->track[t].pattern;
     song_section_clamp(st);
+    sound_forget(st);
     say(st, "LOADED: UNDO GOES BACK");
 }
 
@@ -934,6 +1013,7 @@ void st_enter(st_t *st)
     memset(st->pad_sent, 0xff, sizeof st->pad_sent);
     memset(st->xbtn_sent, 0xff, sizeof st->xbtn_sent);
     st->sel_down = st->fx_down = st->home_down = st->oct_up_down = st->arp_down = 0;
+    sound_forget(st);
     song_section_clamp(st);
     for (uint32_t k = 0; k < ST_KEYS; k++) st->key[k].kind = ST_KEY_NONE, st->key[k].token = 0;
 }
@@ -1094,7 +1174,10 @@ static void encoder(st_t *st, uint32_t id, int32_t d)
         if (id == ST_ENC_SELECT) { seal(st); st->row = (uint8_t)clamp((int32_t)st->row + d, 0, (int32_t)page_rows(st) - 1); }
         else if (id == ST_ENC_ALGORITHM) sound_choice(st, d);
         else if (id == ST_ENC_PRESETS) sound_preset(st, d);
-        else if (k < 4u && idesc) turn_param(st, &idesc->processor, st->row * 4u + k, st->track, MD_TARGET_INSTRUMENT, d);
+        else if (k < 4u && idesc) {
+            sound_ready(st);
+            turn_param(st, &idesc->processor, row_param(&idesc->processor, st->row, k), st->track, MD_TARGET_INSTRUMENT, d);
+        }
         return;
     }
     case ST_STEPS:
@@ -1203,10 +1286,14 @@ int st_ui(st_t *st, uint32_t kind, uint32_t id, int32_t arg)
             seal(st);
             return 0;
         case ST_BTN_FX: st->fx_down = 1; st->fx_used = 0; return 0;
-        case ST_BTN_SEL: st->sel_down = 1; st->sel_used = 0; st->sel_t = now ? now : 1; return 0;
+        case ST_BTN_SEL: st->sel_down = 1; st->sel_used = st->sel_live = 0; st->sel_t = now ? now : 1; return 0;
         case ST_BTN_REC:
+            if (st->page == ST_SOUND || (st->sel_down && st->sel_live && st->page == ST_LIVE)) {   /* (SEL held opened LIVE) */
+                if (st->sel_down) { st->sel_used = 1; sound_copy(st); } else sound_swap(st);
+                return 0;
+            }
             if (st->page == ST_SONG) { song_op(st, st->row == ST_SONG_EDIT ? st->song_op : 0u); return 0; }
-            if (st->page != ST_STEPS) { say(st, "REC: ON STEPS OR SONG"); return 0; }
+            if (st->page != ST_STEPS) { say(st, "REC: STEPS, SONG OR SOUND"); return 0; }
             if (st->rec) { rec_end(st, "PASS WRITTEN: EDIT ROW UNDO"); return 0; }
             if (st->step_row == ST_ROW_EDIT && !st->entry) edit_op(st);
             else if (st->running && !st->entry) rec_arm(st);
@@ -1441,7 +1528,7 @@ static void row_line(st_t *st, const char *what, uint32_t row, uint32_t rows)
 }
 static void params_row(st_t *st, const md_processor_desc_t *d, uint32_t t, uint16_t space)
 {
-    for (uint32_t k = 0; k < 4u; k++) knob_param(st, k, d, st->row * 4u + k, t, space);
+    for (uint32_t k = 0; k < 4u; k++) knob_param(st, k, d, row_param(d, st->row, k), t, space, d && d->row_count ? d->rows[st->row % d->row_count].skip : 0u);
 }
 static void body(st_t *st)
 {
@@ -1451,12 +1538,20 @@ static void body(st_t *st)
     case ST_SOUND: {
         const md_instrument_desc_t *d = inst_desc(st, st->track);
         params_row(st, d ? &d->processor : NULL, st->track, MD_TARGET_INSTRUMENT);
-        q = put_upper(t, d ? d->processor.name : "?", 14);
+        if (d && d->processor.row_count) put_upper(t, d->processor.rows[st->row % d->processor.row_count].name, 14);
+        else put_upper(t, d ? d->processor.name : "?", 14);
         row_line(st, t, st->row, page_rows(st));
         block(B_BODY);
-        if (d && d->preset_count) { q = put_s(t, "PRESET "); put_upper(q, d->presets[preset_now[st->track] % d->preset_count].name, 16); }
-        else put_s(t, "");
-        text(st, 4, 150, 232, t, C_GREY);
+        t[0] = 0;
+        if (d && d->preset_count) {                     /* its number and name; * changed, "FROM" far from it */
+            uint32_t off, at = preset_near(st, d, &off), n = p->track[st->track].sound_bytes;
+            q = put_u(t, at + 1u);
+            q = put_s(q, off * 2u > n ? " FROM " : " ");
+            put_upper(q, d->presets[at].name, 16);
+            if (off) { while (*q) q++; put_s(q, " *"); }
+        }
+        text(st, 4, 150, 232, t, C_CREAM);
+        text(st, 4, 172, 232, sound_twin(st) < MD_TRACKS ? "REC AS FOUND  SEL+REC COPY" : "REC AS FOUND", C_GREY);
         block(B_HINT);
         text(st, 4, 222, 232, "SEL ROW ALGO INSTR PRE SOUND", C_GREY);
         return;
@@ -1598,7 +1693,7 @@ static void body(st_t *st)
     case ST_MASTER: {
         const md_effect_desc_t *d = fx_desc(st, MD_FX_SLOT_MASTER);
         static const uint8_t ORDER[3] = {1, 2, 0};
-        for (uint32_t k = 0; k < 3u; k++) knob_param(st, k, d ? &d->processor : NULL, ORDER[k], st->track, MD_TARGET_MASTER_FILTER);
+        for (uint32_t k = 0; k < 3u; k++) knob_param(st, k, d ? &d->processor : NULL, ORDER[k], st->track, MD_TARGET_MASTER_FILTER, 0);
         knob_none(st, 3);
         block(B_ROW);
         text(st, 4, 120, 232, !d ? "NO MASTER FILTER" : p->fx[MD_FX_SLOT_MASTER].flags & MD_FX_BYPASS ? "MASTER  BYPASSED" : "MASTER  ON", C_CREAM);
@@ -1707,7 +1802,7 @@ void st_draw(st_t *st, uint32_t full)
     }
     if (st->sel_down && !st->sel_used && !st->rec && H->ms() - st->sel_t >= SEL_HOLD_MS) {   /* held: LIVE (not in a pass) */
         st->sel_used = 1;
-        if (st->page != ST_LIVE) { st->back = st->page; go(st, ST_LIVE); }
+        if (st->page != ST_LIVE) { st->sel_live = st->page == ST_SOUND; st->back = st->page; go(st, ST_LIVE); }
     }
     if (st->c.lcd_idle_running && st->running) { st->stale = 1; lights(st); return; }
     if (st->stale) { st->stale = 0; full = 1; }

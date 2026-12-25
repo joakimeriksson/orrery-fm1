@@ -62,7 +62,7 @@
  *                 KNOB BANK the PLAY page and back; the pitch wheel bends the lead; mod wheel CC 1: the master
  *                 low-pass; pedal CC 64: the lead's sustain; the outer keys go on from the panel's (the lead; on a
  *                 backing's BASS LINE page they write steps too)
- *   keys          the lead (OCT- / OCT+ its octave); MIDI notes the lead too, PC its sound (0 SOFT LEAD, 1 LASER HARP, 2..11 the 2600's, then the Synthex's), CC 74 its cutoff
+ *   keys          the lead (OCT- / OCT+ its octave); MIDI notes the lead too, PC its sound (0 SOFT LEAD, 1 LASER HARP, 2..11 the 2600's, then the Synthex's; the list's end 101..109 the 2600's nine more), CC 74 its cutoff
  *
  * Contexts: render() is the audio interrupt and only calls md_session_render. Everything else is the main loop,
  * which talks to the session through its bounded command ring, staged edits and published snapshot. */
@@ -272,7 +272,7 @@ static void pat_len_set(uint32_t i, uint32_t n)
 static void seq_write(uint32_t key);
 static char *put_key(char *p, uint32_t key);     /* a key's name: C4 is 60 */
 static uint32_t seq_playing(uint32_t *slot_out);
-static void seq_sanitize(seq_t *q, uint32_t setup)   /* the sequences of that setup, from flash: in range */
+MD_COLD static void seq_sanitize(seq_t *q, uint32_t setup)   /* the sequences of that setup, from flash: in range */
 {
     const setup_t *f = &SETUPS[setup % N_SETUPS];
     uint32_t k;
@@ -421,7 +421,7 @@ static int command(uint8_t kind, uint8_t track, uint8_t arg, uint32_t value)
     md_command_t c = {.kind = kind, .track = track, .arg = arg, .value = value};
     return md_session_submit(&S, &c);
 }
-static void band_settings(md_band_settings_t *b)
+MD_COLD static void band_settings(md_band_settings_t *b)
 {
     uint32_t k;
     b->bass_seq = set.bass_seq;
@@ -482,13 +482,17 @@ static int send_list(uint8_t track, const int32_t (*list)[2], uint32_t n)
  * 2600's ten as they are, the Synthex's other 79 factory patches, then the HARMONIC voice's eight (at the end: the
  * places 0.1.0 gave the others stay). A Synthex sound binds the lead track to the Synthex (its alternate
  * instrument), a HARMONIC one to that voice (its third); the others bind it back to the 2600. */
-#define SOFT_BASE 3u                             /* ARP LEAD under SOFT LEAD */
+#define VIB_BASE 3u                              /* ARP LEAD: its book's vibrato is not used (below) */
+#define SOFT_CUTOFF 60                           /* what SOFT LEAD's CUTOFF knob counts from */
 #define LEAD_SWELL_KIND 4u
-#define LEAD_BASE (set.lead_soft == 1u || set.lead_soft == LEAD_SWELL_KIND ? SOFT_BASE : set.lead_patch % ARP_N_PATCHES)
+#define LEAD_BASE (set.lead_soft == 1u || set.lead_soft == LEAD_SWELL_KIND ? MD_ARP_SOFT_LEAD : set.lead_patch % MD_ARP_SOUNDS)
+#define BASS_BASE (set.bass_patch % MD_ARP_SOUNDS)
+#define ARP_SOUND(n) (MD_ARP2600.presets[n].settings)   /* a 2600 sound's payload (MD_ARP_B_*) */
 #define SX_FIRST (2u + ARP_N_PATCHES)            /* the Synthex patches after the 2600's */
 #define HM_FIRST (SX_FIRST + MD_SYNTHEX_PATCHES - 1u)   /* the HARMONIC sounds after those */
 #define LEAD_SWELL (HM_FIRST + MD_HARMONIC_SOUNDS)
-#define N_LEAD_SOUNDS (LEAD_SWELL + 1u)
+#define ARP_MORE (LEAD_SWELL + 1u)               /* the nine 2600 sounds after its book's ten: at the end, as above */
+#define N_LEAD_SOUNDS (ARP_MORE + MD_ARP_SOFT_LEAD - MD_ARP_BOOK)
 #define SWELL_CUTOFF 34
 static const uint8_t SWELL_SETTINGS[MD_ARP_SETTINGS_BYTES] = {
     /* Two saws, oscillator 2 two cents sharp. Noise, ring, sync and sub are off. */
@@ -499,7 +503,7 @@ static const uint8_t SWELL_SETTINGS[MD_ARP_SETTINGS_BYTES] = {
 };
 static const uint8_t *lead_settings(void)
 {
-    return set.lead_soft == LEAD_SWELL_KIND ? SWELL_SETTINGS : MD_ARP2600.presets[LEAD_BASE].settings;
+    return set.lead_soft == LEAD_SWELL_KIND ? SWELL_SETTINGS : ARP_SOUND(LEAD_BASE);
 }
 /* the Synthex's own level: its patches are loud, and not equally: the struck and the soft ones (a held G4 measured,
  * tools scratch sx.c) come up to where the brass and the laser harp sit at 40. The engine taken at dock b3180ee
@@ -530,14 +534,14 @@ static uint32_t lead_pos(void)
     if (set.lead_soft == 3u) return HM_FIRST + set.lead_sx % MD_HARMONIC_SOUNDS;
     if (set.lead_soft == 2u)
         return set.lead_sx == sx_ring ? 1u : SX_FIRST + (set.lead_sx < sx_ring ? set.lead_sx : set.lead_sx - 1u);
-    return 2u + set.lead_patch % ARP_N_PATCHES;
+    return LEAD_BASE < MD_ARP_BOOK ? 2u + LEAD_BASE : ARP_MORE + LEAD_BASE - MD_ARP_BOOK;
 }
-static void lead_set(uint32_t p)                /* 0 SOFT LEAD, 1 LASER HARP, 2..11 the 2600's, 12..90 the Synthex's, 91..98 HARMONIC */
+static void lead_set(uint32_t p)                /* 0 SOFT LEAD, 1 LASER HARP, 2..11 the 2600's, 12..90 the Synthex's, 91..99 HARMONIC, 100 SWELL LEAD, 101..109 the 2600's nine more */
 {
     if (p >= N_LEAD_SOUNDS) p = N_LEAD_SOUNDS - 1u;
     if (p == 0) { set.lead_soft = 1; set.lead_res = 15; set.lead_glide = 20; set.lead_cut = 5; }
     else if (p == 1) { set.lead_soft = 2; set.lead_sx = (uint8_t)sx_ring; }
-    else if (p < SX_FIRST) { set.lead_soft = 0; set.lead_patch = (uint8_t)(p - 2u); set.lead_res = set.lead_glide = 255; }
+    else if (p < SX_FIRST || p >= ARP_MORE) { set.lead_soft = 0; set.lead_patch = (uint8_t)(p < SX_FIRST ? p - 2u : p - ARP_MORE + MD_ARP_BOOK); set.lead_res = set.lead_glide = 255; }
     else if (p < HM_FIRST) { set.lead_soft = 2; p -= SX_FIRST; set.lead_sx = (uint8_t)(p < sx_ring ? p : p + 1u); }
     else if (p == LEAD_SWELL) { set.lead_soft = LEAD_SWELL_KIND; set.lead_res = 16; set.lead_glide = 0; set.lead_cut = 0; }
     else { set.lead_soft = 3; set.lead_sx = (uint8_t)(p - HM_FIRST); }
@@ -550,7 +554,7 @@ static void lead_select(int32_t pos)
 static void lead_name(char *out)                 /* the sound's name, upper case (the Synthex's are mixed) */
 {
     const char *n = set.lead_soft == LEAD_SWELL_KIND ? "SWELL LEAD" : set.lead_soft == 1u ? "SOFT LEAD" :
-                    set.lead_soft == 0u ? ARP_PATCHES[set.lead_patch % ARP_N_PATCHES].name :
+                    set.lead_soft == 0u ? MD_ARP2600.presets[LEAD_BASE].name :
                     set.lead_soft == 3u ? md_harmonic_name(set.lead_sx) :
                     set.lead_sx == sx_ring ? "LASER HARP" : md_synthex_name(set.lead_sx);
     uint32_t i;
@@ -565,19 +569,12 @@ static void lead_name(char *out)                 /* the sound's name, upper case
 #define VIB_DEPTH 1
 static int send_lead(void)
 {
-    /* AMBIENT: the soft lead you play over the bed: two triangle oscillators a few cents apart, a gentle swell
-     * and long release, a vibrato (above), a little glide (set below), a mellow filter */
-    static const int32_t SOFT[][2] = {
-        {MD_ARP_OSC1_WAVE, 2}, {MD_ARP_OSC1_LEVEL, 90}, {MD_ARP_OSC2_WAVE, 2}, {MD_ARP_OSC2_LEVEL, 60},
-        {MD_ARP_OSC2_DETUNE, 56}, {MD_ARP_NOISE_LEVEL, 0}, {MD_ARP_SUB_LEVEL, 0}, {MD_ARP_RING_LEVEL, 0},
-        {MD_ARP_LFO_WAVE, 0}, {MD_ARP_LFO_RATE, VIB_RATE}, {MD_ARP_LFO_PITCH, VIB_DEPTH}, {MD_ARP_LFO_FILTER, 0},
-        {MD_ARP_SAMPLE_HOLD_FILTER, 0}, {MD_ARP_AMP_ATTACK, 55}, {MD_ARP_AMP_DECAY, 60}, {MD_ARP_AMP_SUSTAIN, 85},
-        {MD_ARP_AMP_RELEASE, 75}, {MD_ARP_FILTER_ENV, 10}, {MD_ARP_DRIVE, 0}, {MD_ARP_KEYBOARD_TRACK, 60}};
     /* the 2600's sustained patches are 4 to 9 dB over SOFT LEAD at the same fader (ARP LEAD the loudest: it clipped
      * the band by itself): each patch's level puts a held note where SOFT LEAD's is, so the LEAD fader means the
-     * same whatever the sound (measured with tools/render_setups.c, a key held four seconds; the plucks as they are) */
-    static const uint8_t LEAD_TRIM[ARP_N_PATCHES] = {62, 100, 100, 41, 68, 72, 100, 100, 100, 69};
-    const arp_patch_t *q = &ARP_PATCHES[LEAD_BASE];
+     * same whatever the sound (measured with tools/render_setups.c, a key held four seconds; the plucks as they are). The nine and SOFT LEAD have it as
+     * their own volume */
+    static const uint8_t LEAD_TRIM[MD_ARP_BOOK] = {62, 100, 100, 41, 68, 72, 100, 100, 100, 69};
+    const uint8_t *q = ARP_SOUND(LEAD_BASE);
     if (set.lead_soft == 2u)                     /* the Synthex: its patch and level (the 2600's knobs rest) */
         return param(T_LEAD, MD_SYNTHEX_PATCH, set.lead_sx) || param(T_LEAD, MD_SYNTHEX_LEVEL, sx_level(set.lead_sx));
     if (set.lead_soft == 3u)                     /* the HARMONIC voice: the same */
@@ -585,13 +582,12 @@ static int send_lead(void)
     if (set.lead_soft == LEAD_SWELL_KIND)
         return param(T_LEAD, MD_ARP_CUTOFF, clamp8(SWELL_CUTOFF + set.lead_cut, 0, 100)) ||
                param(T_LEAD, MD_ARP_RESONANCE, set.lead_res) || param(T_LEAD, MD_ARP_GLIDE, set.lead_glide);
-    if (set.lead_soft == 1u && send_list(T_LEAD, SOFT, sizeof SOFT / sizeof SOFT[0])) return 1;
-    if (set.lead_soft == 0u && q->lfo_pitch && (param(T_LEAD, MD_ARP_LFO_RATE, VIB_RATE) || param(T_LEAD, MD_ARP_LFO_PITCH, VIB_DEPTH)))
+    if (LEAD_BASE == VIB_BASE && (param(T_LEAD, MD_ARP_LFO_RATE, VIB_RATE) || param(T_LEAD, MD_ARP_LFO_PITCH, VIB_DEPTH)))
         return 1;
-    return param(T_LEAD, MD_ARP_CUTOFF, clamp8((int32_t)q->cutoff + set.lead_cut, 0, 100)) ||
-           param(T_LEAD, MD_ARP_RESONANCE, set.lead_res == 255u ? q->reso : set.lead_res) ||
-           param(T_LEAD, MD_ARP_GLIDE, set.lead_glide == 255u ? q->glide : set.lead_glide) ||
-           param(T_LEAD, MD_ARP_LEVEL, set.lead_soft == 1u ? 100 : LEAD_TRIM[LEAD_BASE]);
+    return param(T_LEAD, MD_ARP_CUTOFF, clamp8((set.lead_soft == 1u ? SOFT_CUTOFF : q[MD_ARP_B_CUTOFF]) + set.lead_cut, 0, 100)) ||
+           param(T_LEAD, MD_ARP_RESONANCE, set.lead_res == 255u ? q[MD_ARP_B_RESONANCE] : set.lead_res) ||
+           param(T_LEAD, MD_ARP_GLIDE, set.lead_glide == 255u ? q[MD_ARP_B_GLIDE] : set.lead_glide) ||
+           param(T_LEAD, MD_ARP_LEVEL, LEAD_BASE < MD_ARP_BOOK ? LEAD_TRIM[LEAD_BASE] : q[MD_ARP_B_LEVEL]);
 }
 /* ---- the macros (the PLAY page, and an SMK-37's faders): each moves several things from where the setup has them,
  * and nothing is written into the setup itself: the levels, sends and cutoffs below are what is sent, the setup's own
@@ -626,15 +622,17 @@ static uint8_t spaced(uint32_t v, int32_t part) { return clamp8((int32_t)v + sq.
 static int send_bass(void)
 {
     motion_bass = -1;
-    const arp_patch_t *q = &ARP_PATCHES[set.bass_patch % ARP_N_PATCHES];
+    const uint8_t *q = ARP_SOUND(BASS_BASE);
     /* AMBIENT's bass: the preset softened: low cutoff, a little glide, a gentle attack and long release */
     static const int32_t SOFT[][2] = {{MD_ARP_RESONANCE, 20}, {MD_ARP_FILTER_ENV, 20}, {MD_ARP_AMP_ATTACK, 35},
-        {MD_ARP_AMP_SUSTAIN, 90}, {MD_ARP_AMP_RELEASE, 60}, {MD_ARP_GLIDE, 15}, {MD_ARP_LEVEL, 100}};
+        {MD_ARP_AMP_SUSTAIN, 90}, {MD_ARP_AMP_RELEASE, 60}, {MD_ARP_GLIDE, 15}};
+    /* the book's at full level, as ever; the nine and SOFT LEAD half way to their own: GLASSY SINE was 3 dB over
+     * the loudest of the book's */
+    if (param(T_BASS, MD_ARP_LEVEL, BASS_BASE < MD_ARP_BOOK ? 100 : (100 + q[MD_ARP_B_LEVEL]) / 2)) return 1;
     if (AMBIENT && (send_list(T_BASS, SOFT, sizeof SOFT / sizeof SOFT[0]) ||
                     param(T_BASS, MD_ARP_CUTOFF, clamp8(34 + set.bass_cut, 0, 100)))) return 1;
     if (AMBIENT) return 0;
-    return param(T_BASS, MD_ARP_CUTOFF, clamp8((int32_t)q->cutoff + set.bass_cut + bright() * 3 / 10, 0, 100)) ||
-           param(T_BASS, MD_ARP_LEVEL, 100);
+    return param(T_BASS, MD_ARP_CUTOFF, clamp8((int32_t)q[MD_ARP_B_CUTOFF] + set.bass_cut + bright() * 3 / 10, 0, 100));
 }
 /* the effects box's base sound (the run): a glassy ping with a little drop into each note; droplets and chirps lock
  * their own recipe on their steps */
@@ -748,7 +746,7 @@ MD_COLD static void pump(void)                          /* main loop: send what 
     if ((todo & G_LEAD_SOUND) && (set.lead_soft == 2u || set.lead_soft == 3u || !send_sound(T_LEAD, lead_settings())))
         todo = (todo & ~G_LEAD_SOUND) | G_LEAD;     /* (the Synthex and HARMONIC take their sound as a parameter) */
     if ((todo & G_BASS_SOUND) && !(todo & G_LEAD_SOUND) &&
-        !send_sound(T_BASS, MD_ARP2600.presets[set.bass_patch % ARP_N_PATCHES].settings))
+        !send_sound(T_BASS, ARP_SOUND(BASS_BASE)))
         todo = (todo & ~G_BASS_SOUND) | G_BASS;
     /* the groups of parameters: while the band plays, one a pass. Each is five to a dozen events that the audio
      * takes at the head of one block; a section's change with a knob or two turned at the same moment put three or
@@ -784,7 +782,7 @@ static void scene_defaults(void)
         set.lvl_wind = 50; set.wind_col = 45; set.lvl_fx = 60; set.lead_rev = 50;
         set.reverb = 60; set.ec_fb = 62; set.ec_tone = 32; set.ec_str = 22; set.ec_lead = 45;
     } else {
-        set.tempo = ARP_SEQS[set.bass_seq % ARP_N_SEQS].tempo; set.str_att = 75; set.str_rel = 80; set.str_ph = 15;
+        set.tempo = md_band_seq(set.bass_seq)->tempo; set.str_att = 75; set.str_rel = 80; set.str_ph = 15;
         set.lvl[0] = 60; set.lvl[1] = 100; set.lvl[2] = 55; set.lvl[3] = 50;
         set.reverb = 50; set.ec_fb = 45; set.ec_tone = 40; set.ec_str = 30; set.ec_lead = 35;
         set.lvl_wind = 0; set.wind_col = 45; set.lvl_fx = 0; set.lead_rev = set.reverb; set.lead_soft = 0;
@@ -804,7 +802,7 @@ static void base_defaults(void)
     set.reverb = 50; set.ec_div = 3; set.ec_fb = 45; set.ec_tone = 40; set.ec_str = 30; set.ec_lead = 35;
 }
 /* A factory setup from module/setups.h's table (the scene's defaults under it for what the table does not name). */
-static void factory(uint32_t i)
+MD_COLD static void factory(uint32_t i)
 {
     const setup_t *f = &SETUPS[i % N_SETUPS];
     uint32_t k;
@@ -837,7 +835,7 @@ static void factory(uint32_t i)
     set.motion = f->motion;
     set.phaser = (uint8_t)((f->lead_phaser > 10u ? 10u : f->lead_phaser) | (f->box_phaser > 10u ? 10u : f->box_phaser) << 4);
 }
-static void sanitize(void)                       /* a record or a bank from flash: in range before it is used */
+MD_COLD static void sanitize(void)                       /* a record or a bank from flash: in range before it is used */
 {
     if (set.setup >= N_SETUPS) set.setup = 0;
     if (set.scene >= MD_BAND_SCENES) set.scene = MD_BAND_SCENE_AMBIENT;
@@ -876,8 +874,8 @@ static void sanitize(void)                       /* a record or a bank from flas
     if (set.str_reg >= STR_VOICES) set.str_reg = 0;
     if (set.str_oct > 4u) set.str_oct = 1;
     if (set.ec_div > 6u) set.ec_div = 0;
-    if (set.lead_patch >= ARP_N_PATCHES) set.lead_patch = 3;
-    if (set.bass_patch >= ARP_N_PATCHES) set.bass_patch = 7;
+    if (set.lead_patch >= MD_ARP_SOFT_LEAD) set.lead_patch = 3;
+    if (set.bass_patch >= MD_ARP_SOUNDS) set.bass_patch = 7;
     if (set.bass_seq >= ARP_N_SEQS) set.bass_seq = 1;
     for (uint32_t k = 0; k < ARP_CHAIN; k++) { set.chord[k].root %= 12u; if (set.chord[k].kind >= N_KINDS) set.chord[k].kind = CH_NONE; }
     set.rh_keys &= 0x3ffu;
@@ -982,7 +980,7 @@ static uint8_t studio_mode;                     /* STUDIO: off, being made, on (
 static st_t studio;
 static void studio_wait(void);
 static void studio_restore(void);
-static int scene_data(const uint8_t *p, uint32_t n)
+MD_COLD static int scene_data(const uint8_t *p, uint32_t n)
 {
     if (!n) return 1;
     if (studio_mode) return 3;                   /* STUDIO has the band: busy */
@@ -1056,14 +1054,14 @@ static int32_t wave(uint32_t t, uint32_t period)  /* a smooth wave, -1000..1000 
 }
 static void motion(void)
 {
-    const arp_patch_t *q = &ARP_PATCHES[set.bass_patch % ARP_N_PATCHES];
-    int32_t base = (AMBIENT ? 34 + set.bass_cut : (int32_t)q->cutoff + set.bass_cut) + bright() * 3 / 10, bass = base, str = 745 + sq.macro[M_BRIGHT] * 4;
+    const uint8_t *q = ARP_SOUND(BASS_BASE);
+    int32_t base = (AMBIENT ? 34 + set.bass_cut : (int32_t)q[MD_ARP_B_CUTOFF] + set.bass_cut) + bright() * 3 / 10, bass = base, str = 745 + sq.macro[M_BRIGHT] * 4;
     static uint32_t was;
     if (running && !was) motion_t0 = H->ms();
     was = running;
     if (running && set.motion) {
         uint32_t quarters_m = (uint32_t)((uint64_t)(H->ms() - motion_t0) * set.tempo / 60u);   /* quarters x 1000 */
-        int32_t depth = AMBIENT ? 18 : BACKING ? 30 : (int32_t)ARP_SEQS[set.bass_seq % ARP_N_SEQS].sweep * 9 / 10;
+        int32_t depth = AMBIENT ? 18 : BACKING ? 30 : (int32_t)md_band_seq(set.bass_seq)->sweep * 9 / 10;
         int32_t w = wave(quarters_m + 24000u, 32000u);   /* starting closed: a quarter of the way past the top */
         depth = depth * set.motion / 100;
         bass = base - depth / 3 + depth * (w + 1000) / 2000;
@@ -1216,7 +1214,7 @@ static void run_fill(run_t *r, uint32_t note, uint32_t pcs, uint32_t root, uint3
 static void run_crisp(uint32_t on)
 {
     if (set.lead_soft >= 2u) return;
-    (void)param(T_LEAD, MD_ARP_GLIDE, on ? 0 : set.lead_glide == 255u ? ARP_PATCHES[LEAD_BASE].glide : set.lead_glide);
+    (void)param(T_LEAD, MD_ARP_GLIDE, on ? 0 : set.lead_glide == 255u ? ARP_SOUND(LEAD_BASE)[MD_ARP_B_GLIDE] : set.lead_glide);
     if (set.lead_soft == 1u) (void)param(T_LEAD, MD_ARP_AMP_ATTACK, on ? 8 : 55);
 }
 static void run_stop(run_t *r)
@@ -1322,7 +1320,7 @@ static void chords_follow(void)                 /* main loop */
     if (want == 0xffu) chord_stop();
     else chord_play(want);
 }
-static void notes_off(void)                     /* ARP: every live note from the panel and MIDI */
+MD_COLD static void notes_off(void)                     /* ARP: every live note from the panel and MIDI */
 {
     uint32_t c;
     md_command_t r = {.kind = MD_CMD_EVENT};
@@ -1367,7 +1365,7 @@ static int fx_pattern_now(void)                 /* the factory pattern the seque
     }
     return -1;
 }
-static void fx_gesture(const md_band_fx_event_t *e);
+MD_COLD static void fx_gesture(const md_band_fx_event_t *e);
 static void fx_audition(void)                   /* the event under the cursor, as the sequence will play it */
 {
     const md_band_fx_event_t *e = &set.fx[fx_cur % MD_BAND_FX_EVENTS];
@@ -1403,7 +1401,7 @@ static uint32_t chord_now(void)                  /* the backing's chord that pla
 {
     return !running || cur_link >= MD_BAND_BACKING_CHORDS ? 0xffu : SEC.hold ? 0u : cur_link;
 }
-static uint32_t line_chord(void)
+MD_COLD static uint32_t line_chord(void)
 {
     uint32_t k, c = set.cursor < MD_BAND_BACKING_CHORDS ? set.cursor : 0u, now = chord_now();
     if (now < MD_BAND_BACKING_CHORDS && pat_of(now) == LCUR && set.chord[now].kind != CH_NONE && set.chord[now].kind < N_KINDS) return now;
@@ -1770,10 +1768,10 @@ MD_COLD static void draw_body(uint32_t full)
         H->text(4, 200, 232, 0, "ALGO VOICE   FX COLOR", C_GREY, 1);
         break;
     case PG_LEAD: {
-        const arp_patch_t *q = &ARP_PATCHES[LEAD_BASE];
-        put_i(v[0], set.lead_cut); put_u(v[1], set.lead_res == 255u ? q->reso : set.lead_res);
-        put_u(v[2], set.lead_glide == 255u ? q->glide : set.lead_glide); put_u(v[3], set.lvl[1]);
-        bar[0] = (uint8_t)(50 + set.lead_cut); bar[1] = set.lead_res == 255u ? q->reso : set.lead_res; bar[2] = set.lead_glide == 255u ? q->glide : set.lead_glide; bar[3] = set.lvl[1];
+        const uint8_t *q = ARP_SOUND(LEAD_BASE);
+        put_i(v[0], set.lead_cut); put_u(v[1], set.lead_res == 255u ? q[MD_ARP_B_RESONANCE] : set.lead_res);
+        put_u(v[2], set.lead_glide == 255u ? q[MD_ARP_B_GLIDE] : set.lead_glide); put_u(v[3], set.lvl[1]);
+        bar[0] = (uint8_t)(50 + set.lead_cut); bar[1] = set.lead_res == 255u ? q[MD_ARP_B_RESONANCE] : set.lead_res; bar[2] = set.lead_glide == 255u ? q[MD_ARP_B_GLIDE] : set.lead_glide; bar[3] = set.lvl[1];
         draw_knobs(K_LEAD, vals, bar, lit);
         p = put_u(line, lead_pos()); p = put_s(p, "/"); p = put_u(p, N_LEAD_SOUNDS - 1u); p = put_s(p, "  ");
         lead_name(p);
@@ -1787,8 +1785,7 @@ MD_COLD static void draw_body(uint32_t full)
         break;
     }
     case PG_BASS: {
-        const arp_patch_t *q = &ARP_PATCHES[set.bass_patch % ARP_N_PATCHES];
-        const arp_seq_t *s = &ARP_SEQS[set.bass_seq % ARP_N_SEQS];
+        const arp_seq_t *s = md_band_seq(set.bass_seq);
         put_i(v[0], set.bass_cut); put_s(v[1], "--"); put_u(v[2], set.tempo); put_u(v[3], set.lvl[2]);
         bar[0] = (uint8_t)(50 + set.bass_cut); bar[2] = (uint8_t)((set.tempo - 40u) * 100u / 200u); bar[3] = set.lvl[2];
         lit[1] = 0;                             /* the sweep is not in this version: shown off, not pretended */
@@ -1798,7 +1795,7 @@ MD_COLD static void draw_body(uint32_t full)
             draw_knobs(K_BACK, vals, bar, lit);
         } else
         draw_knobs(K_BASS, vals, bar, lit);
-        p = put_s(line, "P"); p = put_u(p, set.bass_patch + 1u); p = put_s(p, " "); put_s(p, q->name);
+        p = put_s(line, "P"); p = put_u(p, BASS_BASE + 1u); p = put_s(p, " "); put_s(p, MD_ARP2600.presets[BASS_BASE].name);
         H->text(4, 136, 232, 0, line, C_WHITE, 0);
         if (BACKING) {                           /* its line: the roles, a bar of sixteenths (accents and ties not shown;
                                                   * + a note that is no tone of the chord) */
@@ -2244,7 +2241,7 @@ static void draw_banner(void)                   /* the setup just chosen, over t
  * Sent when one changes, and all of them again once a second and when the host asks for the whole screen (a host
  * that had the lamps while the module was away gives no other sign). HOME is the host's. */
 static uint8_t page_part(void);
-static void leds(uint32_t full)
+MD_COLD static void leds(uint32_t full)
 {
     enum { N_LAMPS = 14u + 27u };
     static uint8_t sent[N_LAMPS];
@@ -2602,10 +2599,10 @@ static void knob(uint32_t k, int32_t d)         /* KNOB1..4 on the page */
         todo |= G_STRINGS;
         break;
     case PG_LEAD: {
-        const arp_patch_t *q = &ARP_PATCHES[LEAD_BASE];
+        const uint8_t *q = ARP_SOUND(LEAD_BASE);
         if (k == 0) set.lead_cut = (int8_t)((int32_t)clamp8(set.lead_cut + 50 + 2 * d, 0, 100) - 50);
-        else if (k == 1) set.lead_res = clamp8((set.lead_res == 255u ? q->reso : set.lead_res) + 2 * d, 0, 100);
-        else if (k == 2) set.lead_glide = clamp8((set.lead_glide == 255u ? q->glide : set.lead_glide) + 2 * d, 0, 100);
+        else if (k == 1) set.lead_res = clamp8((set.lead_res == 255u ? q[MD_ARP_B_RESONANCE] : set.lead_res) + 2 * d, 0, 100);
+        else if (k == 2) set.lead_glide = clamp8((set.lead_glide == 255u ? q[MD_ARP_B_GLIDE] : set.lead_glide) + 2 * d, 0, 100);
         else { set.lvl[1] = clamp8(set.lvl[1] + 5 * d, 0, 100); todo |= G_MIX; break; }
         todo |= G_LEAD;
         break;
@@ -2712,11 +2709,14 @@ static void algo(int32_t d)                     /* ALGORITHM on the page */
     switch (set.page) {
     case PG_STRINGS: str_voice(clamp8((int32_t)set.str_reg + d, 0, STR_VOICES - 1)); todo |= G_SCENE | G_STRINGS; break;
     case PG_LEAD: {
-        int32_t pos = ((int32_t)lead_pos() + d % (int32_t)N_LEAD_SOUNDS) % (int32_t)N_LEAD_SOUNDS;
-        lead_select(pos < 0 ? pos + (int32_t)N_LEAD_SOUNDS : pos);
+        /* the knob passes the nine (101 .. 109) before SWELL LEAD (100), which stays one click left of SOFT LEAD */
+        int32_t last = (int32_t)N_LEAD_SOUNDS - 1, pos = (int32_t)lead_pos(), swell = (int32_t)LEAD_SWELL;
+        pos = (pos == swell ? last : pos > swell ? pos - 1 : pos) + d % (last + 1);
+        pos = pos < 0 ? pos + last + 1 : pos > last ? pos - last - 1 : pos;
+        lead_select(pos == last ? swell : pos >= swell ? pos + 1 : pos);
         break;
     }
-    case PG_BASS: set.bass_patch = clamp8((int32_t)set.bass_patch + d, 0, ARP_N_PATCHES - 1); todo |= G_BASS_SOUND; break;
+    case PG_BASS: set.bass_patch = clamp8((int32_t)set.bass_patch + d, 0, MD_ARP_SOUNDS - 1); todo |= G_BASS_SOUND; break;
     case PG_DRUMS: {                            /* one rhythm of the twenty */
         uint32_t k;
         int32_t v;
@@ -3094,7 +3094,7 @@ MD_COLD static void ui(uint32_t ev, int32_t arg)
             else if (set.page == PG_LEAD) { set.run = clamp8((int32_t)set.run + arg, 0, N_RUNS - 1); touch(); }
             else if (set.page == PG_BASS && !AMBIENT && !BACKING && arg) {   /* the 1601 sequence (BAND's only) */
                 set.bass_seq = clamp8((int32_t)set.bass_seq + arg, 0, ARP_N_SEQS - 1); set.bass_sweep = 255;
-                set.tempo = ARP_SEQS[set.bass_seq].tempo; todo |= G_BANK | G_TEMPO; touch();
+                set.tempo = md_band_seq(set.bass_seq)->tempo; todo |= G_BANK | G_TEMPO; touch();
             }
             else if (set.page == PG_PARTS) { set.fx_speed = (int8_t)((int32_t)clamp8(set.fx_speed + 4 + arg, 0, 8) - 4); touch(); }
             else if (set.page == PG_FXSEQ && arg && !fx_triplets()) {   /* the event under the cursor, heard as it is chosen */
@@ -3124,7 +3124,7 @@ MD_COLD static void ui(uint32_t ev, int32_t arg)
  *              50      a gust: the wind at full while held; 51 a glass bell (note 84 on the box)
  * (The top row was the box's five hits, the gust and two bells until the sections had a place: the box's hits are
  * the PARTS page's keys.) */
-static void pad(uint32_t k, uint32_t vel, md_source_id_t source)
+MD_COLD static void pad(uint32_t k, uint32_t vel, md_source_id_t source)
 {
     if (k == 14u) { wind_gust = vel != 0; return; }
     if (k == 15u) {
@@ -3298,7 +3298,7 @@ MD_COLD static int init(const hb_host_t *h)
         return 1;
     }
     /* the presets before the session, which reads them as its parameter bases */
-    if (md_sound_apply(&inst[T_BASS], MD_ARP_SETTINGS_VERSION, MD_ARP2600.presets[set.bass_patch % ARP_N_PATCHES].settings, MD_ARP_SETTINGS_BYTES) ||
+    if (md_sound_apply(&inst[T_BASS], MD_ARP_SETTINGS_VERSION, ARP_SOUND(BASS_BASE), MD_ARP_SETTINGS_BYTES) ||
         md_sound_apply(&inst[T_LEAD], MD_ARP_SETTINGS_VERSION, lead_settings(), MD_ARP_SETTINGS_BYTES) ||
         md_effect_param(&reverb_fx, MD_REVERB_ALGORITHM, MD_REVERB_HALL) || md_effect_param(&reverb_fx, MD_REVERB_SIZE, 70) ||
         md_effect_param(&reverb_fx, MD_REVERB_DAMPING, 50) ||

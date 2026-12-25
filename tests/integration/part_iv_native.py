@@ -143,7 +143,7 @@ def main():
     check("TAMB ON" in full and "QUIJ ON" in full, "tambourine and quijada enabled")
     check("ALGO PATTERN: TRIPLETS" in full and "PHASER L 0 BOX 2" in full,
           "the FX box plays TRIPLETS with phaser 2")
-    check("100/100  SWELL LEAD" in full, "SWELL LEAD selected for the playable saws")
+    check("100/109  SWELL LEAD" in full, "SWELL LEAD selected for the playable saws")
     knobs = {}
     for line in log.splitlines():
         match = re.match(r"\s*(\d+)\s+text\s+(\d+),\s*(\d+)\s+(.*)", line)

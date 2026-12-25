@@ -6,7 +6,7 @@
 #include "arp.h"
 
 static const uint32_t rates[]={MD_SAMPLE_RATE};
-typedef struct { size_t offset; uint8_t min,max; } field_t;
+typedef struct { uint8_t offset,min,max; } field_t;   /* (a patch is under 256 bytes: bytes hold the offsets) */
 static const field_t fields[MD_ARP_SETTINGS_BYTES]={
     {offsetof(arp_patch_t,vco1_wave),0,2},
     {offsetof(arp_patch_t,vco1_oct),0,4},
@@ -45,7 +45,9 @@ static const field_t fields[MD_ARP_SETTINGS_BYTES]={
     {offsetof(arp_patch_t,accent),0,100},
     {offsetof(arp_patch_t,env_pitch),0,100},
 };
-static const uint8_t preset_bytes[10][MD_ARP_SETTINGS_BYTES]={
+/* 0..9 the engine's patch book (arp_presets.h), 10..18 the nine of M4-06, 19 SOFT LEAD: ARP LEAD made soft. The
+ * nine's volumes put a held note where SOFT LEAD's is (measured, work/evidence/sounds.md). */
+static const uint8_t preset_bytes[MD_ARP_SOUNDS][MD_ARP_SETTINGS_BYTES]={
     {0,2,50,80,0,2,56,70,0,0,0,50,38,12,40,50,0,0,25,0,8,50,25,25,12,60,70,25,0,30,0,0,80,0,25,0},
     {1,2,40,80,0,2,53,60,0,0,0,20,36,42,50,30,0,0,25,0,6,52,10,30,8,60,25,40,0,30,0,20,80,0,35,0},
     {1,2,50,70,1,2,50,60,0,0,0,40,42,28,30,40,18,0,25,0,6,48,0,25,8,56,10,30,0,10,0,0,80,0,35,0},
@@ -56,6 +58,16 @@ static const uint8_t preset_bytes[10][MD_ARP_SETTINGS_BYTES]={
     {0,2,50,75,1,2,54,55,0,0,0,10,48,45,55,40,12,0,30,0,6,52,10,30,8,55,15,38,0,8,0,0,80,0,30,0},
     {2,1,50,80,0,1,50,15,0,0,0,25,28,8,22,50,0,0,20,0,8,45,40,25,14,55,60,25,0,30,0,0,85,0,25,0},
     {0,2,50,80,0,2,45,80,0,0,0,0,50,25,38,40,14,0,30,0,6,48,20,30,10,44,50,35,0,12,0,30,80,0,35,0},
+    {2,2,50,90,2,3,50,18,10,0,0,0,52,10,14,60,0,0,5,8,35,52,45,45,45,55,88,50,0,66,1,0,69,0,20,0},
+    {1,2,50,80,2,1,50,25,0,0,0,0,54,14,18,55,0,0,10,12,12,55,45,35,18,55,85,38,0,68,1,0,46,0,25,0},
+    {0,2,50,75,0,2,56,70,0,0,0,20,32,34,42,70,0,0,15,10,82,78,45,70,50,60,95,70,0,20,0,0,72,0,20,0},
+    {2,2,50,100,2,3,52,50,0,0,0,0,58,5,8,80,0,0,22,0,5,60,20,55,15,68,75,62,0,64,1,0,38,0,20,0},
+    {2,3,50,70,2,2,50,0,60,0,0,0,54,56,0,100,0,0,35,15,20,50,80,40,42,55,92,48,0,68,1,0,61,0,20,0},
+    {0,2,50,45,0,3,50,80,0,0,1,0,56,12,12,50,0,0,25,8,10,68,30,45,10,60,85,40,0,68,1,0,58,0,30,26},
+    {0,2,50,80,0,2,54,70,0,0,0,0,30,12,38,45,0,0,20,0,48,58,55,45,40,58,88,45,0,66,1,0,51,0,35,0},
+    {0,2,50,75,1,2,53,50,0,0,0,0,52,20,18,55,0,0,20,18,15,55,50,35,20,55,88,40,0,69,2,0,43,0,30,0},
+    {1,2,30,45,2,2,50,40,30,0,0,0,44,48,10,65,5,0,10,10,45,55,60,50,50,58,88,58,0,62,1,15,96,0,20,0},
+    {2,2,50,90,2,2,56,60,0,0,0,0,65,15,10,60,0,0,0,20,8,50,60,30,55,60,85,75,0,70,1,0,100,0,30,0},
 };
 static const md_preset_t presets[]={
     {1u,"WARM BASS",preset_bytes[0],MD_ARP_SETTINGS_BYTES},
@@ -68,6 +80,16 @@ static const md_preset_t presets[]={
     {8u,"SEQ BASS",preset_bytes[7],MD_ARP_SETTINGS_BYTES},
     {9u,"SUB BASS",preset_bytes[8],MD_ARP_SETTINGS_BYTES},
     {10u,"TWIN SAWS",preset_bytes[9],MD_ARP_SETTINGS_BYTES},
+    {11u,"BREATHY FLUTE",preset_bytes[10],MD_ARP_SETTINGS_BYTES},
+    {12u,"HOLLOW SQUARE",preset_bytes[11],MD_ARP_SETTINGS_BYTES},
+    {13u,"SLOW SWEEP",preset_bytes[12],MD_ARP_SETTINGS_BYTES},
+    {14u,"GLASSY SINE",preset_bytes[13],MD_ARP_SETTINGS_BYTES},
+    {15u,"RESO WHISTLE",preset_bytes[14],MD_ARP_SETTINGS_BYTES},
+    {16u,"SYNC LEAD",preset_bytes[15],MD_ARP_SETTINGS_BYTES},
+    {17u,"SOFT BRASS",preset_bytes[16],MD_ARP_SETTINGS_BYTES},
+    {18u,"VIBRATO LEAD",preset_bytes[17],MD_ARP_SETTINGS_BYTES},
+    {19u,"AIR VOICE",preset_bytes[18],MD_ARP_SETTINGS_BYTES},
+    {20u,"SOFT LEAD",preset_bytes[19],MD_ARP_SETTINGS_BYTES},
 };
 static const char *const waveforms[]={"SAW","PULSE","TRIANGLE"};
 static const char *const octaves[]={"-2","-1","0","+1","+2"};
@@ -109,7 +131,20 @@ static const md_param_desc_t params[]={
     {.id=MD_ARP_ACCENT_AMOUNT,.flags=MD_PARAM_AUTOMATABLE,.name="ACCENT AMOUNT",.min=0,.max=100,.initial=25,.unit=MD_UNIT_PERCENT},
     {.id=MD_ARP_ENVELOPE_PITCH,.flags=MD_PARAM_AUTOMATABLE,.name="ENVELOPE PITCH",.min=0,.max=100,.initial=0,.unit=MD_UNIT_PERCENT},
 };
-static const size_t param_offsets[]={offsetof(arp_patch_t,cutoff),offsetof(arp_patch_t,reso),offsetof(arp_patch_t,glide),offsetof(arp_patch_t,volume),offsetof(arp_patch_t,env_amt),offsetof(arp_patch_t,drive),offsetof(arp_patch_t,a1),offsetof(arp_patch_t,d1),offsetof(arp_patch_t,a2),offsetof(arp_patch_t,r2),offsetof(arp_patch_t,vco1_lvl),offsetof(arp_patch_t,vco2_lvl),offsetof(arp_patch_t,vco1_wave),offsetof(arp_patch_t,vco1_oct),offsetof(arp_patch_t,vco1_pw),offsetof(arp_patch_t,vco2_wave),offsetof(arp_patch_t,vco2_oct),offsetof(arp_patch_t,vco2_detune),offsetof(arp_patch_t,noise_lvl),offsetof(arp_patch_t,ring_lvl),offsetof(arp_patch_t,sync),offsetof(arp_patch_t,sub_lvl),offsetof(arp_patch_t,kbd),offsetof(arp_patch_t,lfo_vcf),offsetof(arp_patch_t,sh_vcf),offsetof(arp_patch_t,s1),offsetof(arp_patch_t,r1),offsetof(arp_patch_t,d2),offsetof(arp_patch_t,s2),offsetof(arp_patch_t,lfo_wave),offsetof(arp_patch_t,lfo_rate),offsetof(arp_patch_t,lfo_pitch),offsetof(arp_patch_t,lfo_pw),offsetof(arp_patch_t,accent),offsetof(arp_patch_t,env_pitch)};
+_Static_assert(sizeof(arp_patch_t)<256u,"the patch's offsets are bytes");
+static const uint8_t param_offsets[]={offsetof(arp_patch_t,cutoff),offsetof(arp_patch_t,reso),offsetof(arp_patch_t,glide),offsetof(arp_patch_t,volume),offsetof(arp_patch_t,env_amt),offsetof(arp_patch_t,drive),offsetof(arp_patch_t,a1),offsetof(arp_patch_t,d1),offsetof(arp_patch_t,a2),offsetof(arp_patch_t,r2),offsetof(arp_patch_t,vco1_lvl),offsetof(arp_patch_t,vco2_lvl),offsetof(arp_patch_t,vco1_wave),offsetof(arp_patch_t,vco1_oct),offsetof(arp_patch_t,vco1_pw),offsetof(arp_patch_t,vco2_wave),offsetof(arp_patch_t,vco2_oct),offsetof(arp_patch_t,vco2_detune),offsetof(arp_patch_t,noise_lvl),offsetof(arp_patch_t,ring_lvl),offsetof(arp_patch_t,sync),offsetof(arp_patch_t,sub_lvl),offsetof(arp_patch_t,kbd),offsetof(arp_patch_t,lfo_vcf),offsetof(arp_patch_t,sh_vcf),offsetof(arp_patch_t,s1),offsetof(arp_patch_t,r1),offsetof(arp_patch_t,d2),offsetof(arp_patch_t,s2),offsetof(arp_patch_t,lfo_wave),offsetof(arp_patch_t,lfo_rate),offsetof(arp_patch_t,lfo_pitch),offsetof(arp_patch_t,lfo_pw),offsetof(arp_patch_t,accent),offsetof(arp_patch_t,env_pitch)};
+/* the panel's rows, the filter first (the row a sound is most often shaped on), then the way the sound goes */
+static const md_param_row_t rows[]={
+    {"FILTER",{MD_ARP_CUTOFF,MD_ARP_RESONANCE,MD_ARP_KEYBOARD_TRACK,MD_ARP_DRIVE},0},
+    {"FILTER ENV",{MD_ARP_FILTER_ATTACK,MD_ARP_FILTER_DECAY,MD_ARP_FILTER_SUSTAIN,MD_ARP_FILTER_RELEASE},7},
+    {"AMP ENV",{MD_ARP_AMP_ATTACK,MD_ARP_AMP_DECAY,MD_ARP_AMP_SUSTAIN,MD_ARP_AMP_RELEASE},4},
+    {"OSC 1",{MD_ARP_OSC1_WAVE,MD_ARP_OSC1_OCTAVE,MD_ARP_OSC1_PULSE_WIDTH,MD_ARP_OSC1_LEVEL},5},
+    {"OSC 2",{MD_ARP_OSC2_WAVE,MD_ARP_OSC2_OCTAVE,MD_ARP_OSC2_DETUNE,MD_ARP_OSC2_LEVEL},5},
+    {"MIXER",{MD_ARP_SUB_LEVEL,MD_ARP_NOISE_LEVEL,MD_ARP_RING_LEVEL,MD_ARP_SYNC},0},
+    {"LFO",{MD_ARP_LFO_WAVE,MD_ARP_LFO_RATE,MD_ARP_LFO_PITCH,MD_ARP_LFO_PULSE_WIDTH},4},
+    {"MOD",{MD_ARP_FILTER_ENV,MD_ARP_LFO_FILTER,MD_ARP_SAMPLE_HOLD_FILTER,MD_ARP_ENVELOPE_PITCH},0},
+    {"PLAY",{MD_ARP_GLIDE,MD_ARP_ACCENT_AMOUNT,MD_ARP_LEVEL,0},0},
+};
 static int validate(const uint8_t *src,uint32_t bytes)
 {
     if (!src) return MD_ERR_ARGUMENT;
@@ -218,7 +253,7 @@ const md_instrument_desc_t MD_ARP2600={
     .processor={.id=MD_INSTRUMENT_ARP2600,.api_version=MD_API_VERSION,.settings_version=MD_ARP_SETTINGS_VERSION,
         .name="ARP 2600",.state_bytes=sizeof(md_arp_state_t),.state_alignment=_Alignof(md_arp_state_t),
         .sample_rates=rates,.sample_rate_count=1,.params=params,.param_count=sizeof params/sizeof params[0],
-        .max_settings_bytes=MD_ARP_SETTINGS_BYTES},
-    .capabilities=MD_CAP_MONO|MD_CAP_ACCENT|MD_CAP_LEGATO|MD_CAP_SLIDE|MD_CAP_BEND,.max_polyphony=1,.presets=presets,.preset_count=10,
+        .max_settings_bytes=MD_ARP_SETTINGS_BYTES,.row_count=sizeof rows/sizeof rows[0],.rows=rows},
+    .capabilities=MD_CAP_MONO|MD_CAP_ACCENT|MD_CAP_LEGATO|MD_CAP_SLIDE|MD_CAP_BEND,.max_polyphony=1,.presets=presets,.preset_count=MD_ARP_SOUNDS,
     .init=init,.event=event,.get_param=get_param,.render_add=render,.reset=reset,.encode=encode,.validate=validate,.apply=apply,.settings_get=settings_get,.settings_set=settings_set
 };
