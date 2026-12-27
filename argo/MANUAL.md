@@ -76,10 +76,10 @@ and **STR** (the CS-80's strings). ARGO starts on PLAY, so one press of EDIT (**
 | **KNOB1 to 4** | K5 to K8 | the row's four values |
 | | **<** **>** | the same row of the other layer, I or II |
 | **REC** | SEQ REC | the sound as it was when you opened the page; again: yours. SAVE, another part or another page: yours too |
-| **SEL** + **REC** | SCALE + SEQ REC | undo, up to eight steps |
+| **SEL** + **REC** | SCALE + SEQ REC | undo, up to eight steps: the part as it was, its sound too |
 | **SEL** + **ARP** | SCALE + ARP | the sound as it was made |
 
-The keys play the part you are editing; off the page they are the lead again. `*` after the name: it is changed. The scene keeps
+The keys from SPLIT up (all of them while PLAY runs) play the part you are editing; off the page they are the lead again. `*` after the name: it is changed. The scene keeps
 the sounds and **SAVE** stores them; until then they are gone at power-off. Pick another sound for a part and it plays as it was made;
 go back to the first and your changes are there.
 

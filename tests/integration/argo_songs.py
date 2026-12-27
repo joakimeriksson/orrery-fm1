@@ -68,6 +68,9 @@ def refusals():
              **{f"patches {i}": put("patches", value=p) for i, p in enumerate((
                  {"bass": {}}, {"lead": {"LPF": 3}}, {"lead": {"LP": 3}}, {"lead": {"I": {"BRILL": 3}}}, {"lead": {"I": {"LP": 128}}}, {"lead": {"DETUNE": 64}},
                  {"lead": {"I": {"WAVE": 1}}}, {"lead": {"from": "BRASS 1"}}, {"strings": {"I": {"LP": 4}}}, {"seq": {"BRIGHT": 3}}, {"strings": {"from": "CS STRNG"}}, {"lead": {"BRILL": True}}))}}
+    # a held sound that is number 0, which ARGO reads as none: its patch has to pick it
+    first = argo_piece.song(dict(harbour, held="BLADE BRASS", patches={"held": {"I": {"LP": 33}}}))
+    assert first.endswith(bytes([1, 2, 1, 0, 1, 11, 33])), first[-8:]
     missed = []
     for what, d in wrong.items():
         try:

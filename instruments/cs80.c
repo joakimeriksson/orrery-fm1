@@ -272,7 +272,7 @@ static void block_start(md_cs80_state_t *s)      /* what all the voices share */
     for(uint32_t i=0;i<MD_CS80_VOICES;i++)heard|=s->voice[i].active;
     knob_glide(&s->brill_now,s->patch.brill,s->smooth|(s->own && heard));
     knob_glide(&s->reso_now,s->patch.reso,s->smooth|(s->own && heard));
-    s->jumped=0;
+    s->jumped=0;s->heard=(uint8_t)heard;
     for(uint32_t i=0;s->own && i<8u;i++){        /* a click is 30/16 semitones: in some 40 ms, 1/8 at most at once */
         int32_t to=panel_knob(s,i),d=to-s->panel_now[i];
         s->panel_now[i]=heard && (d>=16 || d<=-16) ? s->panel_now[i]+d/16 : to;
@@ -558,11 +558,18 @@ MD_HOT static void sum_draw(md_cs80_state_t *s,int32_t *x,int32_t *out,uint32_t 
     if(mode==CHORUS_FLANGE){base=66*256;swing=(depth*13568)>>15;trem=0;speed=(speed*3u)>>2;}
     uint32_t step=LFO_INC[speed]*8u/CTL,at=s->at;
     int32_t lf=sine_i(ph);
-    swing>>=8;
+    swing=(swing>>8)*256;
+    /* a player's sound: the depth goes to where its knob is, for a delay that jumps is a click. A sound as made is there */
+    int32_t far=swing-s->swing_now,by=far/2048;
+    if(by>-2 && by<2)by=far<0 ? -2 : 2;
+    if(!s->own || !s->heard || s->swing_mode!=mode || (far<0 ? -far : far)<=(int32_t)n*2){s->swing_now=swing;by=0;}
+    s->swing_mode=(uint8_t)mode;
+    swing=s->swing_now;
     for(i=0;i<n;i++){
         if(!((at+i)&7u)){ph+=step;lf=sine_i(ph);}
         s->line[w&(MD_CS80_CHORUS-1u)]=(int16_t)clamp(x[i]+(mode==CHORUS_FLANGE ? mulq15(fb,20000) : 0),-32767,32767);
-        int32_t move=(swing*lf)>>7,d=base+move,y,l,r;
+        int32_t move=((swing>>4)*lf)>>11,d=base+move,y,l,r;
+        swing+=by;
         uint32_t back=w-(uint32_t)(d>>8);
         l=s->line[back&(MD_CS80_CHORUS-1u)];l+=((s->line[(back-1u)&(MD_CS80_CHORUS-1u)]-l)*(d&255))>>8;
         d=base-move;back=w-(uint32_t)(d>>8);
@@ -573,7 +580,7 @@ MD_HOT static void sum_draw(md_cs80_state_t *s,int32_t *x,int32_t *out,uint32_t 
         y=mulq15((x[i]+r)>>1,32767-mulq15(trem,(32767+lf)>>1));
         out[2u*i+1u]+=(soft_knee(y,16000)*level)>>12;
     }
-    s->chorus_w=w;s->chorus_phase=ph;s->chorus_fb=fb;
+    s->swing_now=swing;s->chorus_w=w;s->chorus_phase=ph;s->chorus_fb=fb;
 }
 static void render(void *state,int32_t *out,uint32_t frames)
 {

@@ -93,4 +93,69 @@ static void hand_steps(const hb_host_t *host)
         all_off(); blocks(20);
     }
 }
-static void patch_hand_test(const hb_host_t *host) { smk = 0; hand_held(host); hand_compare(host); hand_parts(host); hand_level(host); hand_steps(host); bass_bank(host); }
+static uint32_t knob_of(uint32_t id) { uint32_t k = 0; row_with(id); while (patch_knob(k)->id != id || patch_knob(k)->kind != P_FIELD) k++; return HB_EV_ENC | (HB_ENC_KNOB1 + k); }
+/* ---- what the second review found (PR #30, after it was merged) */
+static void hand_wave_level(const hb_host_t *host)   /* SEQ's fader is the wave bass's too, all of its way */
+{
+    static const uint8_t TO[6] = {150, 100, 50, 10, 200, 60};
+    bass_bank(host); scene_load(7); blocks(3); patch_open(PART_SEQ); enc(HB_ENC_PRESETS, 100); assert(patch_wave()); blocks(4);
+    press_btn(HB_BTN_PLAY); blocks(4); press_btn(HB_BTN_SEQ); press_btn(HB_BTN_SEQ); blocks(4000);
+    int64_t loud = 0;
+    for (uint32_t i = 0; i < 6u; i++) {
+        level_to(&FADER[C_SEQ], TO[i]); int32_t was = wave_state.v[MD_WAVE_LEVEL - 1]; blocks(1); int32_t d = wave_state.v[MD_WAVE_LEVEL - 1] - was; assert(d >= -2 && d <= 2); blocks(400);
+        assert(wave_state.v[MD_WAVE_LEVEL - 1] == line_state.level && line_state.level == glide_to[G_LINE]);
+        if (i == 1u) loud = line_power(5512); if (i == 3u) assert(line_power(5512) * 20 < loud);
+    }
+    all_off(); blocks(4);
+}
+static void hand_two_knobs(const hb_host_t *host)    /* two of the lead's knobs between two blocks, either first: both are heard */
+{
+    static const uint8_t ID[5] = {F_BRILL, F_RESO, F_GLIDE, F_VIBRATO, F_BODY};
+    for (uint32_t i = 0; i < 5u; i++) for (uint32_t w = 0; w < 3u; w++) {
+        bass_bank(host); scene_load(7); blocks(3); patch_open(PART_LEAD);
+        if (w == 2u) { field_to(11, off_by(PART_LEAD, 11, 2)); patch_open(PART_LEAD); }
+        uint32_t lp = knob_of(11); patch_open(PART_LEAD); uint32_t own = knob_of(ID[i]), row = patch_row; blocks(2);
+        int32_t by = part_get(PART_LEAD, ID[i]) < 60u ? 4 : -4, back = part_get(PART_LEAD, 11) < 60u ? 1 : -1;
+        if (w == 1u) ui(own, by);
+        patch_row = 2; ui(lp, w == 2u ? -back : back);          /* (w 2: the last edit back to the sound as made) */
+        patch_row = row; if (w != 1u) ui(own, by);
+        patch_heard();
+        const uint8_t *e = (const uint8_t *)&cs_state.patch;
+        assert((ID[i] == F_BODY ? cs_state.body : e[ID[i]]) == part_get(PART_LEAD, ID[i]) && e[11] == part_get(PART_LEAD, 11));
+    }
+}
+static void hand_away_and_back(const hb_host_t *host)
+{
+    /* HELD: a click away and back, and it is still its own */
+    bass_bank(host); scene_load(0); blocks(3); patch_open(PART_HELD); uint32_t was = part_sound(PART_HELD), to = off_by(PART_HELD, 11, 20); field_to(11, to);
+    enc(HB_ENC_PRESETS, 1); assert(!part_slot(PART_HELD)); enc(HB_ENC_PRESETS, -1); patch_open(PART_SEQ); enc(HB_ENC_PRESETS, 1); patch_heard();
+    assert(part_sound(PART_HELD) == was && drone_state.patch.ch[0].lp_cut == to);
+    /* the lead: with what its own pages turn, saved too */
+    static const uint8_t ID[5] = {F_BRILL, F_RESO, F_GLIDE, F_VIBRATO, F_BODY}; uint8_t v[5];
+    for (uint32_t other = 0; other < 2u; other++) {
+        bass_bank(host); scene_load(7); blocks(3); if (other) { patch_open(PART_LEAD); field_to(11, off_by(PART_LEAD, 11, 20)); }
+        for (uint32_t i = 0; i < 5u; i++) { patch_open(PART_LEAD); field_to(ID[i], off_by(PART_LEAD, ID[i], 8)); v[i] = (uint8_t)part_get(PART_LEAD, ID[i]); }
+        patch_open(PART_LEAD); enc(HB_ENC_PRESETS, 1); patch_heard(); press_btn(HB_BTN_SAVE); f_rec_n = 0; restart(host); scene_load(7); patch_open(PART_LEAD); enc(HB_ENC_PRESETS, -1);
+        for (uint32_t i = 0; i < 5u; i++) assert(part_get(PART_LEAD, ID[i]) == v[i]);
+        patch_heard(); assert(cs_state.patch.brill == v[0] && cs_state.body == v[4]);
+    }
+    /* turned on PLAY only, a sound is as made when it comes back, as before there was a PATCH */
+    bass_bank(host); scene_load(7); blocks(3); page = PG_PLAY; uint32_t b = part_get(PART_LEAD, F_BRILL); cs_param(MD_CS80_BRILLIANCE, (int32_t)off_by(PART_LEAD, F_BRILL, 8));
+    enc(HB_ENC_PRESETS, 1); enc(HB_ENC_PRESETS, -1); assert(part_get(PART_LEAD, F_BRILL) == b && !now_p.s[PART_LEAD].on); patch_heard();
+    /* the CS-80's strings under a string machine: another machine leaves them; one of the CS-80's own is a new choice */
+    uint32_t seen = 0;
+    for (uint32_t n = 0; n < SCENE_N && !seen; n++) {
+        if (n == SONG || n == UPLOAD || n == NIGHT_FALL || SCENES[n].v[K_SOUND] + 1u >= ENS_N_PRESETS) continue;
+        seen = 1; bass_bank(host); scene_load(n); blocks(3); patch_open(PART_STR); enc(HB_ENC_PRESETS, 3); uint32_t p = now_p.pick[PART_STR]; field_to(11, off_by(PART_STR, 11, 20)); assert(p);
+        turn(HB_BTN_ENV, 1, 1); patch_heard(); assert(now_p.pick[PART_STR] == p && part_slot(PART_STR)); turn(HB_BTN_ENV, 1, 100); assert(!now_p.pick[PART_STR]); patch_heard();
+    }
+    assert(seen);
+}
+static void hand_listening(const hb_host_t *host)    /* while REC plays the first one */
+{
+    bass_bank(host); scene_load(7); blocks(3); patch_open(PART_LEAD); field_to(11, off_by(PART_LEAD, 11, 20)); press_btn(HB_BTN_REC);
+    uint32_t to = (part_sound(PART_LEAD) + 4u) % 60u; midi(0xC0, to, 0); blocks(2); press_btn(HB_BTN_SAVE); assert(part_sound(PART_LEAD) == to && !unsaved()); patch_heard();
+    bass_bank(host); scene_load(7); blocks(3); patch_open(PART_LEAD); field_to(F_BRILL, off_by(PART_LEAD, F_BRILL, 7)); uint32_t b = part_get(PART_LEAD, F_BRILL);
+    samples += 44100 * 3; draw(0); press_btn(HB_BTN_REC); assert(part_get(PART_LEAD, F_BRILL) != b); samples += 44100 * 3; draw(0); restart(host); assert(part_get(PART_LEAD, F_BRILL) == b);
+}
+static void patch_hand_test(const hb_host_t *host) { smk = 0; hand_wave_level(host); hand_two_knobs(host); hand_away_and_back(host); hand_listening(host); hand_held(host); hand_compare(host); hand_parts(host); hand_level(host); hand_steps(host); bass_bank(host); }

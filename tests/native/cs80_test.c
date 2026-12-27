@@ -336,6 +336,40 @@ static int the_panel_glides(void)
     }
     return 0;
 }
+/* the chorus' and the flanger's DEPTH under a held note: the first frame after a click is where it would have been */
+static int the_chorus_does_not_click(void)
+{
+    static md_cs80_state_t with;
+    static int32_t a[2 * MD_CS80_BLOCK], b[2 * MD_CS80_BLOCK];
+    int32_t worst = 0, swung = 0;
+    for (uint32_t sound = 0; sound < MD_CS80_SOUNDS; sound++) {
+        md_cs80_sound_t t;
+        int32_t peak = 1, step = 0;
+        md_cs80_sound(sound, &t);
+        if (t.patch.cho_mode != 1 && t.patch.cho_mode != 3) continue;
+        CHECK(!fresh(&inst, &state, sound));
+        md_cs80_sound_set(&state, &t);
+        CHECK(send(&inst, on(1, 69, 100)) == MD_OK);
+        run(&inst, 300);
+        t.patch.cho_depth = (uint8_t)(t.patch.cho_depth > 120 ? t.patch.cho_depth - 2 : t.patch.cho_depth + 2);
+        for (uint32_t i = 0; i < 100u; i++) {
+            run(&inst, 5);
+            with = state; md_cs80_sound_set(&with, &t);
+            md_cs80_state_t *plain = &state; static md_cs80_state_t copy; copy = *plain;
+            memset(a, 0, sizeof a); memset(b, 0, sizeof b);
+            MD_CS80.render_add(&copy, a, MD_CS80_BLOCK); MD_CS80.render_add(&with, b, MD_CS80_BLOCK);
+            for (uint32_t k = 0; k < 2u * MD_CS80_BLOCK; k++) if (abs(a[k]) > peak) peak = abs(a[k]);
+            if (abs(b[0] - a[0]) > step) step = abs(b[0] - a[0]);
+        }
+        if (step * 1000 / peak > worst) worst = step * 1000 / peak;
+        md_cs80_sound_set(&state, &t); run(&inst, 1);
+        int32_t from = state.swing_now; run(&inst, 200); swung += from != state.swing_now;
+        with = state; run(&inst, 1); CHECK(with.swing_now == state.swing_now && !(state.swing_now & 255));   /* it is there */
+    }
+    printf("  DEPTH, a click: at most %d/1000 of the note at once, %d sounds glided\n", worst, swung);
+    CHECK(worst < 20 && swung > 20);
+    return 0;
+}
 /* events between a block's edges, and the frames asked for in any spans: the same samples */
 static int spans(void)
 {
@@ -454,6 +488,7 @@ int main(void)
     RUN(hands_and_the_curve);
     RUN(the_steps_are_gone);
     RUN(the_panel_glides);
+    RUN(the_chorus_does_not_click);
     RUN(spans);
     RUN(voices_and_silence);
     RUN(ribbon_and_glide);

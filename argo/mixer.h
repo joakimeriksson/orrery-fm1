@@ -62,5 +62,6 @@ static void glides_move(void)
         e.data.param.id = i == G_PAD ? MD_ENSEMBLE_LEVEL : MD_CS80_LEVEL;
         glide_at[i] = (int16_t)(e.data.param.value = v < to - 2 ? v + 2 : v > to + 2 ? v - 2 : to);
         (void)md_instrument_event(at[i], &e);
+        if (i == G_LINE) (void)md_instrument_event(&wave, &e);   /* (one fader has both, as in give()) */
     }
 }
