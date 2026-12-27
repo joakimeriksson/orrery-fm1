@@ -215,7 +215,14 @@ ones, SAVE, a power cycle; FM-1 image, for the SMK-37 has no MIDI jack).
 | editing under a held key, then LAST FLIGHT in FULL with the wave bass (SMK-37, 360 MHz) | 36.7 %, second core 31.5 % |
 | overruns, all runs | 0 |
 
-Module file 143956 B (14 KB more, 16 KB of it tables less what was saved), module RAM 158224 B of 272 KiB, RAM code 13332 of 16324 B. By the 1.3 to 1.5 of
+Module file 144444 B (15 KB more, 16 KB of it tables less what was saved), module RAM 158944 B of 272 KiB, RAM code 13332 of 16324 B. By the 1.3 to 1.5 of
 before, expect up to 98 % on hardware for that heaviest song: an estimate. **Not on hardware.**
 
-Checks: argo_native.py (argo_patch.h), tests/native/wave_bass_test.c, argo_patch_emu.py (SMK-37: the page, SAVE, a power cycle), and those above.
+After the review of PR #30 (tests/integration/argo_patch_hand.h; each failed on ea42461):
+- An edited sound's filters, BRILL and RESO glide in the engine (`panel_now`, 1/16 of the way a block): a click of LP or HP was 1.88 semitones at once, now 0.13. Only after
+  `md_cs80_sound_set`; a sound as made jumps as ever, sample for sample. SOUND and the edits in one block go on from what was heard (`panel_was`).
+- HELD's first edit pins its sound (`pick`) where the scene gives it SEQ's. REC only listens: `patch_yours()` puts the player's own back before SAVE, a part, a page, a scene or an
+  upload; call it before anything new that changes `kept.now` or `now_p`. "As you found it" is kept for each part. LEVEL and OPEN are not in the lead's undo.
+- An ARGO without PATCH makes a scene with WAVE BASS (K_LOW 120) new again, all of it: `take_ok` there refuses the number.
+
+Checks: argo_native.py (argo_patch.h, argo_patch_hand.h), tests/native/wave_bass_test.c, argo_patch_emu.py (SMK-37: the page, SAVE, a power cycle), and those above.

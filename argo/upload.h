@@ -35,6 +35,7 @@ static int up_take(void)
     mix_old(&t, UPLOAD);                         /* (its file has the levels of before the mix) */
     if (!take_ok(&t, UPLOAD) || panel_get(f + UP_SIZE, f + up_size, &p) != f + up_size) return 2;
     for (uint32_t i = 0; i < UP_NAME; i++) up_name[i] = (char)f[8 + i];
+    patch_yours();
     if (kept.now.v[K_SCENE] == UPLOAD) { kept.now = t; now_p = p; } else { mine[UPLOAD] = t; mine_p[UPLOAD] = p; }
     came = t; came_p = p; came_new = 1;
     scene_load(UPLOAD);
@@ -46,6 +47,7 @@ static int up_song(void)                         /* all of it is here: checked, 
 {
     uint32_t spare = song_next ^ 1u;
     if (!song_good(&songs[spare], up_size)) return 2;
+    patch_yours();
     accompany = 0;
     song_part = 0;
     FENCE();

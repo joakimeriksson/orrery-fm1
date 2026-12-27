@@ -69,7 +69,7 @@ PATCH_FN static int take_ok(const take_t *t, uint32_t n)  /* every value one its
     }
     return 1;
 }
-static void patch_scene(void);
+static void patch_scene(void), patch_yours(void);
 static int song_kept(void) { return store_song == (songs[song_next].size ? songs[song_next].sum : 0); }
 static int unsaved(void)
 {
@@ -148,6 +148,7 @@ static void store_load(void)
 }
 static void save_all(void)
 {
+    patch_yours();
     const song_t *s = song_ui();
     uint32_t size = SCENES_END + (s ? s->size : 0), edits;
     mine[kept.now.v[K_SCENE]] = kept.now; mine_p[kept.now.v[K_SCENE]] = now_p;
@@ -197,6 +198,7 @@ static void take_send(void)                      /* kept.now to everything it mo
 /* SEL held, SAVE: this scene as saved; as it already is that, as it was made. A song or a piece that SAVE has not had: as it came */
 static void scene_back(void)
 {
+    patch_yours();
     uint32_t n = kept.now.v[K_SCENE], came_only = (n == UPLOAD && came_new) || (n == SONG && !song_kept());
     take_t first = n == UPLOAD && came_new ? came : original(n), saved = came_only ? first : store.s[n];
     panel_t first_p = n == UPLOAD && came_new ? came_p : original_p(n), saved_p = came_only ? first_p : store_p[n];

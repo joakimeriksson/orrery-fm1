@@ -410,6 +410,7 @@ static void upload_test(const hb_host_t *host, const char *path)
 static void upload_again(const char *path);
 #include "argo_song.h"
 #include "argo_patch.h"
+#include "argo_patch_hand.h"
 static void upload_again(const char *path) { uint8_t f[UP_SIZE]; FILE *in = fopen(path, "rb"); assert(in && fread(f, 1, sizeof f, in) == UP_SIZE); fclose(in); assert(!send_piece(f, UP_SIZE, 64)); blocks(2); }
 int main(void)
 {
@@ -548,5 +549,6 @@ int main(void)
     song_odd_test(&host, getenv("ARGO_ODD"), getenv("ARGO_PIECE"));
     patch_test(&host);
     patch_song_test(&host, getenv("ARGO_ODD"));
+    patch_hand_test(&host);
     return 0;
 }

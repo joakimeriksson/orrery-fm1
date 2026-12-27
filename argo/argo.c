@@ -868,6 +868,7 @@ static uint32_t fader_caught;                    /* a bit a fader */
 #include "patch_ui.h"
 static void scene_load(uint32_t n)
 {
+    patch_yours();
     mine[kept.now.v[K_SCENE]] = kept.now; mine_p[kept.now.v[K_SCENE]] = now_p;
     kept.now = mine[n]; now_p = mine_p[n];
     falling = 0;
@@ -981,6 +982,7 @@ PATCH_FN static void ui(uint32_t ev, int32_t arg)
 {
     uint32_t id = HB_EV_ID(ev);
     (void)song_running();
+    if (page != PG_PATCH) patch_yours();         /* (before another page's knob turns what it would put back) */
     switch (HB_EV_KIND(ev)) {
     case HB_EV_KEY_DOWN:
         if (id >= 27u) return;

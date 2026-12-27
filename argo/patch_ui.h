@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* PATCH: the CS-80's whole panel for one of the scene's four parts, as STUDIO's sound pages have it: SELECT chooses the row,
  * the four knobs turn it, PRESETS the sound to start from, ALGORITHM the part. The keys play the part. REC: the sound as it was when the
- * page was opened, and back; SEL + REC undoes, SEL + ARP takes every edit away. The scene keeps it, as any value (memory.h). */
+ * page was opened, and back (to listen: whatever is done next but a turn of a knob is done to the player's own); SEL + REC undoes, SEL + ARP takes every edit away. The scene keeps it, as any value (memory.h). */
 typedef struct { uint8_t part, pick, low; slot_t slot; uint16_t own; uint8_t cs[MD_CS80_SETTINGS_BYTES]; } mark_t;   /* one part, whole */
-static mark_t found, yours, undo_mark[8];          /* as the page found it; REC's other one; the undo */
+static mark_t found[PARTS], yours, undo_mark[8];   /* as the page found them; the player's own while REC plays that; the undo */
 static uint32_t patch_part, patch_row, comparing, back_n, back_w, gesture;
 static const char *const PART_NAME[PARTS] = {"LEAD", "SEQ", "HELD", "STR"};
 PATCH_FN static const char *low_name(uint32_t n) { return n == WAVE_BASS ? "WAVE BASS" : md_cs80_name(n); }
@@ -48,18 +48,29 @@ PATCH_FN static void mark_put(const mark_t *m)
     now_p.pick[m->part] = m->pick;
     now_p.s[m->part] = m->slot;
     if (m->part == PART_SEQ) kept.now.v[K_LOW] = m->low;
-    if (m->part == PART_LEAD) { kept.now.own = m->own; memcpy(kept.now.cs, m->cs, sizeof m->cs); }
+    if (m->part == PART_LEAD) for (uint32_t id = 1, other = m->cs[MD_CS80_SOUND - 1] != kept.now.cs[MD_CS80_SOUND - 1]; id <= MD_CS80_SETTINGS_BYTES; id++) {
+        if (id == MD_CS80_LEVEL || (id == MD_CS80_TOUCH_BRILL && !other)) continue;   /* (other pages': only a sound brings its OPEN) */
+        kept.now.own = (uint16_t)((kept.now.own & ~CS_BIT(id)) | (m->own & CS_BIT(id)));
+        kept.now.cs[id - 1u] = m->cs[id - 1u];
+    }
     part_refresh(m->part);
 }
 PATCH_FN static void patch_push(uint32_t id)              /* before a change. The same knob turned on is one */
 {
     if (id == gesture) return;
     gesture = id;
+    if (comparing) { undo_mark[back_w++ % 8u] = yours; if (back_n < 8u) back_n++; }   /* (undo has the player's own too) */
     comparing = 0;
     undo_mark[back_w++ % 8u] = mark_take(patch_part);
     if (back_n < 8u) back_n++;
 }
-static void patch_found(void) { found = mark_take(patch_part); comparing = gesture = 0; }   /* the page, a part or a scene comes up */
+PATCH_FN static void patch_yours(void)                    /* REC's listening ends: the player's own again. Before anything else is done with the scene */
+{
+    if (!comparing) return;
+    comparing = gesture = 0;
+    mark_put(&yours);
+}
+PATCH_FN static void patch_found(void) { for (uint32_t p = 0; p < PARTS; p++) found[p] = mark_take(p); comparing = gesture = 0; }   /* the page or a scene comes up */
 PATCH_FN static void patch_scene(void) { back_n = 0; patch_found(); if (patch_row >= patch_rows()) patch_row = 0; }
 PATCH_FN static const char *patch_silent(void)            /* why the part is not to be heard in the band, or 0 */
 {
@@ -71,9 +82,11 @@ PATCH_FN static const char *patch_silent(void)            /* why the part is not
 }
 PATCH_FN static void patch_part_to(int32_t by)
 {
+    patch_yours();
     patch_part = (patch_part + (uint32_t)(by + 4 * 64)) % PARTS;
     if (patch_row >= patch_rows()) patch_row = 0;
-    patch_found();
+    if (!by) patch_found();                      /* (the page opens) */
+    gesture = 0;
     if (patch_silent()) say_it(patch_silent()); else say = 0;
     drawn = ~0u;
 }
@@ -104,6 +117,10 @@ PATCH_FN static void patch_pick(int32_t clicks)           /* PRESETS: another so
     if (patch_row >= patch_rows()) patch_row = 0;
     drawn = ~0u;
 }
+PATCH_FN static void patch_let_go(void)                   /* nothing edited, and the scene's sound: no pick, so that it follows the scene again */
+{
+    if (!now_p.s[patch_part].on && now_p.pick[patch_part] == part_natural(patch_part) + 1u) now_p.pick[patch_part] = 0;
+}
 PATCH_FN static void patch_turn(const knob_t *k, int32_t clicks)
 {
     slot_t *s = &now_p.s[patch_part];
@@ -115,13 +132,20 @@ PATCH_FN static void patch_turn(const knob_t *k, int32_t clicks)
     drawn = ~0u;
     if (own) { cs_param(own, v); return; }
     if (!part_slot(patch_part)) { s->on = 1; s->base = (uint8_t)base; slot_base(base, s->v); }
+    if (patch_part == PART_HELD && !held_own() && !now_p.pick[PART_HELD]) now_p.pick[PART_HELD] = (uint8_t)(base + 1u);   /* its own from here, whatever SEQ gets */
     s->v[k->id] = (uint8_t)v;
     slot_tidy(s);
-    if (s->on) part_send(patch_part); else part_refresh(patch_part);
+    patch_let_go();
+    if (patch_wave()) part_send(patch_part);
+    else {                                       /* (also where it is the sound as made again: SOUND would jump there) */
+        stage(patch_part, patch_part);
+        if (audition) part_send(PART_LEAD);
+    }
     touch();
 }
 PATCH_FN static void patch_undo(void)
 {
+    patch_yours();
     if (!back_n) { say_it("NOTHING TO UNDO"); return; }
     mark_t m = undo_mark[--back_w % 8u];
     back_n--;
@@ -136,6 +160,7 @@ PATCH_FN static void patch_clear(void)
     patch_push(2000u);
     gesture = 0;
     memset(&now_p.s[patch_part], 0, sizeof(slot_t));
+    patch_let_go();
     if (patch_part == PART_LEAD) for (uint32_t i = 0; i < FIELDS; i++) {
         uint32_t own = lead_own(i);
         if (own) { kept.now.own &= (uint16_t)~CS_BIT(own); kept.now.cs[own - 1u] = 0; }
@@ -145,15 +170,15 @@ PATCH_FN static void patch_clear(void)
 }
 PATCH_FN static void patch_compare(void)
 {
-    if (!comparing) { yours = mark_take(patch_part); mark_put(&found); }
-    else mark_put(&yours);
-    comparing ^= 1u;
+    if (comparing) patch_yours();
+    else { yours = mark_take(patch_part); mark_put(&found[patch_part]); comparing = 1; }
     gesture = 0;
     if (patch_row >= patch_rows()) patch_row = 0;
     say_it(comparing ? "AS YOU FOUND IT" : "YOURS");
 }
 PATCH_FN static void patch_watch(void)                    /* every draw: on the page the keys have the part's sound, off it the lead's */
 {
+    if (page != PG_PATCH) patch_yours();
     uint32_t want = page == PG_PATCH && patch_part != PART_LEAD && !patch_wave() ? patch_part + 1u : 0;
     if (want == audition) return;
     audition = want;

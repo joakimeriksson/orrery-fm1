@@ -75,7 +75,7 @@ and **STR** (the CS-80's strings). ARGO starts on PLAY, so one press of EDIT (**
 | **SELECT** | K2 | the row: the marks under the picture |
 | **KNOB1 to 4** | K5 to K8 | the row's four values |
 | | **<** **>** | the same row of the other layer, I or II |
-| **REC** | SEQ REC | the sound as it was when you opened the page; again: yours |
+| **REC** | SEQ REC | the sound as it was when you opened the page; again: yours. SAVE, another part or another page: yours too |
 | **SEL** + **REC** | SCALE + SEQ REC | undo, up to eight steps |
 | **SEL** + **ARP** | SCALE + ARP | the sound as it was made |
 
@@ -101,10 +101,13 @@ go back to the first and your changes are there.
 
 - The page says so when a part is not heard in the scene: NO BASS LINE HERE, NO HELD BASS HERE, or ENV: RAISE FAT (the CS-80's strings are the
   layer FAT brings in under a string machine). The string machines themselves, GLASS SHIMMER among them, are as they were, on BACK.
-- BRILL, RESO, GLIDE, vibrato and BODY of the lead are the same values as on PLAY and TOUCH.
+- BRILL, RESO, GLIDE, vibrato and BODY of the lead are the same values as on PLAY and TOUCH. Undo and REC leave LEVEL and OPEN of those pages alone.
 - **FULL: NOT SAVED**: the edited sounds and a long song together are more than ARGO's space. Nothing was written: what you saved before is safe.
   Put some sounds back (SEL + ARP), or send a shorter song.
-- An ARGO without PATCH reads your scenes from such a bank, but not the edited sounds, nor the song if both are there.
+- In a scene whose held bass has no sound of its own, HELD plays SEQ's. Once you edit it, it keeps its sound whatever you pick for SEQ;
+  **SEL** + **ARP** on HELD gives that up again, if SEQ still has that sound.
+- An ARGO without PATCH reads your scenes from such a bank, but not the edited sounds, nor the song if both are there. A scene with WAVE BASS
+  it does not know: that whole scene is as it was made, its levels, tempo and chords too. Keep a backup before you go back to one.
 
 ### WAVE BASS
 

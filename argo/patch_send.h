@@ -2,10 +2,13 @@
 /* The scene's sounds (patch.h) on their way to the instruments. Main loop. */
 static panel_t now_p;                            /* the scene's in hand; kept.now's other half */
 static uint32_t audition;                        /* the keys play this part's sound (+ 1), not the lead's: the PATCH page */
+PATCH_FN static uint32_t held_own(void)                   /* the held bass's own sound in this scene; 0: it has SEQ's */
+{
+    return kept.now.v[K_SCENE] == SONG && songs[song_next].size ? songs[song_next].f[25] : SCENES[kept.now.v[K_SCENE]].held;
+}
 PATCH_FN static uint32_t part_natural(uint32_t part)      /* the sound the scene gives it */
 {
-    uint32_t held = SCENES[kept.now.v[K_SCENE]].held, low = kept.now.v[K_LOW], n = kept.now.v[K_SOUND];
-    if (kept.now.v[K_SCENE] == SONG && songs[song_next].size) held = songs[song_next].f[25];
+    uint32_t held = held_own(), low = kept.now.v[K_LOW], n = kept.now.v[K_SOUND];
     if (part == PART_LEAD) return kept.now.cs[MD_CS80_SOUND - 1];
     if (part == PART_SEQ) return low;
     if (part == PART_HELD) return held ? held : low < MD_CS80_SOUNDS ? low : SCENES[kept.now.v[K_SCENE]].low_sound;

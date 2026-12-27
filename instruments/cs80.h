@@ -73,6 +73,8 @@ typedef struct {
     int16_t air;
     uint32_t at, ages, noise, lfo_phase, pwm_phase[2], ring_phase, chorus_phase, chorus_w;
     int32_t brill_now, reso_now;        /* those two as they sound, 1/256 */
+    int32_t panel_now[8], panel_was[10];        /* the layers' HP, its resonance, LP and its, the same; what they (and the two above) were before SOUND */
+    uint8_t own, jumped;                /* the sound is a player's (md_cs80_sound_set): its filters glide. SOUND came in this block */
     int32_t bend256, ribbon256, ribbon_now, last256, lfo_random, ring_env, ring_inc, chorus_fb;
     int32_t lfo[MD_CS80_TICKS], pwm[2][MD_CS80_TICKS];
     md_cs80_filter_t tone;
@@ -83,7 +85,7 @@ typedef struct {
 extern const md_instrument_desc_t MD_CS80;
 const char *md_cs80_name(uint32_t sound);
 void md_cs80_sound(uint32_t sound, md_cs80_sound_t *to);        /* one of its sounds, to start from */
-/* A sound of the player's, in place of the picked one's panel until SOUND is set again: what sounds goes on in it. Audio
- * context, between two renders. Every value is one CS-1's panel can have (feet 0..5, wave 0..2, LFO 0..5, chorus 0..3, reach 0..24, the rest 0..127). */
+/* A sound of the player's, in place of the picked one's panel until SOUND is set again: what sounds goes on in it. Its filters
+ * glide there from where they are, so that a knob's click is no step. Audio context, between two renders. Every value is one CS-1's panel can have (feet 0..5, wave 0..2, LFO 0..5, chorus 0..3, reach 0..24, the rest 0..127). */
 void md_cs80_sound_set(md_cs80_state_t *s, const md_cs80_sound_t *from);
 #endif

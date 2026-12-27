@@ -63,9 +63,11 @@ def refusals():
              "a track's name": put("tracks", "drums", value=["back"]), "a shape's name": put("shape", "bass", value=1),
              "a table's name": put("chrods", value=[]), "a level's name": put("levels", "strings", value=1),
              "a loudness over 1": put("bells", value=[[4, [[74, 1.5, .1, 70]]]]), "six keys": put("chords", value=[[4, [40, 45, 50, 55, 60, 65]]]),
+             "a sound's name": put("held", value="WAVE BASS"), "a lead's name": put("lead", value="BLADE LED"), "the strings' name": put("strings", value="STRINGS"),
+             "a sound's number": put("held", value=200), "true for a sound": put("held", value=True),
              **{f"patches {i}": put("patches", value=p) for i, p in enumerate((
                  {"bass": {}}, {"lead": {"LPF": 3}}, {"lead": {"LP": 3}}, {"lead": {"I": {"BRILL": 3}}}, {"lead": {"I": {"LP": 128}}}, {"lead": {"DETUNE": 64}},
-                 {"lead": {"I": {"WAVE": 1}}}, {"lead": {"from": "BRASS 1"}}, {"strings": {"I": {"LP": 4}}}, {"seq": {"BRIGHT": 3}}))}}
+                 {"lead": {"I": {"WAVE": 1}}}, {"lead": {"from": "BRASS 1"}}, {"strings": {"I": {"LP": 4}}}, {"seq": {"BRIGHT": 3}}, {"strings": {"from": "CS STRNG"}}, {"lead": {"BRILL": True}}))}}
     missed = []
     for what, d in wrong.items():
         try:
@@ -73,8 +75,10 @@ def refusals():
             missed.append(what)
         except SystemExit:
             pass
+        except Exception as e:
+            missed.append(f"{what} ({type(e).__name__})")
     assert not missed, "argo_piece.py took without a word: " + ", ".join(missed)
-    argo_piece.song(harbour)
+    assert argo_piece.song(dict(harbour, comment="to himself")) == argo_piece.song(harbour)
 
 
 if __name__ == "__main__":
