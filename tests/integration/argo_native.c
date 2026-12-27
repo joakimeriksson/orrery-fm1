@@ -407,6 +407,7 @@ static void upload_test(const hb_host_t *host, const char *path)
     assert(!strcmp(scene_name(UPLOAD), "UPLOAD")); take_t o = original(UPLOAD); scene_load(UPLOAD); blocks(3); check_heard(UPLOAD, &o);
 }
 #include "argo_mix.h"
+static void upload_again(const char *path);
 #include "argo_song.h"
 static void upload_again(const char *path) { uint8_t f[UP_SIZE]; FILE *in = fopen(path, "rb"); assert(in && fread(f, 1, sizeof f, in) == UP_SIZE); fclose(in); assert(!send_piece(f, UP_SIZE, 64)); blocks(2); }
 int main(void)
@@ -543,5 +544,6 @@ int main(void)
     if (getenv("ARGO_PIECE")) upload_test(&host, getenv("ARGO_PIECE")); else assert(!"ARGO_PIECE");
     upload_again(getenv("ARGO_PIECE")); press_btn(HB_BTN_SAVE);
     song_test(&host, getenv("ARGO_SONG"));
+    song_odd_test(&host, getenv("ARGO_ODD"), getenv("ARGO_PIECE"));
     return 0;
 }

@@ -18,6 +18,8 @@ _Static_assert(SCENES_END + SONG_MAX <= HB_BANK_MAX, "the longest song fits behi
 static uint32_t store_song;                      /* the sum of the song SAVE wrote; 0 none */
 static uint32_t save_failed;
 static char up_name[UP_NAME];
+static take_t came;                              /* the piece as the computer sent it, until SAVE has it */
+static uint32_t came_new;
 static const char *scene_name(uint32_t n) { return n == UPLOAD && up_name[0] ? up_name : n == SONG && songs[song_next].size ? (const char *)songs[song_next].f + 12 : SCENES[n].name; }
 
 static void mix_old(take_t *t, uint32_t n) { for (uint32_t i = 0; i < MIXES; i++) t->mix[i] = mix_was(t, i, SCENES[n].held); }
@@ -59,10 +61,11 @@ static int take_ok(const take_t *t, uint32_t n)  /* every value one its knob cou
     }
     return 1;
 }
+static int song_kept(void) { return store_song == (songs[song_next].size ? songs[song_next].sum : 0); }
 static int unsaved(void)
 {
     uint32_t n = kept.now.v[K_SCENE];
-    if (save_failed || store_song != (songs[song_next].size ? songs[song_next].sum : 0) || !same(&kept.now, &store.s[n])) return 1;
+    if (save_failed || !song_kept() || !same(&kept.now, &store.s[n])) return 1;
     for (uint32_t i = 0; i < SCENE_N; i++) if (i != n && !same(&mine[i], &store.s[i])) return 1;
     for (uint32_t i = 0; i < UP_NAME; i++) if (up_name[i] != store.name[i]) return 1;
     return 0;
@@ -74,7 +77,7 @@ static void store_load(void)
     int got = -1;
     uint32_t scenes = 0, more = 0;
     for (uint32_t i = 0; i < UP_NAME; i++) store.name[i] = 0;
-    store_song = 0;
+    store_song = came_new = 0;
     if (HB_HOST_HAS(H, bank_load_n)) got = H->bank_load_n(1, &flash, sizeof flash);
     if (got >= 8 && w->magic == STORE_MAGIC && w->size && w->size <= sizeof(take_t) && w->count <= SCENE_N) scenes = 8u + (uint32_t)w->count * w->size;
     if (scenes && (uint32_t)got > scenes) more = (uint32_t)got - scenes;   /* the name, or the name and a song */
@@ -113,6 +116,7 @@ static void save_all(void)
         for (uint32_t i = 0; i < SCENE_N; i++) store.s[i] = mine[i];
         for (uint32_t i = 0; i < UP_NAME; i++) store.name[i] = up_name[i];
         store_song = s ? s->sum : 0;
+        came_new = 0;
     }
     H->log(save_failed ? "argo: the scenes were not saved" : "argo: scenes saved");
     say_it(save_failed ? "NOT SAVED" : "ALL SCENES SAVED");
@@ -139,13 +143,13 @@ static void take_send(void)                      /* kept.now to everything it mo
     touch();
     drawn = ~0u;
 }
-/* SEL held, SAVE: this scene as saved; as it already is that, as it was made */
+/* SEL held, SAVE: this scene as saved; as it already is that, as it was made. A song or a piece that SAVE has not had: as it came */
 static void scene_back(void)
 {
     uint32_t n = kept.now.v[K_SCENE];
-    take_t first = original(n);
-    if (same(&kept.now, &first) && same(&store.s[n], &first)) { say_it("AS IT WAS MADE"); return; }
-    if (!same(&kept.now, &store.s[n])) { kept.now = store.s[n]; say_it(same(&kept.now, &first) ? "AS IT WAS MADE" : "THE SAVED ONE"); }
+    take_t first = n == UPLOAD && came_new ? came : original(n), saved = (n == UPLOAD && came_new) || (n == SONG && !song_kept()) ? first : store.s[n];
+    if (same(&kept.now, &first) && same(&saved, &first)) { say_it("AS IT WAS MADE"); return; }
+    if (!same(&kept.now, &saved)) { kept.now = saved; say_it(same(&kept.now, &first) ? "AS IT WAS MADE" : "THE SAVED ONE"); }
     else { kept.now = first; say_it("AS IT WAS MADE"); }
     take_send();
 }

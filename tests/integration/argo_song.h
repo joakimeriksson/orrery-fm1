@@ -6,7 +6,7 @@ static void song_sum_to(uint8_t *f, uint32_t n) { uint32_t s = song_sum(f + 8, n
 static uint32_t song_read(const char *path, uint8_t *f) { FILE *in = fopen(path, "rb"); assert(in); uint32_t n = (uint32_t)fread(f, 1, SONG_MAX + 1, in); fclose(in); return n; }
 static uint32_t due(uint32_t from, uint32_t to)  /* the line's notes between two sixteenths, from the file itself */
 {
-    uint32_t n = 0; for (uint32_t t = from; t < to; t++) n += song_cell(0, t) > 1u; return n;
+    uint32_t n = 0; for (uint32_t t = from; t < to; t++) n += song_cell(song, 0, t) > 1u; return n;
 }
 static uint32_t blocks_of(uint32_t sixteenths) { return (uint32_t)((uint64_t)sixteenths * SONG_LONG / (uint32_t)tempo / 256u); }
 static uint32_t cs_gates(void) { return gates(&cs_state); }
@@ -51,7 +51,7 @@ static void song_test(const hb_host_t *host, const char *path)
         assert(song_strikes - strikes == k * round);
         while (song_at != (int32_t)a) blocks(1);
     }
-    assert(song_clicks - clicks == 4u && song_strikes - strikes == 4u * round + (song_cell(0, a) > 1u));
+    assert(song_clicks - clicks == 4u && song_strikes - strikes == 4u * round + (song_cell(song, 0, a) > 1u));
     /* another section while it plays: the count again, no note of the old one left, the lead held */
     press_btn(HB_BTN_LEFT); blocks(2); assert(song_part == 2 && song_show == 4 && !gates(&back_state) && !gates(&line_state) && cs_gates() == 1);
     for (int i = 0; i < 60; i++) { press_btn(i & 1 ? HB_BTN_LEFT : HB_BTN_RIGHT); if (i % 3 == 0) press_btn(HB_BTN_PLAY); if (i % 5 == 0) press_btn(HB_BTN_SEQ); blocks(i % 7); }
@@ -125,7 +125,7 @@ static void song_test(const hb_host_t *host, const char *path)
         taken++; press_btn(HB_BTN_PLAY); song_loop = 1; if ((i + k) % 4u == 0) { song_part = 1 + r % 4u; loop_ask++; }
         tempo = 180; blocks(120 + (int)(r >> 28) * 8); draw(1); assert(!lost);
     }
-    for (uint32_t m = 0; m < n; m += 7) { memcpy(g, f, n); if (m >= 12) { g[8] = (uint8_t)m; g[9] = (uint8_t)(m >> 8); song_sum_to(g, m); } assert(m == UP_SIZE || send_piece(g, m, 507)); }
+    for (uint32_t m = 0; m < n; m += 7) { memcpy(g, f, n); if (m >= 12) { g[8] = (uint8_t)m; g[9] = (uint8_t)(m >> 8); song_sum_to(g, m); } assert(send_piece(g, m, 507)); }
     printf("damaged songs: %u refused, %u played\n", refused, taken);
     all_off(); blocks(3);
 
@@ -146,4 +146,51 @@ static void song_test(const hb_host_t *host, const char *path)
     kept.now.v[K_BACK] = 40; press_btn(HB_BTN_SAVE); f_bank[SCENES_END + 200] ^= 1; f_rec_n = 0; restart(host); assert(!song_ui() && store.s[7].v[K_TEMPO] == SCENES[7].v[K_TEMPO] && !strcmp(scene_name(UPLOAD), "SILVER SKY"));
     printf("the bank: %u bytes of scenes, room for a song of %u\n", (unsigned)SCENES_END, (unsigned)SONG_MAX);
     all_off(); blocks(10); smk = 0;
+}
+
+/* odd songs (argo_songs.py): what a review of the first version found */
+static uint32_t song_bad;
+#define SONG_CHECK(ok, ...) do { if (!(ok)) { printf("WRONG: " __VA_ARGS__); puts(""); song_bad++; } } while (0)
+static uint32_t song_send(const char *dir, const char *name)
+{
+    char path[512]; (void)snprintf(path, sizeof path, "%s/%s.argo", dir, name);
+    uint32_t n = song_read(path, song_file); all_off(); blocks(30); int answer = send_piece(song_file, n, 200); blocks(3); say = 0;
+    return (uint32_t)answer;
+}
+static void song_play(uint32_t p, uint32_t loop) { all_off(); blocks(30); song_part = p; song_loop = loop; page = PG_PLAY; press_btn(HB_BTN_PLAY); say = 0; blocks(1); }
+static void song_odd_test(const hb_host_t *host, const char *dir, const char *piece)
+{
+    char was[16];
+    smk = 1; song_bad = 0;
+    /* the count is on the beat, four of it, whatever sixteenth the song or a section starts on; bars are the music's */
+    assert(!song_send(dir, "offbeat"));
+    for (uint32_t p = 0; p <= song->sections; p++) {
+        uint32_t clicks = 0, k = song_clicks; int32_t last = -1, last_at = -99; song_play(p, 0);
+        while (song_at < (int32_t)song_first + 20) {
+            if (song_clicks != k) { clicks++; k = song_clicks; last_at = song_at; SONG_CHECK((song_at + 64 - (int32_t)song->anchor) % 4 == 0, "part %u: a click off the beat, at %d", p, song_at); }
+            if (song_at != last && song_at >= (int32_t)song_first) {
+                last = song_at; uint32_t g = (uint32_t)song_at + 16u - song->anchor;
+                uint32_t bar = g / 16u - (p ? (song_first + 16u - song->anchor) / 16u - 1u : 0);
+                (void)snprintf(was, sizeof was, "%u.%u ", bar, g % 16u / 4u + 1u);
+                SONG_CHECK(!strncmp(hint_text(), was, strlen(was)), "part %u at %d: says %s, is %s", p, song_at, hint_text(), was);
+            }
+            blocks(1);
+        }
+        SONG_CHECK(clicks == 4 && last_at < (int32_t)song_first && last_at >= (int32_t)song_first - 4, "part %u: %u clicks, the last at %d", p, clicks, last_at);
+    }
+    /* a section that starts inside a held note of the line has it, and every time round */
+    song_play(2, 1);
+    for (int k = 0; k < 3; k++) { while (song_at != 43) blocks(1); SONG_CHECK(song_line_on && gates(&line_state) == 1, "round %d: no bass at the section's start", k); while (song_at != 74) blocks(1); }
+    all_off(); blocks(30); assert(!gates(&line_state));
+    /* SEL + SAVE with nothing saved: the song as it came, and the piece too; never another one's levels */
+    assert(!song_send(dir, "offbeat")); { take_t made = kept.now; level_to(&FADER[C_STR], 41); scene_back(); SONG_CHECK(same(&kept.now, &made), "back to tempo %d, not %d", kept.now.v[K_TEMPO], made.v[K_TEMPO]); }
+    upload_again(piece); { take_t came = kept.now; level_to(&FADER[C_STR], 41); scene_back(); SONG_CHECK(same(&kept.now, &came), "the piece not saved is gone"); scene_back(); SONG_CHECK(same(&kept.now, &came), "the piece not saved is gone the second time");
+      level_to(&FADER[C_STR], 41); take_t mine_t = kept.now; press_btn(HB_BTN_SAVE); level_to(&FADER[C_STR], 60); scene_back(); SONG_CHECK(same(&kept.now, &mine_t), "the piece saved is not what comes back"); }
+    /* STEPS and CHORDS are not a song's */
+    for (uint32_t p = PG_STEPS; p <= PG_CHORDS; p++) { scene_load(7); page = p; scene_load(SONG); blocks(2); SONG_CHECK(!EDITING, "%s stays open", PAGE_NAME[p]); }
+    /* a song of a piece's size is a song */
+    SONG_CHECK(!song_send(dir, "piece-sized") && kept.now.v[K_SCENE] == SONG && song->steps == 64, "a song of %u bytes refused", (unsigned)UP_SIZE);
+    /* the longest one: its last section, from its start, sixteenth by sixteenth like the whole */
+    assert(!song_send(dir, "long") && song->steps == 6000); song_play(2, 1); while (song_at != 5984) blocks(1); SONG_CHECK(song_line_on && !song_bed, "the long song's end: line %u, held %u, cell %u, part %u of %u", song_line_on, song_bed, song_cell(song, 0, 5984), song_part, song->sections);
+    all_off(); blocks(30); (void)host; assert(!song_bad); smk = 0;
 }

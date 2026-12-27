@@ -56,11 +56,14 @@ static const char *song_hint(void)               /* the bottom line: the count, 
     if (!at) return song_title(song_part);
     if (at < 16u) { (void)number(word(t, "COUNT  "), (int32_t)at); return t; }
     at -= 16u;
-    uint32_t from = song_part && song_part <= s->sections ? song_u16(s->sec + 10u * (song_part - 1u)) : 0;
-    at = at < from ? 0 : at - from;
-    p = word(number(p, (int32_t)(at / 16u) + 1), ".");
-    p = word(number(p, (int32_t)(at / 4u % 4u) + 1), "  ");
-    at += from;
+    /* bars as the music has them: what comes before the first bar line is bar 0; a section counts from its own first */
+    uint32_t grid = at + 16u - s->anchor, bar = grid / 16u;
+    if (song_part && song_part <= s->sections) {
+        uint32_t first = (song_u16(s->sec + 10u * (song_part - 1u)) + 16u - s->anchor) / 16u;
+        bar = bar < first ? 1u : bar - first + 1u;
+    }
+    p = word(number(p, (int32_t)bar), ".");
+    p = word(number(p, (int32_t)(grid % 16u / 4u) + 1), "  ");
     const uint8_t *c = 0;
     for (uint32_t i = 0; i < s->cues && song_u16(s->cue + 10u * i) <= at; i++) c = s->cue + 10u * i + 2u;
     if (at < s->entry) (void)number(word(p, "LEAD IN "), (int32_t)((s->entry - at + 15u) / 16u));

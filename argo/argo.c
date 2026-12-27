@@ -834,7 +834,7 @@ static void scene_load(uint32_t n)
     falling = 0;
     accompany = 0;
     if (n == NIGHT_FALL) { latch = 0; sustain_to(); }
-    if (n == SONG) { edit_end(); chord_off(); chord_new = fingers = 0; for (uint32_t i = 0; i < PLACES; i++) if (down[i] == 2u) down[i] = 0; }
+    if (n == SONG) { edit_end(); chord_off(); chord_new = fingers = 0; for (uint32_t i = 0; i < PLACES; i++) if (down[i] == 2u) down[i] = 0; if (EDITING) page = PG_BEAT; }
     else if (page == PG_SONG) page = PG_BEAT;
     part_first();
     say = 0;

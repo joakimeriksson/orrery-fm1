@@ -103,7 +103,8 @@ A rehearsal, on the SMK-37:
 1. Turn **K3** one click back from NIGHT RAIN: the song's name is on the screen.
 2. **<** and **>** choose WHOLE SONG or a section. HARBOUR has OPENING, PULSE, LEAD and LAST.
 3. **SEQ** chooses `ONCE` or `LOOP`: the section goes round without a break, and with no new count.
-4. **SEQ PLAY**: four clicks and `COUNT 4 3 2 1`, then bar and beat. Before the lead comes in the screen says in how many bars, and after
+4. **SEQ PLAY**: four clicks and `COUNT 4 3 2 1` on the music's beat, then bar and beat (what comes before the first bar line is
+   bar 0). Before the lead comes in the screen says in how many bars, and after
    that the song's own hints, if it has any.
 5. Lead on any key. **<** or **>** while it plays starts the other section, with its count. Your held notes go on.
 6. **FADER BANK**: MAIN for bass and strings, FX for BACKING under your lead.
@@ -112,6 +113,7 @@ A rehearsal, on the SMK-37:
 On the FM-1 the same are on **ARP** twice: PART, REPEAT, TEMPO, BACKING. TEMPO slows a song down to learn it.
 
 - ARGO keeps one song, of 5400 bytes at most. The next one takes its place. Until **SAVE** it is gone at power-off.
+- **SEL** + **SAVE** before the first SAVE brings a song, or a piece in UPLOAD, back as it came.
 - A file that breaks off or is damaged changes nothing: the song you have plays on.
 - An older ARGO does not read what this one has saved: keep a backup (`dock.py`) before you go back to one.
 

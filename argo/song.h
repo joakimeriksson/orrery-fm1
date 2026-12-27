@@ -30,6 +30,7 @@ typedef struct {
     uint32_t size, sum;                          /* size 0: none */
     uint32_t steps, anchor, entry, bars, sections, patterns, chords, drums, bells, slides, sweeps, reeds, cues;
     const uint8_t *sec, *pat, *track, *chord, *drum, *bell, *slide, *sweep, *reed, *cue;
+    uint8_t held_at[256], line_at[256];          /* at the start of the whole and of each section: the held bass's key, and the line's if a note of it goes on there */
 } song_t;
 static song_t songs[2];
 static volatile uint32_t song_next, song_now;    /* the slot to play, and the one the audio has */
@@ -58,6 +59,11 @@ static int song_name_ok(const uint8_t *p, uint32_t n)
     return p[0] != 0;
 }
 static int song_note(uint32_t k) { return k >= 24u && k <= 108u; }
+static uint32_t song_cell(const song_t *s, uint32_t track, uint32_t t)   /* what a track has at a sixteenth */
+{
+    uint32_t i = t + 16u - s->anchor, p = s->track[track * s->bars + (i >> 4)];
+    return p == 255u ? 0 : s->pat[16u * p + (i & 15u)];
+}
 static int song_pitch(uint32_t p) { return p >= 12u << 8 && p < 134u << 8; }
 static int song_open(song_t *s, uint32_t size)   /* 1: good, and its tables are found */
 {
@@ -133,6 +139,13 @@ static int song_open(song_t *s, uint32_t size)   /* 1: good, and its tables are 
 #undef TAKE
 #undef IN_ORDER
     if (p != end) return 0;
+    for (uint32_t t = 0, i = 0, held = 0, line_key = 0; t < s->steps; t++) {   /* once, here: the audio has no time to look back */
+        uint32_t h = song_cell(s, 1, t), l = song_cell(s, 0, t);
+        if (h) held = h == 1u ? 0 : h;
+        if (l != 1u) line_key = l;
+        if (!t) { s->held_at[0] = (uint8_t)held; s->line_at[0] = 0; }
+        if (i < s->sections && song_u16(s->sec + 10u * i) == t) { i++; s->held_at[i] = (uint8_t)held; s->line_at[i] = (uint8_t)(l == 1u ? line_key : 0); }
+    }
     s->sum = song_u32(f + 4);
     s->size = size;                              /* (its levels are looked at by song_good) */
     return 1;
@@ -141,8 +154,8 @@ static int song_open(song_t *s, uint32_t size)   /* 1: good, and its tables are 
 /* ---- the audio */
 static deck_t deck;
 static const song_t *song = &songs[0];
-static uint32_t song_on, song_seen, song_frac, song_first, song_last, song_line_on, song_bed, song_click, song_clicks;
-static int32_t song_at;                          /* its sixteenth; under song_first: the count */
+static uint32_t song_on, song_seen, song_frac, song_first, song_last, song_from, song_line_on, song_bed, song_click, song_clicks;
+static int32_t song_at;                          /* its sixteenth; under song_first: the count. song_from: the section it plays, 0 the whole */
 static const uint8_t *song_bell;                 /* the next one */
 static uint32_t song_bell_i, song_strikes;       /* strikes: the line's, counted for the tests */
 static uint8_t song_keys[5];
@@ -168,11 +181,6 @@ static void song_line_off(void)
     if (song_line_on) loop_note(TO_LINE, LINE_TOKEN, 0, 0);
     song_line_on = 0;
 }
-static uint32_t song_cell(uint32_t track, uint32_t t)   /* what a track has at a sixteenth */
-{
-    uint32_t i = t + 16u - song->anchor, p = song->track[track * song->bars + (i >> 4)];
-    return p == 255u ? 0 : song->pat[16u * p + (i & 15u)];
-}
 static void song_stop(void)                      /* the backing's notes end; the lead's, and what rings, do not */
 {
     song_chord(0); song_held(0); song_line_off();
@@ -186,22 +194,23 @@ static void song_restore(uint32_t t)
     uint32_t v = 0;
     for (uint32_t i = 0; i < song->chords && song_u16(song->chord + 7u * i) <= t; i++) q = song->chord + 7u * i + 2u;
     song_chord(q);
-    for (uint32_t i = t + 1u; i-- && !v;) v = song_cell(1, i);
-    song_held(v == 1u ? 0 : v);
-    v = 0;
+    song_held(song->held_at[song_from]);
+    song_line_off();
+    if (song->line_at[song_from]) { loop_note(TO_LINE, LINE_TOKEN, song->line_at[song_from], 84); song_line_on = 1; }
     for (uint32_t i = 0; i < song->reeds && song_u16(song->reed + 3u * i) <= t; i++) v = song->reed[3u * i + 2u];
     deck_reed(&deck, v ? song_key(v) : 0);
     song_bell = song->bell;
     for (song_bell_i = 0; song_bell_i < song->bells && (song_u16(song_bell) & 32767u) < t; song_bell_i++) song_bell += 4u + 5u * song_bell[3];
 }
+static uint32_t song_early(void) { return (song->anchor - song_first) & 3u; }   /* sixteenths from its start to the first beat: the count comes that much later */
 static void song_step(void)                      /* a sixteenth begins */
 {
     if (++song_at >= (int32_t)song_last) {
         if (!song_loop) { song_stop(); song_over = song_seen; return; }
         song_at = (int32_t)song_first;
     }
-    if (song_at < (int32_t)song_first) {         /* the count: four beats */
-        uint32_t left = song_first - (uint32_t)song_at;
+    if (song_at < (int32_t)song_first) {         /* the count: four beats, on the music's own */
+        uint32_t left = (uint32_t)((int32_t)(song_first + song_early()) - song_at);
         if (left % 4u == 0) { song_click = 2600u; song_clicks++; song_show = left / 4u; }
         return;
     }
@@ -210,18 +219,18 @@ static void song_step(void)                      /* a sixteenth begins */
     if (t == song_first) song_restore(t);
     else {
         for (uint32_t i = 0; i < song->chords; i++) { uint32_t a = song_u16(song->chord + 7u * i); if (a > t) break; if (a == t) song_chord(song->chord + 7u * i + 2u); }
-        if ((v = song_cell(1, t))) song_held(v == 1u ? 0 : v);
+        if ((v = song_cell(song, 1, t))) song_held(v == 1u ? 0 : v);
         for (uint32_t i = 0; i < song->reeds; i++) if (song_u16(song->reed + 3u * i) == t) deck_reed(&deck, song->reed[3u * i + 2u] ? song_key(song->reed[3u * i + 2u]) : 0);
     }
-    v = song_cell(0, t);
+    v = song_cell(song, 0, t);
     if (v != 1u) song_line_off();
     if (v > 1u) {
         loop_note(TO_LINE, LINE_TOKEN, v, (t + 16u - song->anchor) % 4u ? 84 : 100);
         song_line_on = 1; song_strikes++;
     }
-    holds = t + 1u < song_last && song_cell(0, t + 1u) == 1u;
-    if ((v = song_cell(2, t))) city_snare(&city, snare_at() * 380 * (int32_t)v / 100);
-    if ((v = song_cell(3, t))) { int32_t a = ticks_at() * 8 * (int32_t)v; city_tic(&city, a > 48000 ? 48000 : a); }
+    holds = t + 1u < song_last && song_cell(song, 0, t + 1u) == 1u;
+    if ((v = song_cell(song, 2, t))) city_snare(&city, snare_at() * 380 * (int32_t)v / 100);
+    if ((v = song_cell(song, 3, t))) { int32_t a = ticks_at() * 8 * (int32_t)v; city_tic(&city, a > 48000 ? 48000 : a); }
     for (uint32_t i = 0; i < song->drums; i++) {
         const uint8_t *q = song->drum + 4u * i;
         uint32_t a = song_u16(q);
@@ -294,7 +303,8 @@ static int song_move(uint32_t n)                 /* once a block, before the par
         if (p > song->sections) p = 0;
         song_first = p ? song_u16(song->sec + 10u * (p - 1u)) : 0;
         song_last = p && p < song->sections ? song_u16(song->sec + 10u * p) : song->steps;
-        song_at = (int32_t)song_first - 17;
+        song_from = p;
+        song_at = (int32_t)(song_first + song_early()) - 17;
         song_frac = SONG_LONG;
         song_on = 1; song_seen = loop_ask;
     }

@@ -4,13 +4,13 @@
  * SAVE keeps it, name and all. Nothing of it is used before the whole file is here and every value is one a knob could leave.
  *   0 "ARG1"  4 FNV-1a of what follows  8 name, zeros after it  20 the lead's sound  21 v[]  then line[][], then the chords */
 enum { UP_V = 21, UP_LINE = UP_V + K_KEPT, UP_CH = UP_LINE + LINES * STEPS, UP_SIZE = UP_CH + CHORDS * 5 };
-static uint8_t up_file[UP_SIZE], up_state;       /* 0 nothing, 1 it comes, 2 it is here */
-static uint32_t up_got, up_size;                 /* up_size: of what comes; more than a piece: a song */
-static uint8_t *up_to(void) { return up_size == UP_SIZE ? up_file : songs[song_next ^ 1u].f; }
+static uint8_t up_state;                         /* 0 nothing, 1 it comes, 2 it is here */
+static uint32_t up_got, up_size;                 /* up_size: of what comes */
+static uint8_t *up_to(void) { return songs[song_next ^ 1u].f; }   /* a piece too: its first four bytes say which it is, not its size */
 static uint32_t up_u32(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 static int up_take(void)
 {
-    const uint8_t *f = up_file;
+    const uint8_t *f = up_to();
     uint32_t sum = 2166136261u, end = 0;
     for (uint32_t i = 8; i < UP_SIZE; i++) sum = (sum ^ f[i]) * 16777619u;
     if (up_u32(f) != 0x31475241u || up_u32(f + 4) != sum) return 2;
@@ -33,6 +33,7 @@ static int up_take(void)
     if (!take_ok(&t, UPLOAD)) return 2;
     for (uint32_t i = 0; i < UP_NAME; i++) up_name[i] = (char)f[8 + i];
     if (kept.now.v[K_SCENE] == UPLOAD) kept.now = t; else mine[UPLOAD] = t;
+    came = t; came_new = 1;
     scene_load(UPLOAD);
     say_it("SAVE KEEPS IT");
     H->log("argo: a piece came");
@@ -60,8 +61,8 @@ static int data(const uint8_t *p, uint32_t n)    /* the main loop's */
         up_state = 0; up_got = 0;
         if (n != 9u) return 1;
         up_size = up_u32(p + 1);
-        if (up_size != UP_SIZE && (up_size < SONG_HEAD || up_size > SONG_MAX || song_now != song_next)) return 1;   /* (the slot is the audio's until it has changed over) */
-        if (up_size != UP_SIZE) songs[song_next ^ 1u].size = 0;
+        if (up_size < SONG_HEAD || up_size > SONG_MAX || song_now != song_next) return 1;   /* (the slot is the audio's until it has changed over) */
+        songs[song_next ^ 1u].size = 0;
         up_state = 1;
         return 0;
     }
@@ -76,7 +77,7 @@ static int data(const uint8_t *p, uint32_t n)    /* the main loop's */
     if (p[0] != HB_FILE_END) return 1;
     if (up_state == 2u) return 0;
     if (up_state != 1u || up_got != up_size) return 1;
-    int bad = up_size == UP_SIZE ? up_take() : up_song();
+    int bad = up_size == UP_SIZE && up_to()[3] == '1' ? up_take() : up_song();
     up_state = bad ? 0 : 2;
     return bad;
 }

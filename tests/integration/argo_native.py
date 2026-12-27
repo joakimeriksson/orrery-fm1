@@ -19,7 +19,11 @@ sources = ['tests/integration/argo_native.c', 'instruments/cs80.c', 'instruments
 subprocess.run(['cc', '-std=c11', '-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
                 '-idirafter', dock / 'firmware/dock', '-I.', '-Iengines', '-Itests/integration', '-idirafter', 'module', *sources, '-o', out],
                cwd=ROOT, check=True)
-pieces = {}
+import argo_songs  # noqa: E402
+odd = ROOT / 'build/argo/test'
+argo_songs.make(odd)
+argo_songs.refusals()
+pieces = {'ARGO_ODD': str(odd)}
 for var, name in (('ARGO_PIECE', 'silver-sky'), ('ARGO_SONG', 'slow-harbour')):
     pieces[var] = str(ROOT / f'build/argo/pieces/{name}.argo')
     subprocess.run([sys.executable, 'tools/argo_piece.py', f'argo/pieces/{name}.json', pieces[var]], cwd=ROOT, check=True)

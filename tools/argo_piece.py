@@ -15,7 +15,24 @@ def names(path, pattern):
 
 
 MIX = ["SEQ", "TICK", "ROLLS", "BELLS", "REEDS", "BACKING"]                   # argo/mixer.h's MIX_ order
+SHAPE = ["strings_open", "bass_open", "bass_gain", "held_gain"]
+TRACKS = ["bass", "held", "snare", "tick"]
+SONG_KEYS = ["name", "lead", "bass", "held", "strings", "levels", "mix", "shape", "steps", "anchor", "entry", "sections", "patterns",
+             "tracks", "chords", "drums", "bells", "slides", "sweeps", "reeds", "cues"]
 SONG_MAX = 5400
+
+
+def known(where, d, names):
+    """A name that means nothing would be left out without a word."""
+    for k in d:
+        if k not in names:
+            raise SystemExit(f"{where}: there is no {k}; there are {', '.join(names)}")
+
+
+def text(s, n):
+    if not 0 < len(s) <= n:
+        raise SystemExit(f"{s!r}: 1 to {n} characters")
+    return s.upper().encode("ascii").ljust(n, b"\0")
 
 
 def values(d):
@@ -27,6 +44,7 @@ def values(d):
     strings = names("engines/ens_engine.c", r'^\s*\{"([^"]+)", \{')
     pick = lambda x, among: x if isinstance(x, int) else among.index(x)
     v = [0] * len(keys)
+    known("levels", d["levels"], [k.lower() for k in keys if k not in ("SOUND", "LOW")])
     for k, x in d["levels"].items():
         v[keys.index(k.upper())] = x
     v[keys.index("SOUND")], v[keys.index("LOW")] = pick(d["strings"], strings), pick(d["bass"], sounds)
@@ -42,6 +60,8 @@ def summed(magic, body):
 
 def loud(x):
     """0 to 1 as a byte: 1/24 octave a step under 255."""
+    if not 0 <= x <= 1:
+        raise SystemExit(f"{x}: a loudness is 0 to 1, a decay 0 to 4096")
     return 0 if x <= 0 else max(1, min(255, round(255 + 24 * math.log2(x))))
 
 
@@ -58,11 +78,14 @@ def when(at):
 def song(d):
     """Lists in any order; every part of a song but its sections, levels and sounds may be left out. A time: sixteenths from the start."""
     v, sound = values(d)
-    text = lambda s, n: s.upper().encode("ascii")[:n].ljust(n, b"\0")
+    known("the song", d, SONG_KEYS)
+    known("mix", d.get("mix", {}), MIX)
+    known("shape", d.get("shape", {}), SHAPE)
+    known("tracks", d.get("tracks", {}), TRACKS)
     steps, anchor, by_time = d["steps"], d.get("anchor", 0), lambda x: sorted(x, key=lambda e: e[0])
     bars = ((steps + 15 - anchor) >> 4) + 1
     pats, tables = [], b""
-    for track in ("bass", "held", "snare", "tick"):     # a list of bars: a pattern's name, or 0
+    for track in TRACKS:     # a list of bars: a pattern's name, or 0
         row = d.get("tracks", {}).get(track, [])
         if len(row) > bars:
             raise SystemExit(f"{track}: {len(row)} bars in a song of {bars}")
@@ -82,6 +105,8 @@ def song(d):
             raise SystemExit(f"{what}: one is outside the song's {steps} sixteenths")
     tables = b"".join(pats) + tables
     for at, keys, *lead in chords:                      # the third: the keys that carry it
+        if len(keys) > 5:
+            raise SystemExit(f"chord at {at}: {len(keys)} keys, five at most")
         keys = [k + 128 * (k in (lead[0] if lead else [])) for k in keys]
         tables += struct.pack("<H5B", at, *keys, *[0] * (5 - len(keys)))
     for at, key, hard, *roll in drums:
@@ -103,7 +128,7 @@ def song(d):
     sections = b"".join(struct.pack("<H", at) + text(s, 8) for s, at in d["sections"])
     mix, shape = d.get("mix", {}), d.get("shape", {})
     head = text(d["name"], 11) + b"\0" + bytes([sound(d["lead"]), sound(d["held"])]) + bytes(v) + bytes(mix.get(k, 100 if k == "BACKING" else 0) for k in MIX)
-    head += bytes(shape.get(k, 64) for k in ("strings_open", "bass_open", "bass_gain", "held_gain")) + struct.pack("<HBH", steps, anchor, d.get("entry", 0))
+    head += bytes(shape.get(k, 64) for k in SHAPE) + struct.pack("<HBH", steps, anchor, d.get("entry", 0))
     head += struct.pack("<BBHHHBBBB", len(d["sections"]), len(pats), len(chords), len(drums), len(bells), len(slides), len(sweeps), len(reeds), len(cues))
     size = 12 + len(head) + len(sections) + len(tables)
     if size > SONG_MAX:

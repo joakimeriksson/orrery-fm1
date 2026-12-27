@@ -181,9 +181,15 @@ Branch `claude/argo-integrated-playalong`, from 4727cbd. Panel: argo/MANUAL.md. 
 | the private one, its lead section round and round, the same lead (SMK-37, 360 MHz; timing build) | 37.4 %, second core 18.0 % |
 | overruns, all runs | 0 |
 
-Code 113240 B, module RAM 139980 B of 272 KiB, RAM code 13052 of 16324 B, the file 129428 B: 16.6 KB more than the ARGO before it, so look for room in
+Code 113796 B, module RAM 140988 B of 272 KiB, RAM code 13052 of 16324 B, the file 129984 B: 17.2 KB more than the ARGO before it, so look for room in
 the unit's flash before deleting the old one. By what ORRERY and ARGO took on hardware (1.3 to 1.5 times the 240 MHz figure), expect 73 to 84 %: an
 estimate. **Not on hardware yet**: none of the mixer, SONG or its transfer over USB.
+
+A review of the first version (ce19f80) found seven faults, each with a test now (argo_song.h's song_odd_test, argo_songs.py): the count was
+off the beat in a song or section that does not start on one, and bar numbers were not the music's; SEL + SAVE on a song not saved gave
+other levels, and emptied a piece not saved; a section that starts inside a held note of the line had no bass; STEPS and CHORDS stayed open in SONG;
+argo_piece.py dropped unknown names and cut texts; a song of 178 bytes was taken for a piece; a repeat looked back through the whole song
+in one block (what sounds at each section's start is now found once, when the song arrives).
 
 Checks: tests/integration/argo_native.py (argo_mix.h, argo_song.h; ASan and UBSan), argo_emu.py, argo_smk.py, argo_play_along.py, argo_song_emu.py (a transfer over MIDI, damaged
 ones, SAVE, a power cycle; FM-1 image, for the SMK-37 has no MIDI jack).
