@@ -6,12 +6,15 @@
  * The scene that plays saves itself with the settings record two seconds after a change; SAVE writes all of them to
  * ARGO's bank. TOUCH, VOICES and the automatic after-touch are the player's and the keyboard's, not a scene's. */
 #define STORE_MAGIC 0x31534741u                  /* "AGS1" */
-typedef struct { uint32_t magic; uint16_t count, size; take_t s[SCENE_N]; } store_t;
+typedef struct { uint32_t magic; uint16_t count, size; take_t s[SCENE_N]; char name[UP_NAME]; } store_t;   /* name: the piece's in UPLOAD */
 _Static_assert(sizeof(store_t) <= HB_BANK_MAX, "the scenes fit the bank");
+_Static_assert(offsetof(store_t, name) == 8u + SCENE_N * sizeof(take_t), "the name follows the scenes");
 _Static_assert(sizeof kept <= 240, "the settings record");
 static take_t mine[SCENE_N];
 static store_t store, writing;                   /* writing: what goes to or comes from the flash */
 static uint32_t save_failed;
+static char up_name[UP_NAME];
+static const char *scene_name(uint32_t n) { return n == UPLOAD && up_name[0] ? up_name : SCENES[n].name; }
 
 static take_t original(uint32_t n)
 {
@@ -53,22 +56,28 @@ static int unsaved(void)
     uint32_t n = kept.now.v[K_SCENE];
     if (save_failed || !same(&kept.now, &store.s[n])) return 1;
     for (uint32_t i = 0; i < SCENE_N; i++) if (i != n && !same(&mine[i], &store.s[i])) return 1;
+    for (uint32_t i = 0; i < UP_NAME; i++) if (up_name[i] != store.name[i]) return 1;
     return 0;
 }
 /* A bank of fewer scenes, or whose scenes had fewer values, is good for what it has: both only grow at the end. */
 static void store_load(void)
 {
     int got = -1;
+    uint32_t named = 0;
+    for (uint32_t i = 0; i < UP_NAME; i++) store.name[i] = 0;
     for (uint32_t i = 0; i < SCENE_N; i++) store.s[i] = original(i);
     if (HB_HOST_HAS(H, bank_load_n)) got = H->bank_load_n(1, &writing, sizeof writing);
     if (got >= 8 && writing.magic == STORE_MAGIC && writing.size && writing.size <= sizeof(take_t) &&
-        writing.count <= SCENE_N && (uint32_t)got == 8u + (uint32_t)writing.count * writing.size)
+        writing.count <= SCENE_N && ((uint32_t)got == 8u + (uint32_t)writing.count * writing.size ||
+        (named = writing.count == SCENE_N && writing.size == sizeof(take_t) && (uint32_t)got == offsetof(store_t, name) + UP_NAME)))
         for (uint32_t i = 0; i < writing.count; i++) {
             const uint8_t *from = (const uint8_t *)writing.s + i * writing.size;
             take_t t = original(i);
             for (uint32_t b = 0; b < writing.size; b++) ((uint8_t *)&t)[b] = from[b];
             if (take_ok(&t, i)) store.s[i] = t;
         }
+    if (named && !writing.name[UP_NAME - 1]) for (uint32_t i = 0; i < UP_NAME; i++) store.name[i] = writing.name[i];
+    for (uint32_t i = 0; i < UP_NAME; i++) up_name[i] = store.name[i];
     for (uint32_t i = 0; i < SCENE_N; i++) mine[i] = store.s[i];
 }
 static void save_all(void)
@@ -79,7 +88,8 @@ static void save_all(void)
     writing.count = SCENE_N;
     writing.size = sizeof(take_t);
     for (uint32_t i = 0; i < SCENE_N; i++) writing.s[i] = mine[i];
-    save_failed = !HB_HOST_HAS(H, bank_save_n) || H->bank_save_n(1, &writing, 8u + SCENE_N * sizeof(take_t)) < 0;   /* (not the struct's padding) */
+    for (uint32_t i = 0; i < UP_NAME; i++) writing.name[i] = up_name[i];
+    save_failed = !HB_HOST_HAS(H, bank_save_n) || H->bank_save_n(1, &writing, offsetof(store_t, name) + UP_NAME) < 0;   /* (not the struct's padding) */
     if (!save_failed) store = writing;
     H->log(save_failed ? "argo: the scenes were not saved" : "argo: scenes saved");
     say_it(save_failed ? "NOT SAVED" : "ALL SCENES SAVED");

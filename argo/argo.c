@@ -758,6 +758,7 @@ static void scene_load(uint32_t n)
     edit_start();
     take_send();
 }
+#include "upload.h"
 static uint8_t note_ch[128];                     /* the channel each MIDI note last came on */
 static uint32_t heard;                           /* the channel the last MIDI note came on, 1 to 16; 0 none yet */
 /* The channels a pressure has come on: that keyboard senses, so its notes open by the hand alone. The automatic after-touch
@@ -1012,7 +1013,7 @@ static void draw_page(void)
     H->fill(0, 212, 240, 28, C_BLACK);
     const char *hint = say ? say : page == PG_SETUP ? setup_hint() : EDITING ? edit_hint() : kept.now.v[K_SCENE] == NIGHT_FALL && page != PG_TOUCH ? nf_hint() :
         page == PG_BACK ? back_name() : page == PG_TOUCH ? (shown[MD_CS80_AUTO] ? "LFO: AUTO ON" : "LFO: AUTO OFF") :
-        latch ? "HOLD ON" : SCENES[kept.now.v[K_SCENE]].name;
+        latch ? "HOLD ON" : scene_name(kept.now.v[K_SCENE]);
     H->text(4, 216, 232, 0, hint, say || latch || accompany ? C_GOLD : C_GREY, 1);
     H->text(smk ? 56 : 100, 6, smk ? 48 : 56, 0, part_ask == QUIET ? "QUIET" : part_ask == BUILD ? "BUILD" : "FULL", C_GREY, 1);
     if (drum_bank) {
@@ -1148,4 +1149,4 @@ static int init(const hb_host_t *h)
 }
 static void release(void) { all_off(); lost = 1; }
 
-HB_DESC = {HB_ABI, "ARGO", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL | HB_F_ASK | HB_F_EXPR | HB_F_XBTN, midi};
+HB_DESC = {HB_ABI, "ARGO", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL | HB_F_ASK | HB_F_EXPR | HB_F_XBTN | HB_F_DATA, midi, data};

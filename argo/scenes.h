@@ -83,5 +83,8 @@ static const scene_t SCENES[] = {
     {"NIGHT CITY", 69, 71, 0, 0, 0, 0,              /* an opening: the deep tones alone, strings, a surge and the big hit, then the whole night */
      {ALWAYS, [K_COLOUR] = 20, [K_BACK] = 55, [K_SOUND] = 0, [K_FAT] = 60, [K_DRONE] = 90, [K_ECHO] = 32, [K_TIME] = 48, [K_HALL] = 70, [K_WIND] = 10,
       [K_RAIN] = 24, [K_THUNDER] = 24, [K_RUMBLE] = 48, [K_SLIDES] = 55, [K_DRUM] = 58, [K_MOVE] = 50, [K_TEMPO] = 66}, 0, 2,
-     .ch = {{{38,50,53,57},6}, {{34,50,53,57},6}, {{43,50,53,58},6}, {{45,50,52,57},6}}, .dark = 1300, .breath = 100}};
+     .ch = {{{38,50,53,57},6}, {{34,50,53,57},6}, {{43,50,53,58},6}, {{45,50,52,57},6}}, .dark = 1300, .breath = 100},
+    {"UPLOAD", 69, 28, 12, 0, 0, 0,              /* empty until a piece comes from the computer (upload.h) */
+     {ALWAYS, [K_COLOUR] = 20, [K_BACK] = 70, [K_SOUND] = 5, [K_ECHO] = 20, [K_TIME] = 45, [K_HALL] = 50, [K_TEMPO] = 80}, 71, 1, .drive = 1}};
 #define SCENE_N (sizeof SCENES / sizeof SCENES[0])
+enum { UPLOAD = 13, UP_NAME = 12 };         /* its number is saved too */

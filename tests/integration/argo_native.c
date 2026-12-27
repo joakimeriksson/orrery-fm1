@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #define HB_DESC const hb_module_t hb_module
 #include "argo/argo.c"
@@ -140,9 +141,9 @@ static uint32_t gates(const md_cs80_state_t *s) { uint32_t n = 0; for (int i = 0
 static void edit_test(hb_host_t *host)
 {
     take_t o;
-    /* every scene but EMPTY and NIGHT FALL goes round its chords by itself, and stops */
+    /* every scene but EMPTY, NIGHT FALL and UPLOAD goes round its chords by itself, and stops */
     for (uint32_t n = 0; n < SCENE_N; n++) {
-        if (n == 9 || n == NIGHT_FALL) continue;
+        if (n == 9 || n == NIGHT_FALL || n == UPLOAD) continue;
         scene_load(n); blocks(3);
         press_btn(HB_BTN_PLAY); blocks(4);
         assert(loop_at == 1 && root >= 28 && root < 40 && tone_n >= 3);
@@ -367,6 +368,44 @@ static void channel_test(hb_host_t *host)
     enc(HB_ENC_KNOB1, -1); assert(!kept.lead_ch); smk = 0; enc(HB_ENC_KNOB1, 1); assert(kept.lead_ch == 1); enc(HB_ENC_KNOB1, 40); assert(kept.lead_ch == 16);
     enc(HB_ENC_KNOB1, -40); assert(!kept.lead_ch); all_off(); blocks(4);
 }
+/* a piece sent as dock.py sends it: refused when damaged, played when whole, kept by SAVE, and older banks still good */
+static int send_piece(const uint8_t *f, uint32_t n, uint32_t chunk)
+{
+    uint8_t b[HB_DATA_MAX] = {HB_FILE_BEGIN, (uint8_t)n, (uint8_t)(n >> 8)};
+    int bad = hb_module.data(b, 9);
+    for (uint32_t at = 0; !bad && at < n; at += chunk) {
+        uint32_t m = n - at < chunk ? n - at : chunk;
+        b[0] = HB_FILE_DATA; b[1] = (uint8_t)at; b[2] = b[3] = b[4] = 0; memcpy(b + 5, f + at, m);
+        bad = hb_module.data(b, 5 + m); if (!bad) assert(!hb_module.data(b, 5 + m));
+    }
+    b[0] = HB_FILE_END;
+    return bad ? bad : hb_module.data(b, 1);
+}
+static void sum_piece(uint8_t *f) { uint32_t s = 2166136261u; for (uint32_t i = 8; i < UP_SIZE; i++) s = (s ^ f[i]) * 16777619u; for (int i = 0; i < 4; i++) f[4 + i] = (uint8_t)(s >> 8 * i); }
+static void upload_test(const hb_host_t *host, const char *path)
+{
+    uint8_t f[UP_SIZE + 1], g[UP_SIZE];
+    FILE *in = fopen(path, "rb"); assert(in && fread(f, 1, sizeof f, in) == UP_SIZE); fclose(in);
+    take_t flight = original(7), was = kept.now;
+    memcpy(g, f, UP_SIZE); g[60] ^= 1; assert(send_piece(g, UP_SIZE, 64) == 2);
+    memcpy(g, f, UP_SIZE); g[UP_V + K_TEMPO] = 250; sum_piece(g); assert(send_piece(g, UP_SIZE, 64) == 2);
+    memcpy(g, f, UP_SIZE); g[UP_LINE] = '!'; sum_piece(g); assert(send_piece(g, UP_SIZE, 64) == 2);
+    memcpy(g, f, UP_SIZE); g[20] = MD_CS80_SOUNDS; sum_piece(g); assert(send_piece(g, UP_SIZE, 64) == 2);
+    assert(send_piece(f, UP_SIZE - 1, 64) == 1 && same(&kept.now, &was) && !up_name[0]);
+    uint8_t e = HB_FILE_END; assert(hb_module.data(&e, 1) == 1);
+    assert(!send_piece(f, UP_SIZE, 64)); blocks(3);
+    assert(kept.now.v[K_SCENE] == UPLOAD && !strcmp(scene_name(UPLOAD), "SILVER SKY") && unsaved());
+    take_t t = kept.now; check_heard(UPLOAD, &t);
+    assert(!hb_module.data(&e, 1));              /* the end asked again */
+    press_btn(HB_BTN_PLAY); blocks(700); assert(root >= 0); press_btn(HB_BTN_PLAY); blocks(3);
+    scene_load(7); blocks(3); check_heard(7, &flight); scene_load(UPLOAD); blocks(3); check_heard(UPLOAD, &t);
+    assert(!send_piece(f, UP_SIZE, 200)); check_heard(UPLOAD, &t);   /* once more over itself */
+    press_btn(HB_BTN_SAVE); assert(!unsaved()); f_rec_n = 0; restart(host);
+    assert(!strcmp(scene_name(UPLOAD), "SILVER SKY") && !unsaved()); scene_load(UPLOAD); blocks(3); check_heard(UPLOAD, &t);
+    /* the bank of thirteen scenes from before this one */
+    uint16_t c = UPLOAD; memcpy(f_bank + 4, &c, 2); f_bank_n = 8 + UPLOAD * sizeof(take_t); f_rec_n = 0; restart(host);
+    assert(!strcmp(scene_name(UPLOAD), "UPLOAD")); take_t o = original(UPLOAD); scene_load(UPLOAD); blocks(3); check_heard(UPLOAD, &o);
+}
 int main(void)
 {
     hb_host_t host = {.ms=now_ms,.load=f_load,.save=f_save,.bank_load_n=f_bank_load,.bank_save_n=f_bank_save,.log=log_line,.led=f_led,.sense_keys=f_sense,.midi_send=f_send,.fill=f_fill,.text=f_text,.cv_begin=f_cv,.cv_rect=f_rect,.cv_blit=f_blit,.size=offsetof(hb_host_t, bank_save_n) + sizeof(void *)};
@@ -374,7 +413,7 @@ int main(void)
     smk = 1;
     blocks(4);
     assert(!strcmp(SCENES[9].name, "EMPTY"));
-    ui(HB_EV_ENC | HB_ENC_ALGORITHM, -3);
+    ui(HB_EV_ENC | HB_ENC_ALGORITHM, -4);
     blocks(4);
     assert(scene == NIGHT_FALL && cs_state.sound == 69 && cs_state.level == 98);
     assert(!kept_rain && !slide_level && !boom_level && !kept.now.v[K_THUNDER]);
@@ -496,5 +535,7 @@ int main(void)
     vast_test();
     drive_test();
     pulse_test();
+    bank_writes = f_bank_n = f_rec_n = 0; restart(&host);
+    if (getenv("ARGO_PIECE")) upload_test(&host, getenv("ARGO_PIECE")); else assert(!"ARGO_PIECE");
     return 0;
 }

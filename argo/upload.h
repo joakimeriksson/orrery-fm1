@@ -1,0 +1,61 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* A piece from the computer (tools/argo_piece.py makes the file, fm1-dock's tools/dock.py send brings it): its name, sounds,
+ * levels, bass, drums and chords, all of them, to the last scene, UPLOAD. It plays at once and is the player's to change;
+ * SAVE keeps it, name and all. Nothing of it is used before the whole file is here and every value is one a knob could leave.
+ *   0 "ARG1"  4 FNV-1a of what follows  8 name, zeros after it  20 the lead's sound  21 v[]  then line[][], then the chords */
+enum { UP_V = 21, UP_LINE = UP_V + K_KEPT, UP_CH = UP_LINE + LINES * STEPS, UP_SIZE = UP_CH + CHORDS * 5 };
+static uint8_t up_file[UP_SIZE], up_state;       /* 0 nothing, 1 it comes, 2 it is here */
+static uint32_t up_got;
+static uint32_t up_u32(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+static int up_take(void)
+{
+    const uint8_t *f = up_file;
+    uint32_t sum = 2166136261u, end = 0;
+    for (uint32_t i = 8; i < UP_SIZE; i++) sum = (sum ^ f[i]) * 16777619u;
+    if (up_u32(f) != 0x31475241u || up_u32(f + 4) != sum) return 2;
+    for (uint32_t i = 0; i < UP_NAME; i++) {     /* capitals and the like, then zeros, the last one always */
+        if (!f[8 + i]) end = 1;
+        else if (end || i == UP_NAME - 1u || f[8 + i] < 32u || f[8 + i] > 95u) return 2;
+    }
+    if (!f[8] || f[20] >= MD_CS80_SOUNDS) return 2;
+    take_t t = original(UPLOAD);
+    t.cs[MD_CS80_SOUND - 1] = f[20];
+    t.cs[MD_CS80_TOUCH_BRILL - 1] = (uint8_t)lead_open(f[20]);
+    for (uint32_t i = 0; i < K_KEPT; i++) t.v[i] = f[UP_V + i];
+    t.v[K_SCENE] = UPLOAD;
+    for (uint32_t l = 0; l < LINES; l++) for (uint32_t i = 0; i < STEPS; i++) t.p.line[l][i] = (char)f[UP_LINE + l * STEPS + i];
+    for (uint32_t i = 0; i < CHORDS; i++) {
+        for (uint32_t k = 0; k < 4u; k++) t.p.ch[i].key[k] = f[UP_CH + i * 5u + k];
+        t.p.ch[i].beats = f[UP_CH + i * 5u + 4u];
+    }
+    if (!take_ok(&t, UPLOAD)) return 2;
+    for (uint32_t i = 0; i < UP_NAME; i++) up_name[i] = (char)f[8 + i];
+    if (kept.now.v[K_SCENE] == UPLOAD) kept.now = t; else mine[UPLOAD] = t;
+    scene_load(UPLOAD);
+    say_it("SAVE KEEPS IT");
+    H->log("argo: a piece came");
+    return 0;
+}
+static int data(const uint8_t *p, uint32_t n)    /* the main loop's */
+{
+    if (!n) return 1;
+    if (p[0] == HB_FILE_BEGIN) {
+        up_state = 0; up_got = 0;
+        if (n != 9u || up_u32(p + 1) != UP_SIZE) return 1;
+        up_state = 1;
+        return 0;
+    }
+    if (p[0] == HB_FILE_DATA && up_state == 1u && n > 5u) {
+        uint32_t at = up_u32(p + 1), m = n - 5u;
+        if (at > up_got || m > UP_SIZE - at) return 1;
+        for (uint32_t i = 0; i < m; i++) up_file[at + i] = p[5 + i];   /* (a chunk whose answer was lost comes again) */
+        if (at + m > up_got) up_got = at + m;
+        return 0;
+    }
+    if (p[0] != HB_FILE_END) return 1;
+    if (up_state == 2u) return 0;
+    if (up_state != 1u || up_got != UP_SIZE) return 1;
+    int bad = up_take();
+    up_state = bad ? 0 : 2;
+    return bad;
+}

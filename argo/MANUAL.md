@@ -38,7 +38,7 @@ the chord and sinks, or rises, or swoops down, or a cascade of glass falls throu
 
 The kettledrum is several players in a stone room: the strings and the bass give way as it lands. DRUM on the BEAT page is how loud.
 
-**NIGHT CITY** (one click back from NIGHT RAIN) unfolds like a film's opening. Press PLAY: deep tones breathe alone, the strings come in,
+**NIGHT CITY** (two clicks back from NIGHT RAIN) unfolds like a film's opening. Press PLAY: deep tones breathe alone, the strings come in,
 everything surges, and after some 47 seconds the big hit lands. Then the whole keyboard is yours, on top of the night. SEQ goes on to the
 next part when you want it instead. REC is the big hit, at any time.
 
@@ -53,6 +53,20 @@ one. It is kept for all scenes.
   of any keyboard are the lead's.
 - The dock's OPTIONS > MIDI CH has to be ALL (as it comes): on one channel, everything reaches ARGO as channel 1.
 - On an SMK-37 channel 1 is not offered: its own outer keys use it. Put the other keyboard on channel 2.
+
+## UPLOAD: a piece from the computer
+
+The last scene, one click back from NIGHT RAIN, is empty until you send it a piece: a name, chords, bass, drums, tempo, sounds
+and levels in one small file. ARGO never plays the lead: that is yours. **SILVER SKY** is the first one.
+
+    python3 tools/argo_piece.py argo/pieces/silver-sky.json
+
+and, from fm1-dock, with ARGO on the screen:
+
+    uv run --with python-rtmidi tools/dock.py send /path/to/build/argo/pieces/silver-sky.argo
+
+ARGO goes to the piece by itself. Press PLAY. Change it like any other scene. **SAVE** keeps it, and its name; the next piece takes its
+place, so SAVE only when you mean to. To make your own, copy the .json: its letters are those at the top of `argo/scenes.h`.
 
 ## STEPS (ARP twice): the bass, the drum and the snare
 
