@@ -305,6 +305,37 @@ static int the_steps_are_gone(void)
     CHECK(state.brill_now == 100 * 256);
     return 0;
 }
+/* a player's panel (md_cs80_sound_set) under a held note: its filters glide there, without SMOOTH too, and arrive where a sound made so is */
+static int the_panel_glides(void)
+{
+    static md_cs80_state_t other;
+    md_instrument_t made;
+    md_cs80_sound_t t;
+    for (uint32_t sound = 0; sound < MD_CS80_SOUNDS; sound += 7u) for (uint32_t again = 0; again < 2u; again++) {
+        CHECK(!fresh(&inst, &state, sound) && !fresh(&made, &other, sound));
+        CHECK(send(&inst, on(1, 57, 90)) == MD_OK);
+        run(&inst, 40);
+        md_cs80_sound(sound, &t);
+        t.patch.ch[0].lp_cut = (uint8_t)(t.patch.ch[0].lp_cut < 64 ? t.patch.ch[0].lp_cut + 2 : t.patch.ch[0].lp_cut - 2);
+        t.patch.ch[1].hp_res = 77; t.patch.brill = 80;
+        if (again) CHECK(send(&inst, value(MD_CS80_SOUND, (int32_t)sound)) == MD_OK);   /* (as ARGO does: the sound as made, then the edits) */
+        md_cs80_sound_set(&state, &t); md_cs80_sound_set(&other, &t);
+        int32_t at = state.panel_now[2], hq = state.panel_now[5], bright = state.brill_now, n = 0;
+        for (; n < 200 && (state.panel_now[2] != t.patch.ch[0].lp_cut * 256 || state.panel_now[5] != 77 * 256); n++) {
+            run(&inst, 1);
+            CHECK(abs(state.panel_now[2] - at) <= 32 && abs(state.panel_now[5] - hq) <= 8 * 256 && abs(state.brill_now - bright) <= 32 * 256);
+            at = state.panel_now[2]; hq = state.panel_now[5]; bright = state.brill_now;
+        }
+        CHECK(n > 8 && n < 150);
+        run(&made, 1);                           /* silent: it is there at once */
+        CHECK(!memcmp(state.panel_now, other.panel_now, sizeof state.panel_now) && other.brill_now == 80 * 256);
+        CHECK(send(&inst, value(MD_CS80_SOUND, (int32_t)sound)) == MD_OK);
+        run(&inst, 1);
+        md_cs80_sound(sound, &t);
+        CHECK(state.panel_now[2] == t.patch.ch[0].lp_cut * 256 && state.brill_now == t.patch.brill * 256);   /* a sound as made: there, as ever */
+    }
+    return 0;
+}
 /* events between a block's edges, and the frames asked for in any spans: the same samples */
 static int spans(void)
 {
@@ -422,6 +453,7 @@ int main(void)
     RUN(one_key_is_pressed);
     RUN(hands_and_the_curve);
     RUN(the_steps_are_gone);
+    RUN(the_panel_glides);
     RUN(spans);
     RUN(voices_and_silence);
     RUN(ribbon_and_glide);

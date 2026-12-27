@@ -346,7 +346,7 @@ static void feel_test(void)
 static void channel_test(hb_host_t *host)
 {
     scene_load(0); blocks(3); page = PG_TOUCH; heard = 0;
-    press_btn(HB_BTN_EDIT); assert(page == PG_PLAY); press_btn(HB_BTN_EDIT); assert(page == PG_SETUP && !strcmp(setup_hint(), "PLAY A MIDI KEY"));
+    press_btn(HB_BTN_EDIT); assert(page == PG_PLAY); press_btn(HB_BTN_EDIT); assert(page == PG_PATCH); press_btn(HB_BTN_EDIT); assert(page == PG_SETUP && !strcmp(setup_hint(), "PLAY A MIDI KEY"));
     midi(0x91, 50, 90); assert(down[AT_MIDI + 50] == 2 && !strcmp(setup_hint(), "LAST KEY: CH 2"));   /* OFF: by the split */
     enc(HB_ENC_KNOB1, 2); blocks(20);            /* turned while a key is down: it does not hang */
     assert(kept.lead_ch == 2 && !fingers && !down[AT_MIDI + 50]); midi(0x81, 50, 0);
@@ -409,6 +409,8 @@ static void upload_test(const hb_host_t *host, const char *path)
 #include "argo_mix.h"
 static void upload_again(const char *path);
 #include "argo_song.h"
+#include "argo_patch.h"
+#include "argo_patch_hand.h"
 static void upload_again(const char *path) { uint8_t f[UP_SIZE]; FILE *in = fopen(path, "rb"); assert(in && fread(f, 1, sizeof f, in) == UP_SIZE); fclose(in); assert(!send_piece(f, UP_SIZE, 64)); blocks(2); }
 int main(void)
 {
@@ -545,5 +547,8 @@ int main(void)
     upload_again(getenv("ARGO_PIECE")); press_btn(HB_BTN_SAVE);
     song_test(&host, getenv("ARGO_SONG"));
     song_odd_test(&host, getenv("ARGO_ODD"), getenv("ARGO_PIECE"));
+    patch_test(&host);
+    patch_song_test(&host, getenv("ARGO_ODD"));
+    patch_hand_test(&host);
     return 0;
 }

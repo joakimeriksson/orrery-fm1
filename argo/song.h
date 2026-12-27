@@ -18,6 +18,7 @@
  * slides    at 2, hertz 2, fall 1, seconds 1, how loud 1, pan 1: city_slide()
  * sweeps    at 2, 1/256 1, points 1, from one to the next 2 (1/65536 of a sixteenth); each point: pitch 2, how loud 1
  * reeds     at 2, key 1, 0 ends it        cues      at 2, text 8
+ * and last, if the song has sounds of its own, how many (1) and their records (patch.h)
  * Loudness and decay in a byte are 1/24 octave a step under 255; 0 is none. Every table is in order of time.
  *
  * Nothing of a file is used before all of it is here and good: it comes into the slot that does not play, and the audio
@@ -29,7 +30,7 @@ typedef struct {
     uint8_t f[SONG_MAX];                         /* the file */
     uint32_t size, sum;                          /* size 0: none */
     uint32_t steps, anchor, entry, bars, sections, patterns, chords, drums, bells, slides, sweeps, reeds, cues;
-    const uint8_t *sec, *pat, *track, *chord, *drum, *bell, *slide, *sweep, *reed, *cue;
+    const uint8_t *sec, *pat, *track, *chord, *drum, *bell, *slide, *sweep, *reed, *cue, *patch;
     uint8_t held_at[256], line_at[256];          /* at the start of the whole and of each section: the held bass's key, and the line's if a note of it goes on there */
 } song_t;
 static song_t songs[2];
@@ -138,7 +139,9 @@ static int song_open(song_t *s, uint32_t size)   /* 1: good, and its tables are 
     for (uint32_t i = 0; i < s->cues; i++) { IN_ORDER(song_u16(s->cue + 10u * i)); if (!song_name_ok(s->cue + 10u * i + 2u, 8u)) return 0; }
 #undef TAKE
 #undef IN_ORDER
-    if (p != end) return 0;
+    panel_t sounds;
+    s->patch = p;
+    if (panel_get(p, end, &sounds) != end) return 0;
     for (uint32_t t = 0, i = 0, held = 0, line_key = 0; t < s->steps; t++) {   /* once, here: the audio has no time to look back */
         uint32_t h = song_cell(s, 1, t), l = song_cell(s, 0, t);
         if (h) held = h == 1u ? 0 : h;

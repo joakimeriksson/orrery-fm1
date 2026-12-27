@@ -56,21 +56,53 @@ const char *md_cs80_name(uint32_t sound){return sound<MD_CS80_SOUNDS ? NAMES[sou
 /* TONE at CS-1's 100: the fixed roll-off, 2.4 kHz. Ours may lift it, and so does OPEN: it would hide what opens */
 static void tone_set(md_cs80_state_t *s)
 {
-    int32_t air=s->sound<MD_CS80_CS1_SOUNDS ? 0 : CS80_OWN[s->sound-MD_CS80_CS1_SOUNDS].air,lift=(int32_t)s->touch_brill*200/127;
+    int32_t air=s->air,lift=(int32_t)s->touch_brill*200/127;
     svf_t c;
     svf_coef(&c,135*16-600+(air>lift ? air : lift),4551);
     s->tone.a1=c.a1;s->tone.a2=c.a2;s->tone.a3=c.a3;s->tone.k=c.k;
 }
+void md_cs80_sound(uint32_t sound,md_cs80_sound_t *to)
+{
+    if(sound>=MD_CS80_SOUNDS)sound=0;
+    if(sound>=MD_CS80_CS1_SOUNDS){*to=CS80_OWN[sound-MD_CS80_CS1_SOUNDS];return;}
+    memcpy(&to->patch,CS80_SOUNDS[sound],sizeof to->patch);
+    to->body=to->reach=0;to->air=0;
+}
+static void sound_put(md_cs80_state_t *s,const md_cs80_sound_t *from)
+{
+    s->patch=from->patch;s->body=from->body;s->reach=from->reach;s->air=from->air;
+    tone_set(s);
+}
+static int32_t panel_knob(const md_cs80_state_t *s,uint32_t i)   /* panel_now's: where it goes */
+{
+    const md_cs80_chan_patch_t *h=&s->patch.ch[i>>2];
+    uint32_t k=i&3u;
+    return (k==0u ? h->hp_cut : k==1u ? h->hp_res : k==2u ? h->lp_cut : h->lp_res)*256;
+}
+static void panel_jump(md_cs80_state_t *s){for(uint32_t i=0;i<8u;i++)s->panel_now[i]=panel_knob(s,i);}
+void md_cs80_sound_set(md_cs80_state_t *s,const md_cs80_sound_t *from)
+{
+    if(s->jumped){                               /* SOUND only led here: on from what is heard */
+        for(uint32_t i=0;i<8u;i++)s->panel_now[i]=s->panel_was[i];
+        s->brill_now=s->panel_was[8];s->reso_now=s->panel_was[9];
+        s->jumped=0;
+    }
+    s->own=1;
+    sound_put(s,from);
+}
 static void sound_load(md_cs80_state_t *s,uint32_t sound)
 {
-    const cs80_own_t *own=sound<MD_CS80_CS1_SOUNDS ? 0 : &CS80_OWN[sound-MD_CS80_CS1_SOUNDS];
-    if(own)s->patch=own->patch;
-    else memcpy(&s->patch,CS80_SOUNDS[sound],sizeof s->patch);
-    s->body=own ? own->body : 0;
-    s->reach=own ? own->reach : 0;
+    md_cs80_sound_t t;
+    md_cs80_sound(sound,&t);
     s->sound=(uint8_t)sound;
-    s->brill_now=s->patch.brill*256;s->reso_now=s->patch.reso*256;
-    tone_set(s);
+    if(!s->jumped){
+        for(uint32_t i=0;i<8u;i++)s->panel_was[i]=s->panel_now[i];
+        s->panel_was[8]=s->brill_now;s->panel_was[9]=s->reso_now;
+    }
+    s->jumped=1;s->own=0;
+    s->brill_now=t.patch.brill*256;s->reso_now=t.patch.reso*256;
+    sound_put(s,&t);
+    panel_jump(s);
 }
 static void voices_set(md_cs80_state_t *s,uint32_t n)
 {
@@ -142,10 +174,12 @@ static void reset(void *state)                   /* silence; the controls stay *
     md_cs80_state_t *s=state;
     md_cs80_state_t *const z=s;
     md_cs80_patch_t patch=s->patch;
-    uint8_t sound=s->sound,level=s->level,automatic=s->automatic,voices=s->voices,touch=s->touch,brill=s->touch_brill,body=s->body,reach=s->reach,smooth=s->smooth;
+    uint8_t sound=s->sound,level=s->level,automatic=s->automatic,voices=s->voices,touch=s->touch,brill=s->touch_brill,body=s->body,reach=s->reach,smooth=s->smooth,own=s->own;
     md_cs80_filter_t tone=s->tone;
+    int16_t air=s->air;
     memset(z,0,sizeof *z);
-    s->patch=patch;s->sound=sound;s->level=level;s->automatic=automatic;s->voices=voices;s->touch=touch;s->touch_brill=brill;s->body=body;s->reach=reach;s->smooth=smooth;
+    s->patch=patch;s->sound=sound;s->level=level;s->automatic=automatic;s->voices=voices;s->touch=touch;s->touch_brill=brill;s->body=body;s->reach=reach;s->smooth=smooth;s->own=own;s->air=air;
+    panel_jump(s);
     s->brill_now=patch.brill*256;s->reso_now=patch.reso*256;
     s->tone=tone;s->tone.s1=s->tone.s2=0;
     s->noise=0x12345678u;s->last256=60*256;
@@ -234,8 +268,15 @@ static void block_start(md_cs80_state_t *s)      /* what all the voices share */
     const md_cs80_patch_t *p=&s->patch;
     int32_t most=0;
     s->ribbon_now+=(s->ribbon256-s->ribbon_now)>>2;
-    knob_glide(&s->brill_now,s->patch.brill,s->smooth);
-    knob_glide(&s->reso_now,s->patch.reso,s->smooth);
+    uint32_t heard=0;
+    for(uint32_t i=0;i<MD_CS80_VOICES;i++)heard|=s->voice[i].active;
+    knob_glide(&s->brill_now,s->patch.brill,s->smooth|(s->own && heard));
+    knob_glide(&s->reso_now,s->patch.reso,s->smooth|(s->own && heard));
+    s->jumped=0;
+    for(uint32_t i=0;s->own && i<8u;i++){        /* a click is 30/16 semitones: in some 40 ms, 1/8 at most at once */
+        int32_t to=panel_knob(s,i),d=to-s->panel_now[i];
+        s->panel_now[i]=heard && (d>=16 || d<=-16) ? s->panel_now[i]+d/16 : to;
+    }
     for(uint32_t i=0;i<MD_CS80_VOICES;i++)
         if(s->voice[i].active && (s->voice[i].at_eff>>8)>most)most=s->voice[i].at_eff>>8;
     uint32_t speed=p->lfo_spd+((127u-p->lfo_spd)*(uint32_t)most*p->at_spd>>14);
@@ -389,7 +430,7 @@ static void voice_tick(md_cs80_state_t *s,md_cs80_voice_t *w,uint32_t t)
     int32_t wide=(((at*(60*16))>>15)-48*16)*(int32_t)s->touch_brill/127;
     int32_t wave_pitch=(lfo*((vco*vco*16645)>>23))>>11,wave_cut=(lfo*((vcf*vcf*24967)>>20))>>15;
     for(uint32_t c=0;c<2u;c++){
-        md_cs80_chan_t *q=&w->c[c];const md_cs80_chan_patch_t *h=&p->ch[c];
+        md_cs80_chan_t *q=&w->c[c];const md_cs80_chan_patch_t *h=&p->ch[c];const int32_t *now=s->panel_now+4u*c;
         envelopes(q,h,w->gate);
         q->on=0;
         if(q->mute)continue;
@@ -402,8 +443,8 @@ static void voice_tick(md_cs80_state_t *s,md_cs80_voice_t *w,uint32_t t)
         q->inc=pitch_inc256(q->pitch256+wave_pitch);
         q->width=0x80000000u+(uint32_t)clamp(h->pw*7598415+mulq15(s->pwm[c][t],h->pwm)*7598415,-966367641,966367641);
         int32_t cut=(q->fenv>>8)+q->cut16+wave_cut,lift=(mulq15(at,h->at_brill*258)*(576+16*s->reach))>>15;
-        filter_set(&q->hp,128+h->hp_cut*15+cut+(s->body ? lift*(127-s->body)/127 : lift),SVF_K(clamp(h->hp_res+reso,0,127)));
-        filter_set(&q->lp,256+h->lp_cut*15+cut+lift+wide,SVF_K(clamp(h->lp_res+reso,0,127)));
+        filter_set(&q->hp,128+(now[0]*15>>8)+cut+(s->body ? lift*(127-s->body)/127 : lift),SVF_K(clamp((now[1]>>8)+reso,0,127)));
+        filter_set(&q->lp,256+(now[2]*15>>8)+cut+lift+wide,SVF_K(clamp((now[3]>>8)+reso,0,127)));
     }
     w->active=(w->c[0].vstage|w->c[1].vstage)!=0;
 }

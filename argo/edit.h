@@ -225,7 +225,7 @@ static const char *edit_hint(void)
     if (page == PG_STEPS) {
         if (by_key) return "KEYS: STEPS  OCT: BAR";
         p = word(number(word(p, "STEP "), (int32_t)cursor + 1), "  ");
-        (void)word(p, md_cs80_name(kept.now.v[K_LOW]));
+        (void)word(p, kept.now.v[K_LOW] == WAVE_BASS ? "WAVE BASS" : md_cs80_name(kept.now.v[K_LOW]));
         return t;
     }
     p = word(number(p, (int32_t)chord_at + 1), chording ? " PLAY A CHORD " : "  ");

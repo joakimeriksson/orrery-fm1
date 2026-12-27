@@ -5,7 +5,7 @@
 Send it to the unit with ARGO selected, from fm1-dock: uv run --with python-rtmidi tools/dock.py send OUT.argo
 A piece's format is argo/upload.h's; what a line's letters mean is at the top of argo/scenes.h. A song's is argo/song.h's,
 and argo/pieces/slow-harbour.json shows every table of it. ARGO checks every value again."""
-import json, math, re, struct, sys
+import difflib, json, math, re, struct, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -17,8 +17,10 @@ def names(path, pattern):
 MIX = ["SEQ", "TICK", "ROLLS", "BELLS", "REEDS", "BACKING"]                   # argo/mixer.h's MIX_ order
 SHAPE = ["strings_open", "bass_open", "bass_gain", "held_gain"]
 TRACKS = ["bass", "held", "snare", "tick"]
-SONG_KEYS = ["name", "lead", "bass", "held", "strings", "levels", "mix", "shape", "steps", "anchor", "entry", "sections", "patterns",
-             "tracks", "chords", "drums", "bells", "slides", "sweeps", "reeds", "cues"]
+SONG_KEYS = ["comment", "name", "lead", "bass", "held", "strings", "levels", "mix", "shape", "steps", "anchor", "entry", "sections", "patterns",
+             "tracks", "chords", "drums", "bells", "slides", "sweeps", "reeds", "cues", "patches"]
+PIECE_KEYS = ["comment", "name", "lead", "bass", "strings", "levels", "low", "drum", "snare", "chords", "patches"]
+WAVE_BASS = 120                                          # argo/patch.h
 SONG_MAX = 5400
 
 
@@ -42,13 +44,73 @@ def values(d):
     listed = lambda f, m: re.findall(r'"([^"]+)"', re.search(m + r" ((?:.*\\\n)*.*)", (ROOT / f).read_text())[1])
     sounds = listed("instruments/cs80_sounds.h", "CS80_NAME_LIST") + listed("instruments/cs80_own.h", "CS80_OWN_NAME_LIST")
     strings = names("engines/ens_engine.c", r'^\s*\{"([^"]+)", \{')
-    pick = lambda x, among: x if isinstance(x, int) else among.index(x)
+
+    def pick(what, x, among):
+        if x in among:
+            return among.index(x)
+        if type(x) is int and 0 <= x < len(among):
+            return x
+        near = difflib.get_close_matches(str(x).upper(), among, 4, .4)
+        raise SystemExit(f"{what}: there is no sound {x!r}" + (f"; {', '.join(near)}?" if near else ""))
     v = [0] * len(keys)
     known("levels", d["levels"], [k.lower() for k in keys if k not in ("SOUND", "LOW")])
     for k, x in d["levels"].items():
         v[keys.index(k.upper())] = x
-    v[keys.index("SOUND")], v[keys.index("LOW")] = pick(d["strings"], strings), pick(d["bass"], sounds)
-    return v, lambda x: pick(x, sounds)
+    v[keys.index("SOUND")], v[keys.index("LOW")] = pick("strings", d["strings"], strings), WAVE_BASS if d["bass"] == "WAVE BASS" else pick("bass", d["bass"], sounds)
+    return v, lambda what, x: pick(what, x, sounds)
+
+
+def patches(d, sound):
+    """A song's own sounds, as argo/patch.h keeps them: {"lead": {"I": {"LP": 90}, "II": {..}, "BRILL": 10}, "seq": {..},
+    "held": {"from": "SOUND", ..}, "strings": {"from": "SOUND", ..}}. The names and the values are the PATCH page's."""
+    head = (ROOT / "argo/patch.h").read_text()
+    fields = {n: (int(i), int(hi), show) for n, i, hi, show in re.findall(r'FIELD\("([^"]+)", (\d+), (\d+), SH_(\w+)\)', head)}
+    ui = (ROOT / "argo/patch_ui.h").read_text()
+    shown = {show: re.findall(r'"([^"]+)"', re.search(rf"\*const {n}\[\] = \{{(.*?)\}}", ui)[1]) for show, n in
+             (("FEET", "FEET"), ("WAVE", "WAVES"), ("LFO", "LFOS"), ("CHORUS", "CHORUSES"))}
+    shown["SWITCH"] = ["OFF", "ON"]
+    known("patches", d.get("patches", {}), ["lead", "seq", "held", "strings"])
+    out = []
+
+    def value(where, name, x, on_top):
+        i, hi, show = fields[name]
+        if show in shown:
+            if x not in shown[show]:
+                raise SystemExit(f"{where} {name}: {x!r}; there are {', '.join(shown[show])}")
+            return i + on_top, shown[show].index(x)
+        n = x + 64 if show == "MID" else x
+        if type(x) is not int or not 0 <= n <= hi:
+            low = 64 if show == "MID" else 0
+            raise SystemExit(f"{where} {name}: {x}; it goes from {-low} to {hi - low}")
+        return i + on_top, n
+
+    layer = [n for n, f in fields.items() if f[0] < 26]
+    for part, where in enumerate(("lead", "seq", "held", "strings")):
+        if where not in d.get("patches", {}):
+            continue
+        p, pick = dict(d["patches"][where]), 0
+        if part < 2:
+            if "from" in p:
+                raise SystemExit(f"{where}: its sound is the song's own ({'lead' if part == 0 else 'bass'}); no from here")
+            base = WAVE_BASS if part and d["bass"] == "WAVE BASS" else sound(*(("bass", d["bass"]) if part else ("lead", d["lead"])))
+        elif "from" in p:
+            base = sound(f"{where} from", p.pop("from"))
+            pick = base + 1
+        elif part == 2 and "held" in d:
+            base = sound("held", d["held"])
+        else:
+            raise SystemExit(f"{where}: from which sound? Say \"from\"")
+        pairs = []
+        both = [n for n, f in fields.items() if (f[0] >= 110 if base == WAVE_BASS else 52 <= f[0] < 110)]
+        known(where, p, both + ([] if base == WAVE_BASS else ["I", "II"]))
+        for k, x in p.items():
+            if k in ("I", "II"):
+                known(f"{where} {k}", x, layer)
+                pairs += [value(f"{where} {k}", n, y, 26 * (k == "II")) for n, y in x.items()]
+            else:
+                pairs.append(value(where, k, x, 0))
+        out.append(bytes([part, pick, base, len(pairs)]) + b"".join(map(bytes, sorted(pairs))))
+    return bytes([len(out)]) + b"".join(out) if out else b""
 
 
 def summed(magic, body):
@@ -125,9 +187,10 @@ def song(d):
         tables += struct.pack("<HB", at, key)
     for at, s in cues:
         tables += struct.pack("<H", at) + text(s, 8)
+    tables += patches(d, sound)
     sections = b"".join(struct.pack("<H", at) + text(s, 8) for s, at in d["sections"])
     mix, shape = d.get("mix", {}), d.get("shape", {})
-    head = text(d["name"], 11) + b"\0" + bytes([sound(d["lead"]), sound(d["held"])]) + bytes(v) + bytes(mix.get(k, 100 if k == "BACKING" else 0) for k in MIX)
+    head = text(d["name"], 11) + b"\0" + bytes([sound("lead", d["lead"]), sound("held", d["held"])]) + bytes(v) + bytes(mix.get(k, 100 if k == "BACKING" else 0) for k in MIX)
     head += bytes(shape.get(k, 64) for k in SHAPE) + struct.pack("<HBH", steps, anchor, d.get("entry", 0))
     head += struct.pack("<BBHHHBBBB", len(d["sections"]), len(pats), len(chords), len(drums), len(bells), len(slides), len(sweeps), len(reeds), len(cues))
     size = 12 + len(head) + len(sections) + len(tables)
@@ -137,6 +200,7 @@ def song(d):
 
 
 def pack(d):
+    known("the piece", d, PIECE_KEYS)
     v, sound = values(d)
     name = d["name"].upper().encode("ascii")
     if not 0 < len(name) < 12:
@@ -147,10 +211,10 @@ def pack(d):
     chords = d["chords"]
     if not 1 <= len(chords) <= 8 or any(not 1 <= len(k) <= 4 or list(k) != sorted(k) or not 1 <= b <= 16 for k, b in chords):
         raise SystemExit("chords: one to eight, each of one to four rising notes and 1 to 16 beats")
-    body = name.ljust(12, b"\0") + bytes([sound(d["lead"])]) + bytes(v) + "".join(lines).encode("ascii")
+    body = name.ljust(12, b"\0") + bytes([sound("lead", d["lead"])]) + bytes(v) + "".join(lines).encode("ascii")
     for k, b in chords + [([], 0)] * (8 - len(chords)):
         body += bytes(list(k) + [0] * (4 - len(k)) + [b])
-    return summed(b"ARG1", body)
+    return summed(b"ARG1", body + patches(d, sound))
 
 
 if __name__ == "__main__":
