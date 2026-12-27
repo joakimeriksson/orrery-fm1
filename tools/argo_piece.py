@@ -98,6 +98,7 @@ def patches(d, sound):
             pick = base + 1
         elif part == 2 and "held" in d:
             base = sound("held", d["held"])
+            pick = 0 if base else 1                      # (a song's held sound 0 is "none" to ARGO: it has to be picked)
         else:
             raise SystemExit(f"{where}: from which sound? Say \"from\"")
         pairs = []

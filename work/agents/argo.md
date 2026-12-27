@@ -225,4 +225,13 @@ After the review of PR #30 (tests/integration/argo_patch_hand.h; each failed on 
   upload; call it before anything new that changes `kept.now` or `now_p`. "As you found it" is kept for each part. LEVEL and OPEN are not in the lead's undo.
 - An ARGO without PATCH makes a scene with WAVE BASS (K_LOW 120) new again, all of it: `take_ok` there refuses the number.
 
+After the merge, from an independent review (each but the last has a test that fails on c93486d):
+- `glides_move` sends SEQ's level to the wave bass too: under a hand only 0 had been heard. A second instrument on a track needs this and `give()`.
+- `cs_param` stages the lead again where a staged sound may still wait: the ring is read before it, so the newer value was overwritten.
+- `held_pin()` also after PRESETS; `lead_fold()` keeps BRILL, RESO, GLIDE, vibrato and BODY with the edits when another sound is picked (a sound only PLAY has turned is as made again).
+- The chorus' DEPTH glides (`swing_now`) in an edited sound: a click moved the delay 5 frames at once, up to 91 % of the note; now 0.3 %. CHORUS and WAVE are switches and still switch at once.
+- A program change ends REC's listening; the settings are not written during it; a pick for STR stays under another string machine; a song's held sound 0 with edits is picked.
+- `lead_send` clears `cs_away` first (by reading: no test).
+Worst block 56.3 % (HARBOUR), 65.7 % (heavy patches), 0 overruns; module file 144740 B, RAM code 13452 B.
+
 Checks: argo_native.py (argo_patch.h, argo_patch_hand.h), tests/native/wave_bass_test.c, argo_patch_emu.py (SMK-37: the page, SAVE, a power cycle), and those above.

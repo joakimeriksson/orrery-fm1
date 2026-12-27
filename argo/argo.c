@@ -841,12 +841,14 @@ static void cs_param(uint32_t id, int32_t v)
     else if (id == MD_CS80_VOICE_COUNT) kept.voices = (uint8_t)v;
     else if (id == MD_CS80_TOUCH) kept.touch = (uint8_t)v;
     else {
+        if (id == MD_CS80_SOUND) lead_fold();
         if (id == MD_CS80_SOUND) for (uint32_t i = 1; i <= MD_CS80_SETTINGS_BYTES; i++)
             if (!(CS_ALWAYS & CS_BIT(i))) { kept.now.own &= (uint16_t)~CS_BIT(i); kept.now.cs[i - 1] = 0; }
         kept.now.own |= (uint16_t)CS_BIT(id);
         kept.now.cs[id - 1] = (uint8_t)v;
         if (id == MD_CS80_SOUND) cs_param(MD_CS80_TOUCH_BRILL, (int32_t)lead_open((uint32_t)v));
         if (id == MD_CS80_SOUND || audition) part_send(PART_LEAD);
+        else if (stage_on[PART_LEAD] && id != MD_CS80_LEVEL) stage(PART_LEAD, PART_LEAD);   /* (one that waits there would come after this value, with the one before) */
     }
     touch();
 }
@@ -955,7 +957,7 @@ static void knob_turn(uint32_t i, int32_t clicks)
     if (k->kind > K_CS && k->kind < M_FIRST) { edit_turn(k, clicks); return; }
     int32_t v = knob_get(k) + clicks * k->step;
     v = k->kind == K_LOW ? low_turn(knob_get(k), clicks) : v < k->lo ? k->lo : v > k->hi ? k->hi : v;
-    if (k->kind == K_SOUND) now_p.pick[PART_STR] = 0;   /* (a pick of PATCH's goes: this is a new one) */
+    if (k->kind == K_SOUND && (v >= (int32_t)ENS_N_PRESETS || knob_get(k) >= (int32_t)ENS_N_PRESETS)) now_p.pick[PART_STR] = 0;   /* (a pick of PATCH's goes: this is a new one. Under another string machine it stays) */
     fader_caught = 0;                            /* (what it moved may be a fader's) */
     if (k >= FADER && k < FADER + CHANNELS) { level_to(k, v); return; }
     if (k->kind == K_BACK || k->kind == K_FAT || k->kind == K_DRONE || k->kind >= M_FIRST || (k->kind == K_CS && k->id == MD_CS80_LEVEL)) { level_to(k, v); return; }
@@ -1114,7 +1116,7 @@ static void midi(uint32_t st, uint32_t d1, uint32_t d2)
         (void)put(TO_CS, &e, 48u);
         return;
     }
-    case 0xC0u: if (d1 < MD_CS80_SOUNDS) cs_param(MD_CS80_SOUND, (int32_t)d1); return;
+    case 0xC0u: if (d1 < MD_CS80_SOUNDS) { patch_yours(); cs_param(MD_CS80_SOUND, (int32_t)d1); } return;
     case 0xB0u:
         if (d1 == 1u || (smk && d1 == 11u)) press_all(d2);
         else if (smk && d1 >= 70 && d1 <= 73) fader_move(d1 - 70, (int32_t)d2);
@@ -1266,7 +1268,7 @@ static void draw(uint32_t full)
         for (i = 0; i < MD_CS80_VOICES; i++) if (meter_seen[i] != meter[i]) { meter_seen[i] = meter[i]; change = 1; }
     }
     if (change) draw_meter();
-    if (dirty && now - t_save > 2000u) { save(); drawn = ~0u; }
+    if (dirty && !comparing && now - t_save > 2000u) { save(); drawn = ~0u; }
 #ifdef ARGO_PROF
     {
         static uint32_t next;

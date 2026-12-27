@@ -102,6 +102,10 @@ PATCH_FN static void patch_layer(void)                    /* the same row of the
     if (patch_wave() || patch_row >= 2u * LAYER_ROWS) return;
     patch_row_to(patch_row < LAYER_ROWS ? (int32_t)LAYER_ROWS : -(int32_t)LAYER_ROWS);
 }
+PATCH_FN static void held_pin(void)                       /* an edited HELD has its sound for itself, whatever SEQ gets */
+{
+    if (!held_own() && !now_p.pick[PART_HELD] && part_slot(PART_HELD)) now_p.pick[PART_HELD] = (uint8_t)(now_p.s[PART_HELD].base + 1u);
+}
 PATCH_FN static void patch_pick(int32_t clicks)           /* PRESETS: another sound for the part */
 {
     int32_t v = (int32_t)part_sound(patch_part), n = (int32_t)MD_CS80_SOUNDS;
@@ -112,6 +116,7 @@ PATCH_FN static void patch_pick(int32_t clicks)           /* PRESETS: another so
         v = ((v + clicks) % n + n) % n;
         now_p.pick[patch_part] = 0;
         if (v != (int32_t)part_natural(patch_part)) now_p.pick[patch_part] = (uint8_t)(v + 1);
+        held_pin();
         part_refresh(patch_part);
     }
     if (patch_row >= patch_rows()) patch_row = 0;
@@ -132,7 +137,7 @@ PATCH_FN static void patch_turn(const knob_t *k, int32_t clicks)
     drawn = ~0u;
     if (own) { cs_param(own, v); return; }
     if (!part_slot(patch_part)) { s->on = 1; s->base = (uint8_t)base; slot_base(base, s->v); }
-    if (patch_part == PART_HELD && !held_own() && !now_p.pick[PART_HELD]) now_p.pick[PART_HELD] = (uint8_t)(base + 1u);   /* its own from here, whatever SEQ gets */
+    if (patch_part == PART_HELD) held_pin();
     s->v[k->id] = (uint8_t)v;
     slot_tidy(s);
     patch_let_go();

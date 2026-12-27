@@ -74,6 +74,8 @@ typedef struct {
     uint32_t at, ages, noise, lfo_phase, pwm_phase[2], ring_phase, chorus_phase, chorus_w;
     int32_t brill_now, reso_now;        /* those two as they sound, 1/256 */
     int32_t panel_now[8], panel_was[10];        /* the layers' HP, its resonance, LP and its, the same; what they (and the two above) were before SOUND */
+    int32_t swing_now;                  /* how far the chorus' delay moves, 1/256 frame */
+    uint8_t heard, swing_mode;          /* a voice sounds; the chorus swing_now is of */
     uint8_t own, jumped;                /* the sound is a player's (md_cs80_sound_set): its filters glide. SOUND came in this block */
     int32_t bend256, ribbon256, ribbon_now, last256, lfo_random, ring_env, ring_inc, chorus_fb;
     int32_t lfo[MD_CS80_TICKS], pwm[2][MD_CS80_TICKS];

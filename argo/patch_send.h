@@ -29,6 +29,14 @@ PATCH_FN static uint32_t part_get(uint32_t part, uint32_t id)
     slot_base(part_sound(part), v);
     return v[id];
 }
+PATCH_FN static void lead_fold(void)                      /* before another sound: the values its own pages turn go with the edits, to be there when it is picked again */
+{
+    slot_t *s = &now_p.s[PART_LEAD];
+    if (!part_slot(PART_LEAD) && (page != PG_PATCH || s->on)) return;   /* (a sound that only PLAY has turned is as made again, as ever; another's edits stay) */
+    if (!s->on) { s->on = 1; s->base = (uint8_t)part_sound(PART_LEAD); slot_base(s->base, s->v); }
+    for (uint32_t i = 0; i < FIELDS; i++) if (lead_own(i)) s->v[i] = (uint8_t)part_get(PART_LEAD, i);
+    slot_tidy(s);
+}
 PATCH_FN static void stage(uint32_t to, uint32_t part)    /* a part's sound as it is now to an instrument */
 {
     slot_t s = {.on = 1, .base = (uint8_t)part_sound(part)};
@@ -63,6 +71,8 @@ PATCH_FN static void part_send(uint32_t part)
 }
 PATCH_FN static void lead_send(void)                      /* its sound and every value that is its own */
 {
+    cs_away = audition != 0;                     /* (first: what the audio reads back after these is the lead's) */
+    FENCE();
     for (uint32_t id = 1; id <= MD_CS80_SETTINGS_BYTES; id++) if (kept.now.own & CS_BIT(id)) {
         param(TO_CS, id, kept.now.cs[id - 1]);   /* (SOUND is the first: it sets the ones that are not its own) */
         shown[id] = kept.now.cs[id - 1];
