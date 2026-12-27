@@ -275,6 +275,122 @@ static int test_capture(void)
     return 0;
 }
 
+/* the sound page's library, REC's comparison and SEL + REC's copy (M4-06) */
+static uint8_t snd[2][MD_ARP_SETTINGS_BYTES];
+static const uint8_t *sound_at(uint32_t t) { return &proj()->sound[md_project_sound_offset(proj(), t)]; }
+static int test_sound_library(void)
+{
+    CHECK(band() == 0 && studio() == 0);
+    CHECK(press(ST_BTN_ENV) == 0);
+    memcpy(snd[0], sound_at(0), sizeof snd[0]);
+    /* all the way down, up through the twenty, each whole and named */
+    turn(ST_ENC_PRESETS, -40);
+    for (uint32_t k = 0; k < MD_ARP_SOUNDS; k++) {
+        char name[32];
+        if (k) turn(ST_ENC_PRESETS, 1);
+        snprintf(name, sizeof name, "%u %s", (unsigned)k + 1u, MD_ARP2600.presets[k].name);
+        CHECK(!memcmp(sound_at(0), MD_ARP2600.presets[k].settings, MD_ARP_SETTINGS_BYTES) && !strcmp(at(4, 150), name));
+    }
+    turn(ST_ENC_PRESETS, 1);                                 /* the last: stays */
+    CHECK(!memcmp(sound_at(0), MD_ARP2600.presets[MD_ARP_SOUNDS - 1u].settings, MD_ARP_SETTINGS_BYTES));
+    /* a knob: changed, still named; every parameter on its named row's knob */
+    turn(ST_ENC_KNOB1, -4);
+    CHECK(!strcmp(at(4, 150), "20 SOFT LEAD *"));
+    turn(ST_ENC_KNOB1, 4);
+    CHECK(!strcmp(at(4, 150), "20 SOFT LEAD"));
+    turn(ST_ENC_SELECT, -20);
+    for (uint32_t r = 0; r < MD_ARP2600.processor.row_count; r++) {
+        const md_param_row_t *row = &MD_ARP2600.processor.rows[r];
+        if (r) turn(ST_ENC_SELECT, 1);
+        CHECK(has(row->name));
+        for (uint32_t k = 0; k < 4u; k++) {
+            int32_t was, now;
+            if (!row->id[k]) { CHECK(!*at(4 + (int)k * 59, 56)); turn(ST_ENC_KNOB1 + k, 1); continue; }
+            CHECK(md_edit_param_get(&E, 0, row->id[k], &was) == MD_OK);
+            turn(ST_ENC_KNOB1 + k, 1);
+            CHECK(md_edit_param_get(&E, 0, row->id[k], &now) == MD_OK);
+            if (now == was) { turn(ST_ENC_KNOB1 + k, -1); CHECK(md_edit_param_get(&E, 0, row->id[k], &now) == MD_OK); }
+            CHECK(now != was);
+        }
+    }
+    /* REC: the sound as the page found it, exactly; again: the edited one; heard */
+    memcpy(snd[1], sound_at(0), sizeof snd[1]);
+    CHECK(press(ST_BTN_REC) == 0 && !memcmp(sound_at(0), snd[0], sizeof snd[0]) && has("AS IT WAS. REC: YOURS"));
+    CHECK(press(ST_BTN_REC) == 0 && !memcmp(sound_at(0), snd[1], sizeof snd[1]) && has("YOURS AGAIN"));
+    CHECK(md_edit_undo(&E) == MD_OK && !memcmp(sound_at(0), snd[0], sizeof snd[0]));
+    CHECK(md_edit_undo(&E) == MD_OK && !memcmp(sound_at(0), snd[1], sizeof snd[1]));
+    const md_session_capture_t *cap;
+    int32_t v;
+    CHECK(frames(4) == 0 && capture(&cap) == 0);
+    for (uint32_t i = 0; i < MD_ARP2600.processor.param_count; i++)
+        CHECK(md_edit_param_get(&E, 0, MD_ARP2600.processor.params[i].id, &v) == MD_OK && cap->base[0][i] == v);
+    /* saved with the project and read back, byte for byte */
+    CHECK(press(ST_BTN_SAVE) == 0 && frames(4) == 0 && has("SAVED"));
+    turn(ST_ENC_PRESETS, -3);
+    CHECK(memcmp(sound_at(0), snd[1], sizeof snd[1]));
+    for (uint32_t i = 0; i < 2u; i++) {                      /* (asked twice: there are changes) */
+        st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
+        CHECK(press(ST_BTN_SAVE) == 0);
+        st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+        CHECK(frames(1) == 0);
+    }
+    CHECK(frames(4) == 0 && !memcmp(sound_at(0), snd[1], sizeof snd[1]));
+    /* SEL + REC: the bass's sound on the lead, one undo; not onto another instrument */
+    uint8_t lead[MD_ARP_SETTINGS_BYTES];
+    CHECK(proj()->track[1].instrument == MD_ARP2600.processor.id);
+    memcpy(lead, sound_at(1), sizeof lead);
+    st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
+    CHECK(press(ST_BTN_REC) == 0);
+    st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+    CHECK(frames(1) == 0 && has("SOUND COPIED TO LEAD") && has("ROW 9/9"));   /* (SEL's release: not the next row) */
+    CHECK(!memcmp(sound_at(1), snd[1], sizeof lead) && !memcmp(sound_at(0), snd[1], sizeof lead));
+    CHECK(md_edit_undo(&E) == MD_OK && !memcmp(sound_at(1), lead, sizeof lead));
+    CHECK(press(ST_BTN_GLO) == 0);
+    turn(ST_ENC_ALGORITHM, 1);
+    CHECK(press(ST_BTN_REC) == 0 && has("THE SOUND AS IT WAS FOUND"));   /* (another instrument: from its own sound) */
+    CHECK(press(ST_BTN_ENV) == 0);
+    st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
+    CHECK(press(ST_BTN_REC) == 0 && has("NO OTHER PART PLAYS THIS"));
+    st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+    return 0;
+}
+/* REC always comes back to the sound the page found (review of M4-06): after a comparison and another edit, after an
+ * undo, after another track; and SEL + REC copies from a sound's page only */
+static int test_sound_found(void)
+{
+    uint8_t a[MD_ARP_SETTINGS_BYTES], b[MD_ARP_SETTINGS_BYTES], c[MD_ARP_SETTINGS_BYTES];
+#define IS(x) (!memcmp(sound_at(0), x, sizeof x))
+    CHECK(band() == 0 && studio() == 0 && press(ST_BTN_ENV) == 0);
+    memcpy(a, sound_at(0), sizeof a);
+    turn(ST_ENC_KNOB1, 5);
+    memcpy(b, sound_at(0), sizeof b);
+    CHECK(press(ST_BTN_REC) == 0 && IS(a));
+    turn(ST_ENC_KNOB2, 3);                                   /* an edit from the found one */
+    memcpy(c, sound_at(0), sizeof c);
+    CHECK(!IS(a) && !IS(b));
+    CHECK(press(ST_BTN_REC) == 0 && IS(a) && press(ST_BTN_REC) == 0 && IS(c));
+    turn(ST_ENC_PRESETS, 1);
+    CHECK(press(ST_BTN_REC) == 0 && IS(a));
+    CHECK(md_edit_undo(&E) == MD_OK && !IS(a));              /* the undo of REC */
+    CHECK(press(ST_BTN_REC) == 0 && IS(a) && has("AS IT WAS. REC: YOURS"));
+    CHECK(press(ST_BTN_REC) == 0 && !IS(a));
+    smk = 1;                                                 /* another track and back, each with its own */
+    st_pad(&ST, 14, 100);
+    CHECK(frame() == 0 && ST.track == 1);
+    turn(ST_ENC_KNOB1, 2);
+    for (uint32_t i = 0; i < 5u && ST.track; i++) { st_pad(&ST, 14, 100); CHECK(frame() == 0); }
+    CHECK(ST.track == 0 && ST.page == ST_SOUND && press(ST_BTN_REC) == 0 && IS(a));
+    smk = 0;
+    /* LIVE by its own way, then SEL + REC: no copy */
+    uint8_t lead[MD_ARP_SETTINGS_BYTES];
+    memcpy(lead, sound_at(1), sizeof lead);
+    ST.back = ST_SOUND; ST.page = ST_LIVE;
+    st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
+    CHECK(press(ST_BTN_REC) == 0 && !memcmp(lead, sound_at(1), sizeof lead));
+    st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+#undef IS
+    return 0;
+}
 /* the pages: each sound from its descriptor, a knob a parameter that reaches audio, an instrument choice */
 static int test_sound_pages(void)
 {
@@ -286,6 +402,7 @@ static int test_sound_pages(void)
     for (char *q = name; *q; q++) if (*q >= 'a' && *q <= 'z') *q = (char)(*q - 32);
     CHECK(!strcmp(at(4, 56), name));
     const md_param_desc_t *pd = &MD_ARP2600.processor.params[1];
+    CHECK(has("FILTER  ROW 1/9"));
     int32_t before, after;
     CHECK(md_edit_param_get(&E, 0, pd->id, &before) == MD_OK);
     int32_t clicks = before + 3 <= pd->max ? 3 : -3;
@@ -929,6 +1046,8 @@ int main(void)
 {
     RUN(test_capture);
     RUN(test_sound_pages);
+    RUN(test_sound_library);
+    RUN(test_sound_found);
     RUN(test_steps);
     RUN(test_modifiers);
     RUN(test_entry);

@@ -906,3 +906,9 @@ six largest main-loop functions, -Os on band.c and song.c: ORRERY 275,600 B. Nex
   tests/integration/smk_emu.py (needs the SMK-37 package: `./build.sh --board smk37 --only --modules ORRERY/module`
   in an fm1-dock checkout; fm1-dock main has the pad lights, exported to a scratch folder with git archive since
   fm1-harbor-c1 is another branch). The FM-1 emulator image now has 888 B before HX: M4-06 needs room first.
+- 2026-12-24, M4-06 built on branch `studio-sounds` (from smk-studio, PR #23; worktree orrery-fm1-m4, uncommitted):
+  twenty 2600 sounds, named rows, REC compares, SEL + REC copies; decision 016, evidence sounds.md. Open: AMP SUSTAIN
+  and LEVEL step at once in the ARP engine (up to 5.5 % a knob step): a fix in fm1-harbor, needs the owner's word to
+  write there. Nobody has listened to the nine. Next after review: M7-01, or M6-01's scope (the owner's choice).
+
+- 2026-12-24, M4-06: LEVEL and AMP SUSTAIN glide now: engine fixed in fm1-harbor-proc (`orrery-engines`, committed there, not pushed) and taken here. ram_text is full (16,384 B): free some before any hot code. M6-01: scope A accepted; next. Nine sounds still unheard; nothing on a device.

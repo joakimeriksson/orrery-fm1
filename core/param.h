@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include "hot.h"
 
-#define MD_API_VERSION 3u /* source contract: optional settings access added (decision 008); 2 added readback */
+#define MD_API_VERSION 4u /* source contract: optional parameter rows added (decision 016); 3 settings access (008), 2 readback */
 #define MD_SAMPLE_RATE 44100u
 #define MD_MAX_RENDER_FRAMES 256u
 #define MD_TRACKS 5u /* runtime tracks (sequencer sources 0..4), all five in the v1 project wire (decision 003) */
@@ -54,6 +54,13 @@ typedef struct {
     uint16_t label_count;
 } md_param_desc_t;
 
+/* A named row of a panel's page: up to four parameters by ID (0: an empty place), and how many letters of their
+ * names repeat the row's (AMP ATTACK on the row AMP ENV is shown as ATTACK). */
+typedef struct {
+    const char *name;
+    uint8_t id[4], skip;
+} md_param_row_t;
+
 /* These are runtime descriptors, never a disk format. Native integer units are
  * authoritative. Logarithmic/time mappings use an adapter's documented integer
  * conversion and display labels; the UI must not assume linear Hertz spacing. */
@@ -67,6 +74,9 @@ typedef struct {
     uint16_t param_count;
     const md_param_desc_t *params;
     uint16_t max_settings_bytes; /* raw settings payload, excludes project directory */
+    /* API 4, optional (NULL/0: the panel takes params four at a time in their order). Every parameter once. */
+    uint16_t row_count;
+    const md_param_row_t *rows;
 } md_processor_desc_t;
 
 /* Namespace is session routing, not part of an individual descriptor's local ID.

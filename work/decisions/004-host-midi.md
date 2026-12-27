@@ -1,6 +1,7 @@
 # 004 — Host MIDI timing: what ORRERY takes from the Dock (M6-01)
 
-Status: proposed (claude, 2026-12-23). The owner decides the scope question at the end. M6-02 builds on it.
+Status: accepted, scope A: the Dock's MIDI clock as it is (owner, 2026-12-25; proposed by claude, 2026-12-23). M6-02
+builds on it.
 
 ## What the Dock already gives a module
 

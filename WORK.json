@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-23T21:59:04+00:00",
+  "updated_at": "2026-12-25T09:18:45+00:00",
   "tasks": [
     {
       "id": "M0-01",
@@ -4667,8 +4667,8 @@
     {
       "id": "M4-06",
       "title": "Sound library (twenty sounds a part) and sound editor",
-      "status": "todo",
-      "owner": null,
+      "status": "done",
+      "owner": "claude",
       "depends_on": [
         "M4-01",
         "M4-02"
@@ -4678,10 +4678,135 @@
         "sound-library",
         "module-integration"
       ],
-      "summary": "",
-      "next": "Design the nine new ARP sounds and the editor's rows; owner decides user-library storage (PLAN.md, Sound library and editor).",
-      "validation": [],
-      "history": [],
+      "summary": "Twenty 2600 sounds in both panels, named rows, the page names its sound, REC compares, SEL+REC copies; SOFT LEAD and old sounds bit-identical; flash 3.7 KiB lower than before.",
+      "next": "Independent review (decision 016, evidence sounds.md); owner: listening, and the engine's sustain step.",
+      "validation": [
+        "native suites, 4 native integration scripts, orrery_emu (56.1 %), smk_emu (55.2 %), nine leads 56.2 %, 0 overruns; work/evidence/sounds.md",
+        "Accepted in review (two rounds on the engine's glide); owner accepted WAVE switches and fast filter turns as outside 'never click' (2026-12-25). work/evidence/sounds.md"
+      ],
+      "history": [
+        {
+          "at": "2026-12-24T20:06:04+00:00",
+          "action": "claim",
+          "actor": "claude",
+          "detail": "",
+          "from": {
+            "status": "todo",
+            "owner": null,
+            "summary": "",
+            "next": "Design the nine new ARP sounds and the editor's rows; owner decides user-library storage (PLAN.md, Sound library and editor).",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "",
+            "next": "Design the nine new ARP sounds and the editor's rows; owner decides user-library storage (PLAN.md, Sound library and editor).",
+            "validation": []
+          }
+        },
+        {
+          "at": "2026-12-24T20:06:04+00:00",
+          "action": "note",
+          "actor": "claude",
+          "detail": {
+            "summary": "Scope: 20 ARP sounds in the descriptor (both panels), named rows in the descriptor, the sound page names what it holds, REC compares with the sound as found, SEL+REC copies between bass and lead. Storage option (a): sounds live in the project.",
+            "next": "Implement on branch studio-sounds (from smk-studio); reclaim PERFORM's second copy of the patch table for flash.",
+            "validation": []
+          },
+          "from": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "",
+            "next": "Design the nine new ARP sounds and the editor's rows; owner decides user-library storage (PLAN.md, Sound library and editor).",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Scope: 20 ARP sounds in the descriptor (both panels), named rows in the descriptor, the sound page names what it holds, REC compares with the sound as found, SEL+REC copies between bass and lead. Storage option (a): sounds live in the project.",
+            "next": "Implement on branch studio-sounds (from smk-studio); reclaim PERFORM's second copy of the patch table for flash.",
+            "validation": []
+          }
+        },
+        {
+          "at": "2026-12-24T20:28:52+00:00",
+          "action": "note",
+          "actor": "claude",
+          "detail": {
+            "summary": "Twenty 2600 sounds in both panels, named rows, the page names its sound, REC compares, SEL+REC copies; SOFT LEAD and old sounds bit-identical; flash 3.7 KiB lower than before.",
+            "next": "Independent review (decision 016, evidence sounds.md); owner: listening, and the engine's sustain step.",
+            "validation": [
+              "native suites, 4 native integration scripts, orrery_emu (56.1 %), smk_emu (55.2 %), nine leads 56.2 %, 0 overruns; work/evidence/sounds.md"
+            ]
+          },
+          "from": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Scope: 20 ARP sounds in the descriptor (both panels), named rows in the descriptor, the sound page names what it holds, REC compares with the sound as found, SEL+REC copies between bass and lead. Storage option (a): sounds live in the project.",
+            "next": "Implement on branch studio-sounds (from smk-studio); reclaim PERFORM's second copy of the patch table for flash.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Twenty 2600 sounds in both panels, named rows, the page names its sound, REC compares, SEL+REC copies; SOFT LEAD and old sounds bit-identical; flash 3.7 KiB lower than before.",
+            "next": "Independent review (decision 016, evidence sounds.md); owner: listening, and the engine's sustain step.",
+            "validation": [
+              "native suites, 4 native integration scripts, orrery_emu (56.1 %), smk_emu (55.2 %), nine leads 56.2 %, 0 overruns; work/evidence/sounds.md"
+            ]
+          }
+        },
+        {
+          "at": "2026-12-24T20:28:53+00:00",
+          "action": "submit",
+          "actor": "claude",
+          "detail": "",
+          "from": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Twenty 2600 sounds in both panels, named rows, the page names its sound, REC compares, SEL+REC copies; SOFT LEAD and old sounds bit-identical; flash 3.7 KiB lower than before.",
+            "next": "Independent review (decision 016, evidence sounds.md); owner: listening, and the engine's sustain step.",
+            "validation": [
+              "native suites, 4 native integration scripts, orrery_emu (56.1 %), smk_emu (55.2 %), nine leads 56.2 %, 0 overruns; work/evidence/sounds.md"
+            ]
+          },
+          "to": {
+            "status": "review",
+            "owner": "claude",
+            "summary": "Twenty 2600 sounds in both panels, named rows, the page names its sound, REC compares, SEL+REC copies; SOFT LEAD and old sounds bit-identical; flash 3.7 KiB lower than before.",
+            "next": "Independent review (decision 016, evidence sounds.md); owner: listening, and the engine's sustain step.",
+            "validation": [
+              "native suites, 4 native integration scripts, orrery_emu (56.1 %), smk_emu (55.2 %), nine leads 56.2 %, 0 overruns; work/evidence/sounds.md"
+            ]
+          }
+        },
+        {
+          "at": "2026-12-25T09:18:45+00:00",
+          "action": "accept",
+          "actor": "reviewer-claude-m406",
+          "detail": "Accepted in review (two rounds on the engine's glide); owner accepted WAVE switches and fast filter turns as outside 'never click' (2026-12-25). work/evidence/sounds.md",
+          "from": {
+            "status": "review",
+            "owner": "claude",
+            "summary": "Twenty 2600 sounds in both panels, named rows, the page names its sound, REC compares, SEL+REC copies; SOFT LEAD and old sounds bit-identical; flash 3.7 KiB lower than before.",
+            "next": "Independent review (decision 016, evidence sounds.md); owner: listening, and the engine's sustain step.",
+            "validation": [
+              "native suites, 4 native integration scripts, orrery_emu (56.1 %), smk_emu (55.2 %), nine leads 56.2 %, 0 overruns; work/evidence/sounds.md"
+            ]
+          },
+          "to": {
+            "status": "done",
+            "owner": "claude",
+            "summary": "Twenty 2600 sounds in both panels, named rows, the page names its sound, REC compares, SEL+REC copies; SOFT LEAD and old sounds bit-identical; flash 3.7 KiB lower than before.",
+            "next": "Independent review (decision 016, evidence sounds.md); owner: listening, and the engine's sustain step.",
+            "validation": [
+              "native suites, 4 native integration scripts, orrery_emu (56.1 %), smk_emu (55.2 %), nine leads 56.2 %, 0 overruns; work/evidence/sounds.md",
+              "Accepted in review (two rounds on the engine's glide); owner accepted WAVE switches and fast filter turns as outside 'never click' (2026-12-25). work/evidence/sounds.md"
+            ]
+          }
+        }
+      ],
       "planned_lane": "B",
       "files": [
         "instruments/arp.c",
@@ -5512,8 +5637,8 @@
       "resources": [
         "host-midi"
       ],
-      "summary": "Decision 004 proposed: Dock v1.0.0+ already delivers F8/FA/FB/FC on time with HB_F_MIDI_RT (fm1-dock 7c67655, read at 2358f4f); missing: F2, source tags, in-block time, out deadline. Proposes using it as is, with a module-side PLL in M6-02.",
-      "next": "Owner chooses scope A (accept as is) or B (fm1-dock host work, needs approval to write there).",
+      "summary": "Owner chose scope A (2026-12-25): the Dock's HB_F_MIDI_RT clock as it is; F2, source tags, in-block time and an out deadline stay out (decision 004).",
+      "next": "Record the byte-level tests against the released Dock and the old-host behaviour, then submit; M6-02's PLL builds on it.",
       "validation": [],
       "history": [
         {
@@ -5557,6 +5682,30 @@
             "owner": "claude",
             "summary": "Decision 004 proposed: Dock v1.0.0+ already delivers F8/FA/FB/FC on time with HB_F_MIDI_RT (fm1-dock 7c67655, read at 2358f4f); missing: F2, source tags, in-block time, out deadline. Proposes using it as is, with a module-side PLL in M6-02.",
             "next": "Owner chooses scope A (accept as is) or B (fm1-dock host work, needs approval to write there).",
+            "validation": []
+          }
+        },
+        {
+          "at": "2026-12-25T09:18:45+00:00",
+          "action": "note",
+          "actor": "claude",
+          "detail": {
+            "summary": "Owner chose scope A (2026-12-25): the Dock's HB_F_MIDI_RT clock as it is; F2, source tags, in-block time and an out deadline stay out (decision 004).",
+            "next": "Record the byte-level tests against the released Dock and the old-host behaviour, then submit; M6-02's PLL builds on it.",
+            "validation": []
+          },
+          "from": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Decision 004 proposed: Dock v1.0.0+ already delivers F8/FA/FB/FC on time with HB_F_MIDI_RT (fm1-dock 7c67655, read at 2358f4f); missing: F2, source tags, in-block time, out deadline. Proposes using it as is, with a module-side PLL in M6-02.",
+            "next": "Owner chooses scope A (accept as is) or B (fm1-dock host work, needs approval to write there).",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Owner chose scope A (2026-12-25): the Dock's HB_F_MIDI_RT clock as it is; F2, source tags, in-block time and an out deadline stay out (decision 004).",
+            "next": "Record the byte-level tests against the released Dock and the old-host behaviour, then submit; M6-02's PLL builds on it.",
             "validation": []
           }
         }

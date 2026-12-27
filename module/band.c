@@ -5,6 +5,8 @@
 #include "engines/mp_engine.h"
 #include <string.h>
 
+const arp_seq_t *md_band_seq(uint32_t n) { return &ARP_SEQS[n % ARP_N_SEQS]; }
+
 /* ARP 1601 gates as percent of a sixteenth (arp_engine.c: SHORT a quarter, LONG three quarters). */
 #define GATE_SHORT 25u
 #define GATE_LONG 75u

@@ -7,6 +7,11 @@
 #include "builtin_ids.h"
 #define MD_ARP_SETTINGS_VERSION 1u
 #define MD_ARP_SETTINGS_BYTES 36u
+#define MD_ARP_SOUNDS 20u       /* the presets: the patch book's ten, nine more, SOFT LEAD the last */
+#define MD_ARP_BOOK 10u         /* the first after the book's */
+#define MD_ARP_SOFT_LEAD 19u
+/* the bytes of a payload that a panel shows or starts from (arp.c's fields[]) */
+enum { MD_ARP_B_CUTOFF=12, MD_ARP_B_RESONANCE=13, MD_ARP_B_GLIDE=19, MD_ARP_B_LEVEL=32 };
 /* IDs1..12 are the initial curated row; appended IDs expose the full sound.
  * All0..100 controls retain engine-native normalized units (detune50=center).
  * Octaves0..4 use explicit -2..+2 labels; reverb is reserved to the session. */

@@ -76,7 +76,7 @@ static int sounds_and_metadata(void)
 }
 static int arp_full_sound_parameters_and_source_presets(void)
 {
-    CHECK(MD_ARP2600.processor.param_count==35 && MD_ARP2600.preset_count==ARP_N_PATCHES);
+    CHECK(MD_ARP2600.processor.param_count==35 && MD_ARP2600.preset_count==MD_ARP_SOUNDS && MD_ARP_BOOK==ARP_N_PATCHES);
     for(uint32_t k=0;k<ARP_N_PATCHES;k++) {
         const arp_patch_t *p=&ARP_PATCHES[k];
         const uint8_t expected[]={p->vco1_wave,p->vco1_oct,p->vco1_pw,p->vco1_lvl,
