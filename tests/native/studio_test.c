@@ -1309,6 +1309,12 @@ static int test_projects(void)
     (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
     CHECK(press(ST_BTN_REC) == 0 && has("ERASE IT?") && nlen[1u + ST_SLOT_BANK]);
     (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+    /* a pad between the question and its answer (here the SMK-37's track before, and back) drops it, as a button does */
+    pad(13); pad(14);
+    CHECK(ST.page == ST_PROJECTS && !ST.load_ask);
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
+    CHECK(press(ST_BTN_REC) == 0 && has("ERASE IT?") && nlen[1u + ST_SLOT_BANK]);
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
     /* review B2: SEL held long on PROJECTS (pressed again, nothing else yet) is not LIVE: the chord then still erases
      * (slot 2: the project's: unsaved now) */
     (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);

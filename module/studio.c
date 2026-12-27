@@ -1246,6 +1246,7 @@ void st_midi_note(st_t *st, uint8_t key, uint8_t velocity)
 void st_pad(st_t *st, uint32_t pad, uint8_t velocity)
 {
     if (pad >= ST_PADS || !velocity) return;           /* (they act on the hit) */
+    st->load_ask = 0;                                   /* a question is asked of the next press: a pad is one */
     if (st->page == ST_STEPS && (st->entry || st->rec)) { say(st, "PADS WAIT FOR THE PASS"); return; }   /* (its keys
                                                         * are its notes; an edit now would join its undo) */
     if (st->page == ST_STEPS) { step_key(st, st->view * 16u + pad); return; }

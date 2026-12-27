@@ -809,7 +809,7 @@ and the pads, faders and the SMK-37's own buttons have these jobs:
 | --- | --- |
 | **pads** on the steps (SEQ) | the sixteen steps shown: the bottom row steps 1 to 8, the top row 9 to 16 (OCTAVE- and OCTAVE+ the sixteen shown). A pad does what the step's key does: a rest becomes a note, a note a rest |
 | **pads** on SONG | the sections, as the keys do |
-| **pads** elsewhere | bottom row: 1 to 5 mute the bass, lead, strings, drums and box; 6 everyone back (no mutes, no solo); 7 undo; 8 PLAY. Top row: 9 to 12 the edited track's patterns A to D from the next bar line; 13 the edited track alone (solo); 14 and 15 the track before and after; 16 the edited track's steps |
+| **pads** elsewhere (LIVE, PROJECTS and the rest) | bottom row: 1 to 5 mute the bass, lead, strings, drums and box; 6 everyone back (no mutes, no solo); 7 undo; 8 PLAY. Top row: 9 to 12 the edited track's patterns A to D from the next bar line; 13 the edited track alone (solo); 14 and 15 the track before and after; 16 the edited track's steps |
 | **pads** in step entry or a recorded pass | nothing (the screen says PADS WAIT FOR THE PASS): the keys are the notes, and an edit then would be taken back with the pass |
 | **faders** | the levels of the strings, the bass, the drums and the effects box, as in PERFORM. One move of a fader is one undo (a fader left still for over half a second, or another fader, starts a new move). In step entry or a pass they wait, as the pads do |
 | **<** and **>** | SELECT one step back or on (the step, the row or the track, as on the page) |
