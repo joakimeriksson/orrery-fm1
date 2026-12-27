@@ -48,7 +48,7 @@ static void all_targets(md_mixer_t *m)
 }
 static void slot_target(md_mixer_slot_t *s) { s->wet_target = s->bypass ? 0 : MD_MIX_UNITY_Q23; }
 
-int md_mixer_init(md_mixer_t *m)
+MD_COLD int md_mixer_init(md_mixer_t *m)   /* (once) */
 {
     if (!m) return MD_ERR_ARGUMENT;
     memset(m, 0, sizeof *m);

@@ -2,6 +2,8 @@
 /* STUDIO: the workstation panel (studio.h). MAIN context only: everything here goes through the editor (edits),
  * the recorder (step entry) or the session's MAIN calls (live notes, transport, the snapshot). */
 #include "module/studio.h"
+#include "effects/effects.h"
+#include "core/project_codec.h"
 #include <string.h>
 
 #define ST_RGB(r, g, b) ((uint16_t)((((r) & 0xF8u) << 8) | (((g) & 0xFCu) << 3) | ((b) >> 3)))
@@ -19,7 +21,7 @@
 #define KEY0 53                                  /* key 0 is F3 in octave 3 */
 
 static const char *const TRACK_NAME[MD_TRACKS] = {"BASS", "LEAD", "STRINGS", "DRUMS", "BOX"};
-static const char *const PAGE_NAME[ST_PAGES] = {"SOUND", "STEPS", "LIVE", "SONG", "MIX", "INSERTS", "RETURNS", "MASTER"};
+static const char *const PAGE_NAME[ST_PAGES] = {"SOUND", "STEPS", "LIVE", "SONG", "MIX", "INSERTS", "RETURNS", "MASTER", "PROJECTS"};
 static const char *const ROW_NAME[ST_STEP_ROWS] = {"NOTE", "CHORD", "FLAGS", "LOCK", "PATTERN", "EDIT", "RECORD"};
 static const char *const SONG_ROW[ST_SONG_ROWS] = {"SECTION", "MUTES", "EDIT"};
 static const char *const SONG_OP[] = {"ADD", "INSERT", "DELETE", "UNDO"};
@@ -230,9 +232,57 @@ md_edit_sink_t st_budget_sink(st_budget_t *b, md_edit_sink_t inner, const md_pro
             b->overlaps[t][n] = (uint8_t)(q->meta.mode == MD_PATTERN_CHORD ? overlaps(q) : 0u);
         }
     return (md_edit_sink_t){b, b_edit_bank, b_publish, b_submit, b_param, b_sound, inner.bind ? b_bind : 0,
-                            inner.effect ? b_effect : 0, b_admit, inner.stage_song ? b_song : 0};
+                            inner.effect ? b_effect : 0, b_admit, inner.stage_song ? b_song : 0, inner.shape};
 }
 static void seal(st_t *st) { md_edit_seal(st->c.editor); }
+
+/* ---- the performance macros (decision 017): PERFORM's four, on what STUDIO's project has. Each moves what is sent
+ * from the project's own value, clamped to the parameter's range; 0 sends the project's value exactly.
+ *   INTENSITY   the drums' level (+-50 %), the bass's and the box's half as far, the strings' an eighth the other way
+ *   MOVEMENT    the strings' ensemble depth (ENSEMBLE, ENS: +-25 % of its range), the bass's LFO to its filter
+ *               (+-12.5 %), the box's phaser's depth (+-25 %) and, half as far, its rate
+ *   BRIGHTNESS  the bass's and the strings' CUTOFF or TONE (+-15 %), an insert filter's cutoff (+-20 %); never a
+ *               resonance
+ *   SPACE       the lead's and the strings' reverb sends (+-50 % of full), their echo sends half as far, the echo's
+ *               feedback a quarter of that (never past 75 % by this)
+ * The lead's own sound (its instrument and its insert) is never moved: it is played live (plan 8.1). */
+static int named(const md_param_desc_t *d, const char *a)   /* (no strcmp in a module) */
+{
+    const char *n = d->name;
+    if (!n) return 0;
+    while (*a && *n == *a) n++, a++;
+    return *n == *a;
+}
+int st_shape(void *c, const int8_t *m, uint32_t t, uint16_t target, uint32_t proc, const md_param_desc_t *d, int32_t *v)
+{
+    (void)c;
+    uint32_t ns = target & MD_TARGET_GROUP_MASK, id = target & MD_TARGET_LOCAL_MASK;
+    int32_t r = d->max - d->min, x = *v, space = m[MD_MACRO_SPACE], bright = m[MD_MACRO_BRIGHTNESS];
+    if (ns == MD_TARGET_MIXER) {
+        int32_t i = m[MD_MACRO_INTENSITY];
+        if (id == MD_MIX_LEVEL && t != 1u) x = x * (t == 2u ? 400 - i : t == 3u ? 100 + i : 200 + i) / (t == 2u ? 400 : t == 3u ? 100 : 200);
+        else if ((id == MD_MIX_ECHO_SEND || id == MD_MIX_REVERB_SEND) && (t == 1u || t == 2u))
+            x += space * r / (id == MD_MIX_REVERB_SEND ? 100 : 200);
+        else return 0;
+    } else if (t == 1u) return 0;                       /* (the lead's sound: its instrument, its insert) */
+    else if (ns == MD_TARGET_INSTRUMENT) {
+        int32_t move = m[MD_MACRO_MOVEMENT];
+        if (t > 2u) return 0;
+        if (named(d, "CUTOFF") || named(d, "TONE")) x += bright * r * 3 / 1000;
+        else if (t == 2u && (named(d, "ENSEMBLE") || named(d, "ENS"))) x += move * r / 200;
+        else if (t == 0u && named(d, "LFO FILTER")) x += move * r / 400;
+        else return 0;
+    } else if (proc == MD_FX_PHASER_ID && (id == MD_PHASER_DEPTH || id == MD_PHASER_RATE))
+        x += m[MD_MACRO_MOVEMENT] * r / (id == MD_PHASER_DEPTH ? 200 : 400);
+    else if (proc == MD_FX_FILTER_ID && id == MD_FILTER_CUTOFF && ns != MD_TARGET_MASTER_FILTER) x += bright * r / 250;
+    else if (proc == MD_FX_ECHO_ID && id == MD_ECHO_FEEDBACK) {
+        int32_t cap = d->min + r * 3 / 4;
+        x += space * r / 400;
+        if (space > 0 && x > cap) x = *v > cap ? *v : cap;     /* (a project's own feedback past it stays) */
+    } else return 0;
+    *v = x < d->min ? d->min : x > d->max ? d->max : x;
+    return 1;
+}
 
 /* a parameter's value as it reads */
 static void value_text(char *p, const md_param_desc_t *d, int32_t v)
@@ -927,25 +977,78 @@ int st_project_from(md_project_t *out, const md_project_env_t *env, const md_ses
 /* ---- storage (M5-02, decision 013): the project in the module's primary bank, stopped only ---- */
 #define LOAD_ASK_MS 4000u
 static uint32_t unsaved(const st_t *st) { return md_edit_revision(st->c.editor) != st->saved_rev; }
-static void save_ask(st_t *st)
+static uint32_t slots(const st_t *st) { return st->c.host->bank_load_n && st->c.host->bank_save_n ? ST_SLOTS : 1u; }
+/* slot s's image into buf: 0, -1 none there, -2 there but not a whole one (its CRC, its length) */
+static int slot_read(st_t *st, uint32_t s, uint8_t *buf)
+{
+    const st_host_t *H = st->c.host;
+    if (!s) return H->bank_load && !H->bank_load(buf, MD_PROJECT_BYTES) ? 0 : -1;
+    if (s >= slots(st)) return -1;
+    int n = H->bank_load_n(s + ST_SLOT_BANK, buf, 0);
+    if (n < 0) return -1;
+    return n == (int)MD_PROJECT_BYTES && H->bank_load_n(s + ST_SLOT_BANK, buf, MD_PROJECT_BYTES) == n ? 0 : -2;
+}
+static void slot_scan(st_t *st, uint32_t s)
+{
+    uint8_t *buf = md_edit_spare(st->c.editor);   /* (free between edits) */
+    int r = slot_read(st, s, buf);
+    st->slot_name[s][0] = 0;
+    if (!r) r = md_project_peek(buf, MD_PROJECT_BYTES, st->slot_name[s]);
+    st->slot_state[s] = r == -1 ? ST_SLOT_EMPTY : r == MD_OK ? ST_SLOT_OK : r == MD_ERR_VERSION ? ST_SLOT_NEWER : ST_SLOT_BAD;
+    st->banks_free = st->c.host->bank_free ? (uint8_t)st->c.host->bank_free() : 0u;
+}
+static void projects_open(st_t *st)
+{
+    if (!st->c.host->bank_load) { say(st, "NO PROJECT STORAGE HERE"); return; }
+    for (uint32_t s = 0; s < slots(st); s++) slot_scan(st, s);
+    st->projects_back = st->page;
+    st->projects_row = st->row;
+    go(st, ST_PROJECTS);
+    st->pick = st->slot;
+    st->load_ask = 0;
+}
+static void projects_close(st_t *st)
+{
+    st->load_ask = 0;
+    go(st, st->projects_back < ST_PROJECTS ? st->projects_back : ST_LIVE);
+    st->row = st->projects_row;
+}
+/* asked again within LOAD_ASK_MS: a question answered by the same press on the same slot */
+static int asked(st_t *st, uint32_t kind, uint32_t now, const char *q)
+{
+    if (st->load_ask == kind && st->ask_slot == st->pick && now - st->load_ask_t < LOAD_ASK_MS) { st->load_ask = 0; return 1; }
+    st->load_ask = (uint8_t)kind;
+    st->ask_slot = st->pick;
+    st->load_ask_t = now;
+    say(st, q);
+    return 0;
+}
+static void slot_line(char *t, const st_t *st, uint32_t s)   /* "3 OXYGENE" */
+{
+    char *q = put_u(t, s + 1u);
+    *q++ = ' ';
+    *q = 0;
+    uint32_t k = st->slot_state[s];
+    put_upper(q, k == ST_SLOT_EMPTY ? "(EMPTY)" : k == ST_SLOT_NEWER ? "(NEWER ORRERY)" : k == ST_SLOT_BAD ? "(DAMAGED)" :
+                 st->slot_name[s][0] ? st->slot_name[s] : "(NO NAME)", 20);
+}
+static void save_ask(st_t *st, uint32_t s)
 {
     if (!st->c.host->bank_save) { say(st, "NO PROJECT STORAGE HERE"); return; }
     if (st->rec || st->entry) { say(st, "END THE PASS, THEN SAVE"); return; }
+    st->io_slot = (uint8_t)s;
     if (st->running) { st->save_wait = 1; say(st, "STOP TO SAVE"); return; }
     st->save_now = 1;                    /* this frame says it, the next saves (the save holds the loop ~0.1 s) */
     say(st, "SAVING");
 }
-static void load_ask(st_t *st, uint32_t now)
+static void load_ask(st_t *st, uint32_t now, uint32_t s)
 {
     if (!st->c.host->bank_load) { say(st, "NO PROJECT STORAGE HERE"); return; }
     if (st->running || st->rec || st->entry) { say(st, "STOP TO LOAD"); return; }
-    if (unsaved(st) && !(st->load_ask && now - st->load_ask_t < LOAD_ASK_MS)) {
-        st->load_ask = 1;
-        st->load_ask_t = now;
-        say(st, "UNSAVED: SEL+SAVE AGAIN");
-        return;
-    }
+    if (st->slot_state[s] == ST_SLOT_EMPTY) { say(st, "NOTHING SAVED THERE"); return; }
+    if (unsaved(st) && !asked(st, ST_ASK_LOAD, now, "UNSAVED: REC AGAIN TO LOAD")) return;
     st->load_ask = 0;
+    st->io_slot = (uint8_t)s;
     st->save_wait = 0;
     st->load_now = 1;
     say(st, "LOADING");
@@ -967,8 +1070,19 @@ static void save_do(st_t *st)
     seal(st);
     int status = md_edit_image(st->c.editor, &image);
     if (status) { say(st, "NOT SAVED: NOT VALID"); return; }
-    if (st->c.host->bank_save(image, MD_PROJECT_BYTES)) { say(st, "NOT SAVED: SAVE AGAIN"); return; }   /* dirty stays */
+    uint32_t s = st->io_slot;
+    if (s >= slots(st)) s = 0;
+    if (s ? st->c.host->bank_save_n(s + ST_SLOT_BANK, image, MD_PROJECT_BYTES) : st->c.host->bank_save(image, MD_PROJECT_BYTES)) {
+        say(st, s && st->slot_state[s] == ST_SLOT_EMPTY ? "NOT SAVED: THE DOCK IS FULL" : "NOT SAVED: SAVE AGAIN");
+        return;                                         /* dirty stays */
+    }
+    st->slot = (uint8_t)s;
+    if (st->c.host->bank_free) st->banks_free = (uint8_t)st->c.host->bank_free();
+    st->slot_state[s] = ST_SLOT_OK;
+    memcpy(st->slot_name[s], proj(st)->name, sizeof st->slot_name[s]);
+    st->slot_name[s][MD_PROJECT_NAME_BYTES - 1u] = 0;
     st->saved_rev = md_edit_revision(st->c.editor);
+    memcpy(st->macro_saved, proj(st)->macro, sizeof st->macro_saved);   /* REC on LIVE comes back to these */
     say(st, "SAVED");
 }
 static void load_do(st_t *st)
@@ -978,16 +1092,53 @@ static void load_do(st_t *st)
     seal(st);
     uint8_t *buf = md_edit_load_buffer(e);
     if (!buf) { say(st, "NOT LOADED: AGAIN"); return; }
-    if (st->c.host->bank_load(buf, MD_PROJECT_BYTES)) { say(st, "NONE SAVED (OR DAMAGED)"); return; }   /* none, or its CRC */
+    uint32_t s = st->io_slot < slots(st) ? st->io_slot : 0u;
+    if (slot_read(st, s, buf)) { say(st, "NONE SAVED (OR DAMAGED)"); return; }   /* none, or its CRC */
     int status = md_edit_load(e, MD_PROJECT_BYTES);
     if (status == ST_ERR_BUDGET && st->c.budget && st->c.budget->why) { say(st, st->c.budget->why); return; }
     if (status == MD_ERR_VERSION) { say(st, "SAVED BY A NEWER ORRERY"); return; }
     if (status) { say(st, "SAVED ONE DAMAGED: KEPT"); return; }
+    st->slot = (uint8_t)s;
     st->saved_rev = md_edit_revision(e);
+    memcpy(st->macro_saved, proj(st)->macro, sizeof st->macro_saved);
     for (uint32_t t = 0; t < MD_TRACKS; t++) st->pattern[t] = proj(st)->track[t].pattern;
     song_section_clamp(st);
     sound_forget(st);
     say(st, "LOADED: UNDO GOES BACK");
+}
+
+static void erase(st_t *st, uint32_t now)
+{
+    uint32_t s = st->pick;
+    if (!s) { say(st, "SLOT 1 STAYS: SAVE OVER IT"); return; }
+    if (st->slot_state[s] == ST_SLOT_EMPTY) { say(st, "EMPTY ALREADY"); return; }
+    if (st->running || st->rec || st->entry) { say(st, "STOP TO ERASE"); return; }
+    if (!asked(st, ST_ASK_ERASE, now, "ERASE IT? SEL+REC AGAIN")) return;
+    if (!stopped_now(st)) { say(st, "STOP TO ERASE"); return; }
+    seal(st);
+    if (st->c.host->bank_save_n(s + ST_SLOT_BANK, md_edit_spare(st->c.editor), 0)) { say(st, "NOT ERASED: AGAIN"); return; }
+    slot_scan(st, s);
+    if (s == st->slot) st->saved_rev = md_edit_revision(st->c.editor) - 1u;   /* (saved nowhere now: the * shows) */
+    say(st, "ERASED: ITS BANK IS FREE");
+}
+/* the name's letter at name_at, one of NAME_SET (a name in another alphabet is first spaces there) */
+static const char NAME_SET[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.";
+static void name_turn(st_t *st, int32_t d)
+{
+    char n[MD_PROJECT_NAME_BYTES];
+    const char *o = proj(st)->name;
+    uint32_t len = 0, at = st->name_at, k = 0, set = sizeof NAME_SET - 1u;
+    for (uint32_t i = 0; i < MD_PROJECT_NAME_BYTES - 1u && o[i]; i++)
+        if ((uint8_t)o[i] < 0x80u) n[len++] = o[i];
+        else if ((uint8_t)o[i] >= 0xc0u) n[len++] = ' ';   /* (a letter's lead byte: one space; the rest dropped) */
+    n[len] = 0;
+    while (len <= at) n[len++] = ' ';
+    n[len] = 0;
+    while (k < set && NAME_SET[k] != (n[at] >= 'a' && n[at] <= 'z' ? n[at] - 32 : n[at])) k++;
+    if (k == set) k = 0;
+    n[at] = NAME_SET[(uint32_t)(((int32_t)k + d) % (int32_t)set + (int32_t)set) % set];
+    while (len && n[len - 1u] == ' ') n[--len] = 0;     /* (no trailing spaces) */
+    if (md_edit_name(st->c.editor, n)) say(st, "NAME: NOT IN THIS ALPHABET");
 }
 
 void st_init(st_t *st, const st_config_t *config)
@@ -1003,6 +1154,7 @@ void st_init(st_t *st, const st_config_t *config)
     memset(st->pad_sent, 0xff, sizeof st->pad_sent);
     memset(st->xbtn_sent, 0xff, sizeof st->xbtn_sent);
     st->saved_rev = md_edit_revision(st->c.editor);   /* as made: nothing to lose yet */
+    memcpy(st->macro_saved, proj(st)->macro, sizeof st->macro_saved);
 }
 void st_enter(st_t *st)
 {
@@ -1094,6 +1246,7 @@ void st_midi_note(st_t *st, uint8_t key, uint8_t velocity)
 void st_pad(st_t *st, uint32_t pad, uint8_t velocity)
 {
     if (pad >= ST_PADS || !velocity) return;           /* (they act on the hit) */
+    st->load_ask = 0;                                   /* a question is asked of the next press: a pad is one */
     if (st->page == ST_STEPS && (st->entry || st->rec)) { say(st, "PADS WAIT FOR THE PASS"); return; }   /* (its keys
                                                         * are its notes; an edit now would join its undo) */
     if (st->page == ST_STEPS) { step_key(st, st->view * 16u + pad); return; }
@@ -1169,6 +1322,11 @@ static void encoder(st_t *st, uint32_t id, int32_t d)
     }
     uint32_t k = id >= ST_ENC_KNOB1 && id <= ST_ENC_KNOB4 ? id - ST_ENC_KNOB1 : 9u;
     switch (st->page) {
+    case ST_PROJECTS:
+        if (id == ST_ENC_SELECT || id == ST_ENC_PRESETS) { st->pick = (uint8_t)clamp((int32_t)st->pick + d, 0, (int32_t)slots(st) - 1); st->load_ask = 0; }
+        else if (k == 0u) st->name_at = (uint8_t)clamp((int32_t)st->name_at + d, 0, MD_PROJECT_NAME_BYTES - 2);
+        else if (k == 1u) name_turn(st, d);
+        return;
     case ST_SOUND: {
         const md_instrument_desc_t *idesc = inst_desc(st, st->track);
         if (id == ST_ENC_SELECT) { seal(st); st->row = (uint8_t)clamp((int32_t)st->row + d, 0, (int32_t)page_rows(st) - 1); }
@@ -1206,8 +1364,11 @@ static void encoder(st_t *st, uint32_t id, int32_t d)
             (void)done(st, md_edit_tempo(e, (uint16_t)(bpm * 256)));
             return;
         }
-        if (id == ST_ENC_PRESETS) k = 4u;
-        if (k < MD_TRACKS) (void)done(st, md_edit_mix(e, k, MD_MIX_LEVEL, clamp((int32_t)p->track[k].level + d * 328, 0, 32767)));
+        if (id == ST_ENC_PRESETS) {                   /* the track SELECT picks: its level */
+            k = st->live_track;
+            (void)done(st, md_edit_mix(e, k, MD_MIX_LEVEL, clamp((int32_t)p->track[k].level + d * 328, 0, 32767)));
+        } else if (k < MD_MACROS)                     /* the four macros, five a click as PERFORM's */
+            (void)done(st, md_edit_macro(e, k, clamp((int32_t)p->macro[k] + 5 * d, -MD_MACRO_MAX, MD_MACRO_MAX)));
         return;
     case ST_MIX:
         if (id == ST_ENC_SELECT) { seal(st); select_track(st, (uint32_t)clamp((int32_t)st->track + d, 0, MD_TRACKS - 1)); return; }
@@ -1272,7 +1433,7 @@ int st_ui(st_t *st, uint32_t kind, uint32_t id, int32_t arg)
     case ST_EV_ENC: encoder(st, id, arg); return 0;
     case ST_EV_BTN_DOWN:
         if (st->home_down && id != ST_BTN_HOME) st->home_used = 1;   /* a chord with HOME is not HOME's press */
-        if (id != ST_BTN_SAVE && id != ST_BTN_SEL) st->load_ask = 0;   /* SEL + SAVE's question: asked of the next press */
+        if (id != ST_BTN_SAVE && id != ST_BTN_SEL && id != ST_BTN_REC) st->load_ask = 0;   /* a question: asked of the next press */
         switch (id) {
         case ST_BTN_HOME: st->home_down = 1; st->home_used = 0; st->home_t = now; return 0;
         case ST_BTN_PLAY: if (st->home_down) panic(st); else play(st); return 0;
@@ -1288,11 +1449,21 @@ int st_ui(st_t *st, uint32_t kind, uint32_t id, int32_t arg)
         case ST_BTN_FX: st->fx_down = 1; st->fx_used = 0; return 0;
         case ST_BTN_SEL: st->sel_down = 1; st->sel_used = st->sel_live = 0; st->sel_t = now ? now : 1; return 0;
         case ST_BTN_REC:
+            if (st->page == ST_PROJECTS) {
+                if (st->sel_down) { st->sel_used = 1; erase(st, now); }
+                else load_ask(st, now, st->pick);
+                return 0;
+            }
             if (st->page == ST_SOUND || (st->sel_down && st->sel_live && st->page == ST_LIVE)) {   /* (SEL held opened LIVE) */
                 if (st->sel_down) { st->sel_used = 1; sound_copy(st); } else sound_swap(st);
                 return 0;
             }
             if (st->page == ST_SONG) { song_op(st, st->row == ST_SONG_EDIT ? st->song_op : 0u); return 0; }
+            if (st->page == ST_LIVE) {                  /* the macros back to what was saved (or made) */
+                for (uint32_t k = 0; k < MD_MACROS; k++) (void)md_edit_macro(st->c.editor, k, st->macro_saved[k]);
+                say(st, "MACROS AS SAVED");
+                return 0;
+            }
             if (st->page != ST_STEPS) { say(st, "REC: STEPS, SONG OR SOUND"); return 0; }
             if (st->rec) { rec_end(st, "PASS WRITTEN: EDIT ROW UNDO"); return 0; }
             if (st->step_row == ST_ROW_EDIT && !st->entry) edit_op(st);
@@ -1304,8 +1475,10 @@ int st_ui(st_t *st, uint32_t kind, uint32_t id, int32_t arg)
             st->arp_down = 1; st->arp_used = 0;
             return 0;
         case ST_BTN_SAVE:
-            if (st->sel_down) { st->sel_used = 1; load_ask(st, now); }
-            else save_ask(st);
+            if (st->sel_down) { st->sel_used = 1; if (st->page == ST_PROJECTS) projects_close(st); else projects_open(st); }
+            else if (st->page != ST_PROJECTS) save_ask(st, st->slot);
+            else if (st->pick == st->slot || st->slot_state[st->pick] == ST_SLOT_EMPTY ||
+                     asked(st, ST_ASK_OVERWRITE, now, "SAVE OVER IT? SAVE AGAIN")) save_ask(st, st->pick);
             return 0;
         case ST_BTN_LEFT: case ST_BTN_RIGHT: encoder(st, ST_ENC_SELECT, id == ST_BTN_LEFT ? -1 : 1); return 0;
         case ST_BTN_KNOB_BANK:
@@ -1336,7 +1509,8 @@ int st_ui(st_t *st, uint32_t kind, uint32_t id, int32_t arg)
         }
         case ST_BTN_SEL:
             if (st->sel_down && !st->sel_used) {
-                if (st->page == ST_LIVE) go(st, st->back);
+                if (st->page == ST_PROJECTS) projects_close(st);
+                else if (st->page == ST_LIVE) go(st, st->back);
                 else next_row(st);
             }
             st->sel_down = 0;
@@ -1571,16 +1745,19 @@ static void body(st_t *st)
                 knob(st, k, N[k], val, bar_of(pd, v), C_WHITE);
             }
         } else
-            for (uint32_t k = 0; k < 4u; k++) {
+            for (uint32_t k = 0; k < MD_MACROS; k++) {   /* the macros: 0 the project's own */
+                static const char *const M[MD_MACROS] = {"INTENS", "MOVE", "BRIGHT", "SPACE"};
                 char val[10];
-                value_text(val, &md_mixer_track_params[0], p->track[k].level);
-                knob(st, k, TRACK_NAME[k], val, (uint8_t)(p->track[k].level * 100u / 32767u), C_WHITE);
+                int32_t m = p->macro[k];
+                put_i(val, m, 1);
+                knob(st, k, M[k], val, (uint8_t)(50 + m), m == st->macro_saved[k] ? C_WHITE : C_ACC);
             }
         block(B_ROW);
         if (mix) { q = put_s(t, "MIX  "); put_s(q, TRACK_NAME[st->track]); }
         else {
-            q = put_s(t, "BOX ");
-            q = put_u(q, p->track[4].level * 100u / 32767u);
+            q = put_s(t, TRACK_NAME[st->live_track]);
+            q = put_s(q, " ");
+            q = put_u(q, p->track[st->live_track].level * 100u / 32767u);
             q = put_s(q, "%  TEMPO ");
             put_u(q, p->bpm_q8 / 256u);
         }
@@ -1602,7 +1779,7 @@ static void body(st_t *st)
                 text(st, x, 190, 45, p->track[k].flags & MD_TRACK_MUTE ? "MUTE" : p->track[k].flags & MD_TRACK_SOLO ? "SOLO" : "", C_ACC);
             }
         block(B_HINT);
-        text(st, 4, 222, 232, mix ? "SELECT TRACK  FX NEXT PAGE" : "SEL KEYS' TRACK ALGO TEMPO", C_GREY);
+        text(st, 4, 222, 232, mix ? "SELECT TRACK  FX NEXT PAGE" : "SEL TRK ALGO BPM PRE LEVEL", C_GREY);
         return;
     }
     case ST_INSERTS: {
@@ -1703,6 +1880,40 @@ static void body(st_t *st)
         text(st, 4, 222, 232, "PRESETS BYPASS", C_GREY);
         return;
     }
+    case ST_PROJECTS: {
+        char v[4];
+        put_u(v, st->name_at + 1u);
+        knob(st, 0, "AT", v, (uint8_t)(st->name_at * 100u / (MD_PROJECT_NAME_BYTES - 2u)), C_WHITE);
+        v[0] = p->name[st->name_at] > ' ' ? p->name[st->name_at] : '_';
+        v[1] = 0;
+        knob(st, 1, "LETTER", v, 0, C_WHITE);
+        knob_none(st, 2);
+        if (st->c.host->bank_free) { put_u(v, st->banks_free); knob(st, 3, "FREE", v, 0, C_GREY); }
+        else knob_none(st, 3);
+        block(B_ROW);                                   /* the project's name, its letter in brackets */
+        q = t;
+        for (uint32_t i = 0, end = 0; i < MD_PROJECT_NAME_BYTES - 1u && (i <= st->name_at || !end); i++) {
+            char c = end || !p->name[i] ? ' ' : p->name[i];
+            end |= !p->name[i];
+            if (end && i > st->name_at) break;
+            if (i == st->name_at) { *q++ = '['; *q++ = c; *q++ = ']'; }
+            else *q++ = c;
+        }
+        *q = 0;
+        text(st, 4, 120, 232, t, C_CREAM);
+        block(B_BODY);                                  /* four slots about the one chosen; > chosen, * this one's */
+        uint32_t n = slots(st), first = st->pick ? st->pick - 1u : 0u;
+        if (first + 4u > n) first = n > 4u ? n - 4u : 0u;
+        for (uint32_t s = first; s < first + 4u && s < n; s++) {
+            t[0] = s == st->pick ? '>' : ' ';
+            t[1] = s == st->slot ? '*' : ' ';
+            slot_line(t + 2, st, s);
+            text(st, 4, (int32_t)(142u + (s - first) * 19u), 232, t, s == st->pick ? C_ACC : st->slot_state[s] == ST_SLOT_OK ? C_CREAM : C_GREY);
+        }
+        block(B_HINT);
+        text(st, 4, 222, 232, "SAVE  REC LOAD  SEL+REC ERASE", C_GREY);
+        return;
+    }
     default: return;
     }
 }
@@ -1713,7 +1924,8 @@ static void lights(st_t *st)
     memset(want, 0, sizeof want);
     if (st->page == ST_SOUND) want[st->track == 2u ? ST_BTN_EDIT : st->track == 1u ? ST_BTN_GLO : st->track == 0u ? ST_BTN_ENV : ST_BTN_LFO] = 1;
     if (st->page == ST_STEPS) want[ST_BTN_SEQ] = 1;
-    if (st->page >= ST_MIX) want[ST_BTN_FX] = 1;
+    if (st->page >= ST_MIX && st->page <= ST_MASTER) want[ST_BTN_FX] = 1;
+    want[ST_BTN_SAVE] = st->page == ST_PROJECTS;
     want[ST_BTN_SEL] = (uint8_t)(st->page == ST_LIVE || st->sel_down);
     want[ST_BTN_PLAY] = st->running;
     want[ST_BTN_REC] = (uint8_t)(st->entry || (st->rec && (st->c.record->state != MD_REC_COUNT_IN || st->snap.position.unit < MD_UNITS_PER_QUARTER / 2u)));
@@ -1800,7 +2012,8 @@ void st_draw(st_t *st, uint32_t full)
         md_command_t c = {.kind = MD_CMD_SONG, .arg = MD_SONG_OP_START, .value = md_song_start_value(st->song_go - 1u, selected, MD_TRACKS)};
         if (!md_session_submit(S_(st), &c)) st->song_go = 0;
     }
-    if (st->sel_down && !st->sel_used && !st->rec && H->ms() - st->sel_t >= SEL_HOLD_MS) {   /* held: LIVE (not in a pass) */
+    if (st->sel_down && !st->sel_used && !st->rec && st->page != ST_PROJECTS && H->ms() - st->sel_t >= SEL_HOLD_MS) {   /* held: LIVE
+                                                     * (not in a pass; not on PROJECTS, where SEL is held for its chords) */
         st->sel_used = 1;
         if (st->page != ST_LIVE) { st->sel_live = st->page == ST_SOUND; st->back = st->page; go(st, ST_LIVE); }
     }

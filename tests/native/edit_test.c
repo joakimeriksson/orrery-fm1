@@ -158,8 +158,8 @@ static int r_sound(void *c, uint8_t t, uint16_t version, const uint8_t *src, uin
 {
     (void)c; (void)t; (void)version; (void)src; (void)bytes; rec.sounds++; note_call('S'); return MD_OK;
 }
-static const md_edit_sink_t recorder = {NULL, r_bank, r_publish, r_submit, r_param, r_sound, NULL, NULL, NULL, NULL};
-static const md_edit_sink_t binder = {NULL, r_bank, r_publish, r_submit, r_param, r_sound, r_bind, NULL, NULL, NULL};
+static const md_edit_sink_t recorder = {NULL, r_bank, r_publish, r_submit, r_param, r_sound, NULL, NULL, NULL, NULL, NULL};
+static const md_edit_sink_t binder = {NULL, r_bank, r_publish, r_submit, r_param, r_sound, r_bind, NULL, NULL, NULL, NULL};
 static int fresh(void)
 {
     memset(&rec, 0, sizeof rec);
@@ -851,6 +851,99 @@ static int test_storage(void)
     return 0;
 }
 
+/* the performance macros: what the sink's shape moves is sent moved, never written into the project; not undone;
+ * saved with the image; a load with other macros sends again what they move */
+typedef struct { uint8_t t; uint16_t target; int32_t v; } sent_t;
+static sent_t sent_log[256];
+static uint32_t sent_n;
+static int m_param(void *c, uint8_t t, uint16_t target, int32_t v)
+{
+    (void)c;
+    if (sent_n < 256u) sent_log[sent_n++] = (sent_t){t, target, v};
+    rec.params++;
+    return MD_OK;
+}
+static int m_shape(void *c, const int8_t *m, uint32_t t, uint16_t target, uint32_t proc, const md_param_desc_t *d, int32_t *v)
+{
+    (void)c; (void)d;
+    if (t == 0u && target == (MD_TARGET_MIXER | MD_MIX_LEVEL)) { *v += m[MD_MACRO_INTENSITY] * 100; return 1; }
+    if (t == 1u && target == (MD_TARGET_INSTRUMENT | P_GAIN) && proc == ID_LEAD) { *v += m[MD_MACRO_BRIGHTNESS]; return 1; }
+    return 0;
+}
+static int last_sent(uint8_t t, uint16_t target, int32_t *v)
+{
+    for (uint32_t i = sent_n; i-- > 0;) if (sent_log[i].t == t && sent_log[i].target == target) { *v = sent_log[i].v; return 1; }
+    return 0;
+}
+static int test_macros(void)
+{
+    md_edit_sink_t sink = recorder;
+    sink.param = m_param;
+    sink.shape = m_shape;
+    memset(&rec, 0, sizeof rec);
+    sent_n = 0;
+    CHECK(md_project_init(&P, &env, ids, 3) == MD_OK && md_edit_init(&E, &P, &env, sink) == MD_OK);
+    uint8_t snd[2] = {40, 50}, snd2[2] = {60, 50};
+    CHECK(md_edit_sound(&E, 1, 1, snd, 2) == MD_OK);
+    md_edit_seal(&E);
+    md_edit_pump(&E);
+    int32_t level = md_edit_project(&E)->track[0].level, gain, v;
+    CHECK(md_edit_param_get(&E, 1, MD_TARGET_INSTRUMENT | P_GAIN, &gain) == MD_OK);
+    CHECK(last_sent(0, MD_TARGET_MIXER | MD_MIX_LEVEL, &v) && v == level);   /* at 0: the project's own */
+    /* a macro: what it moves is sent moved; the project keeps its own; not an undo point */
+    uint32_t r0 = md_edit_revision(&E);
+    CHECK(md_edit_macro(&E, MD_MACRO_INTENSITY, -10) == MD_OK && md_edit_revision(&E) == r0 + 1u);
+    CHECK(last_sent(0, MD_TARGET_MIXER | MD_MIX_LEVEL, &v) && v == level - 1000);
+    CHECK(md_edit_project(&E)->track[0].level == level);
+    sent_n = 0;
+    CHECK(md_edit_macro(&E, MD_MACRO_BRIGHTNESS, 7) == MD_OK);
+    CHECK(last_sent(1, MD_TARGET_INSTRUMENT | P_GAIN, &v) && v == gain + 7);
+    CHECK(!last_sent(3, MD_TARGET_INSTRUMENT | P_GAIN, &v));                /* (the other lead: not this rule's) */
+    CHECK(md_edit_param_get(&E, 1, MD_TARGET_INSTRUMENT | P_GAIN, &v) == MD_OK && v == gain);
+    /* a sound staged whole: what the macros move goes again after it */
+    sent_n = 0;
+    CHECK(md_edit_sound(&E, 1, 1, snd2, 2) == MD_OK && md_edit_pump(&E) == 0);
+    CHECK(last_sent(1, MD_TARGET_INSTRUMENT | P_GAIN, &v) && v == 67);
+    CHECK(md_edit_undo(&E) == MD_OK && md_edit_pump(&E) == 0 && md_edit_pump(&E) == 0);
+    CHECK(last_sent(1, MD_TARGET_INSTRUMENT | P_GAIN, &v) && v == gain + 7);
+    /* an edit of a moved value: sent moved; its undo too; the macros stay */
+    CHECK(md_edit_mix(&E, 0, MD_MIX_LEVEL, 20000) == MD_OK && md_edit_pump(&E) == 0);
+    CHECK(last_sent(0, MD_TARGET_MIXER | MD_MIX_LEVEL, &v) && v == 19000);
+    CHECK(md_edit_param(&E, 1, MD_TARGET_INSTRUMENT | P_GAIN, 30) == MD_OK && md_edit_pump(&E) == 0);
+    CHECK(last_sent(1, MD_TARGET_INSTRUMENT | P_GAIN, &v) && v == 37);
+    CHECK(md_edit_undo(&E) == MD_OK && md_edit_pump(&E) == 0);
+    CHECK(last_sent(1, MD_TARGET_INSTRUMENT | P_GAIN, &v) && v == gain + 7 && md_edit_project(&E)->macro[MD_MACRO_BRIGHTNESS] == 7);
+    CHECK(md_edit_macro(&E, MD_MACRO_SPACE, 51) == MD_ERR_ARGUMENT && md_edit_macro(&E, 4, 0) == MD_ERR_ARGUMENT);
+    /* saved with the image; loaded back, what they move is sent moved again */
+    const uint8_t *w;
+    CHECK(md_edit_image(&E, &w) == MD_OK && md_project_decode(w, MD_PROJECT_BYTES, &env, &Q) == MD_OK);
+    CHECK(Q.macro[MD_MACRO_INTENSITY] == -10 && Q.macro[MD_MACRO_BRIGHTNESS] == 7 && Q.macro[MD_MACRO_SPACE] == 0);
+    memcpy(image, w, MD_PROJECT_BYTES);
+    CHECK(md_edit_macro(&E, MD_MACRO_BRIGHTNESS, 0) == MD_OK && last_sent(1, MD_TARGET_INSTRUMENT | P_GAIN, &v) && v == gain);
+    uint8_t *buf = md_edit_load_buffer(&E);
+    CHECK(buf != NULL);
+    memcpy(buf, image, MD_PROJECT_BYTES);
+    sent_n = 0;
+    CHECK(md_edit_load(&E, MD_PROJECT_BYTES) == MD_OK && md_edit_pump(&E) == 0 && md_edit_pump(&E) == 0);
+    CHECK(md_edit_project(&E)->macro[MD_MACRO_BRIGHTNESS] == 7);
+    CHECK(last_sent(1, MD_TARGET_INSTRUMENT | P_GAIN, &v) && v == gain + 7);
+    /* a macro out of range in an image: refused */
+    buf = md_edit_load_buffer(&E);
+    memcpy(buf, image, MD_PROJECT_BYTES);
+    buf[53] = 60;                                       /* (the header's INTENSITY byte) */
+    CHECK(md_project_decode(buf, MD_PROJECT_BYTES, &env, &Q) != MD_OK);
+    /* adopted with macros set (audio has the project's own values): what they move is sent moved (review N4) */
+    CHECK(md_project_init(&P, &env, ids, 3) == MD_OK);
+    P.macro[MD_MACRO_INTENSITY] = 10;
+    sent_n = 0;
+    CHECK(md_edit_init(&E, &P, &env, sink) == MD_OK && md_edit_adopt(&E) == MD_OK && md_edit_pump(&E) == 0);
+    CHECK(last_sent(0, MD_TARGET_MIXER | MD_MIX_LEVEL, &v) && v == md_edit_project(&E)->track[0].level + 1000);
+    /* adopted with every macro at 0: nothing sent again */
+    P.macro[MD_MACRO_INTENSITY] = 0;
+    sent_n = 0;
+    CHECK(md_edit_init(&E, &P, &env, sink) == MD_OK && md_edit_adopt(&E) == MD_OK && md_edit_pump(&E) == 0 && sent_n == 0);
+    return 0;
+}
 int main(void)
 {
     descriptors();
@@ -874,5 +967,6 @@ int main(void)
     RUN(test_song_sections);
     RUN(test_session_admission);
     RUN(test_storage);
+    RUN(test_macros);
     return 0;
 }

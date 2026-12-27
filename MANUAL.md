@@ -639,12 +639,44 @@ why it was refused.
 | **PLAY** | start and stop (on SONG: the song). **ARP** held with **PLAY**: the song from its section edited. **HOME** held with **PLAY**: every note off |
 | **ARP** | the song (SONG). In step entry: a rest |
 | **REC** | on the steps: step entry when stopped, a recorded pass while the band plays, or the EDIT row's operation; on SONG: a section added, or the EDIT row's operation; on a sound's page: the sound as you found it, and back |
-| **SAVE** | save the project (stopped; while the band plays it is saved when you stop). **SEL** held with **SAVE**: the saved project back |
+| **SAVE** | save the project to its slot (stopped; while the band plays it is saved when you stop). **SEL** held with **SAVE**: PROJECTS (the saved projects: save as, load, erase, name) |
 | **HOME** briefly | back to the scene |
 
 **The keys while SEL is held** (the screen shows the map): keys 1 to 5 mute the bass, lead, strings, drums and
 box, keys 6 to 10 play one of them alone, and keys 11 to 26 launch the patterns, four a track for the first four
 tracks (11 to 14 the bass's A to D, and so on), at the next bar line. Let go of SEL and nothing else happens.
+
+### LIVE: the four macros
+
+LIVE is the page STUDIO opens on: for playing over the band while it loops. The keys play the track **SELECT**
+picks (its name is lit; **PRESETS** is its level), **ALGORITHM** the tempo, and **KNOB1..4** are the four macros:
+each moves several things at once from where the project has them, five steps a click from −50 to +50.
+
+| Knob | Macro | What it moves |
+| --- | --- | --- |
+| KNOB1 | **INTENSITY** | the drums' level (half again at +50, half at −50), the bass's and the box's half as far, the strings' an eighth the other way |
+| KNOB2 | **MOVEMENT** | the strings' ensemble (the Eminent's ENSEMBLE, the ensemble's ENS: a quarter of its range at ±50), the bass's LFO to its filter (an eighth), and the box's phaser: its depth (a quarter) and, half as far, its rate (the phaser is heard only where the scene has it switched in) |
+| KNOB3 | **BRIGHTNESS** | the bass's cutoff (the 2600's CUTOFF), the strings' TONE when they are the ensemble (15 % of the range at ±50), and the inserts' filter cutoff: the strings' warm filter (20 %). Never a resonance |
+| KNOB4 | **SPACE** | the lead's and the strings' sends to the hall (half of full at ±50) and, half as far, to the echo; the echo's feedback a quarter as far, never past 75 % by this |
+
+The lead's own sound is never moved, its instrument nor its phaser: you play it (SPACE moves only how much of it
+goes to the hall and the echo, as PERFORM's does).
+
+MOVEMENT is strongest down: the factory scenes' strings already have the Eminent's ensemble full, so turning MOVEMENT up
+cannot add to it. Up, it moves the box's phaser where the scene has one switched in (scenes 1, 3, 6, 7, 9 and 10) and
+the bass's LFO to its filter, which is heard only if the bass's sound has its LFO running (BASS sound page, LFO row:
+RATE above 0).
+
+A macro never changes the project's own values: the knobs on the sound and MIX pages still show the project's, and
+what you set there is what the macro moves from. At 0 a macro sends the project's values exactly. Turning a macro is
+not an edit (UNDO does not take it back; but UNDO right after a load goes back to the project before it, macros and
+all, as it does with the mutes), and it is kept with the project: **SAVE** saves the macros as they are, and loading
+brings them back. A turn counts as a change: the **\*** shows until you save, even if you turn back. **REC** on LIVE
+puts all four back to the values last saved (or 0, if the project was never saved); a value that differs from them
+is lit. A step that locks a value (the LOCK row) plays that value, not the macro's.
+
+INTENSITY down raises the strings a little while the rhythm falls back, so the whole may not sound quieter: the band
+grows calm rather than thin. On the SMK-37, K5 to K8 are KNOB1..4.
 
 ### A part's sound (EDIT, GLO, ENV, LFO)
 
@@ -777,7 +809,7 @@ and the pads, faders and the SMK-37's own buttons have these jobs:
 | --- | --- |
 | **pads** on the steps (SEQ) | the sixteen steps shown: the bottom row steps 1 to 8, the top row 9 to 16 (OCTAVE- and OCTAVE+ the sixteen shown). A pad does what the step's key does: a rest becomes a note, a note a rest |
 | **pads** on SONG | the sections, as the keys do |
-| **pads** elsewhere | bottom row: 1 to 5 mute the bass, lead, strings, drums and box; 6 everyone back (no mutes, no solo); 7 undo; 8 PLAY. Top row: 9 to 12 the edited track's patterns A to D from the next bar line; 13 the edited track alone (solo); 14 and 15 the track before and after; 16 the edited track's steps |
+| **pads** elsewhere (LIVE, PROJECTS and the rest) | bottom row: 1 to 5 mute the bass, lead, strings, drums and box; 6 everyone back (no mutes, no solo); 7 undo; 8 PLAY. Top row: 9 to 12 the edited track's patterns A to D from the next bar line; 13 the edited track alone (solo); 14 and 15 the track before and after; 16 the edited track's steps |
 | **pads** in step entry or a recorded pass | nothing (the screen says PADS WAIT FOR THE PASS): the keys are the notes, and an edit then would be taken back with the pass |
 | **faders** | the levels of the strings, the bass, the drums and the effects box, as in PERFORM. One move of a fader is one undo (a fader left still for over half a second, or another fader, starts a new move). In step entry or a pass they wait, as the pads do |
 | **<** and **>** | SELECT one step back or on (the step, the row or the track, as on the page) |
@@ -814,18 +846,39 @@ fm1-emu's SMK-37 model, not yet on a keyboard.
 
 ### Saving a STUDIO project
 
-STUDIO keeps one project of its own in flash, apart from the scenes: everything STUDIO edits (five tracks of
-patterns, the song, the sounds, the mix and the effects, the tempo).
+STUDIO keeps its projects in flash, apart from the scenes: everything STUDIO edits (five tracks of patterns, the
+song, the sounds, the mix and the effects, the tempo, the macros and the project's name). There are six places for
+them, **slots 1 to 6**, on the PROJECTS page.
 
 - **SAVE** in STUDIO stores it. With the band stopped the second line says SAVING, then SAVED; the sound stops
   for about a tenth of a second while the flash is written. While the band plays, SAVE says **STOP TO SAVE** and
   nothing is interrupted: the project is saved when you stop (STOPPED: SAVING). During a recorded pass or step
   entry, end it first. The **\*** before the tempo goes once it is saved. (On an SMK-37 the screen waits while the
   band plays, so you see STOPPED: SAVING when you stop.)
-- **SEL held with SAVE** brings the saved project back, with the band stopped (**STOP TO LOAD** otherwise). If
-  what is in STUDIO has unsaved changes, the line says **UNSAVED: SEL+SAVE AGAIN**: press SEL with SAVE again
-  within four seconds to load anyway (any other button cancels). **UNDO** (on the steps' EDIT row) then goes
-  back to the project you had before loading.
+- **SAVE** saves to the slot the project came from (slot 1 until you load or save another).
+- **SEL held with SAVE** opens **PROJECTS**, and closes it again (a short **SEL** closes it too, back to the page
+  you were on):
+
+  ![STUDIO's PROJECTS page](docs/manual/studio-projects.png)
+
+  | PROJECTS | |
+  | --- | --- |
+  | **SELECT** or **PRESETS** | the slot (**>**); **\*** marks the one the project is from. Each line says the name saved there ((NO NAME) if it has none), or (EMPTY), (DAMAGED) or (NEWER ORRERY). Slot 1 shows (EMPTY) also when the dock's own check of its flash fails |
+  | **SAVE** | saves the project in that slot (save as). Over another project it asks first: **SAVE OVER IT? SAVE AGAIN** |
+  | **REC** | loads that slot, with the band stopped (**STOP TO LOAD** otherwise). With unsaved changes it asks first: **UNSAVED: REC AGAIN TO LOAD** |
+  | **SEL + REC** | erases that slot, after **ERASE IT? SEL+REC AGAIN**, with the band stopped. Slot 1 is not erased: save over it |
+  | **KNOB1** | which letter of the name (AT) |
+  | **KNOB2** | that letter: a space, A to Z, 0 to 9, - and . (a name is an edit: UNDO takes it back). A name with other letters (one made on a computer) has them turned into spaces when you change it |
+  | **FREE** | how many of the dock's banks a save could still take |
+
+  A question waits four seconds for its second press on the same slot; another button, moving SELECT, or closing
+  PROJECTS cancels it. On PROJECTS, holding SEL does not open LIVE: SEL is held there for its chords. Erasing the
+  slot the project is from leaves it unsaved (the **\***).
+  **UNDO** (on the steps' EDIT row) after a load goes back to the project you had before loading.
+- **Slots 2 to 6 share the dock's flash with every other synth.** The dock has nine banks for all of them: ORRERY's
+  scenes take two and slot 1 one. A save into an empty slot when none is left says **NOT SAVED: THE DOCK IS FULL**:
+  erase a slot you no longer need (or another synth's banks, with fm1-dock's tools). A synth removed from the
+  dock leaves its banks free for anyone.
 - Nothing loads by itself. After switching on, STUDIO opens on the scene as always, and nothing plays until you
   press PLAY.
 - If the save cannot be read, the project you have stays and the line says why: **NONE SAVED (OR DAMAGED)**
@@ -833,9 +886,9 @@ patterns, the song, the sounds, the mix and the effects, the tempo).
   checks), **SAVED BY A NEWER ORRERY**, or one of the reasons in [What STUDIO keeps within](#what-studio-keeps-within)
   if it would ask more of the FM-1 than this scene allows. A load that is refused also loses the undo.
 - **NOT SAVED: SAVE AGAIN** means the flash did not take it (the dock says NOT SAVED too); the **\*** stays.
-- **One project, and no older copy.** A save writes over the last one. If the power goes during a save, the
-  project in flash is lost (the next load says NONE SAVED); the one in STUDIO is still there until you switch
-  off, so save again.
+- **No older copy.** A save writes over what that slot held. If the power goes during a save, that slot's project
+  is lost (it shows as (EMPTY) or (DAMAGED)); the one in STUDIO is still there until you switch off, so save
+  again.
 
 ### Backing up to a computer
 
@@ -843,12 +896,13 @@ fm1-dock copies a synth's saved banks to a computer and back, with the unit on U
 version 1.0.0 or later). ORRERY's are its saved scenes and STUDIO's project:
 
 - **Back up:** `tools/dock.py bank-get ORRERY -o orrery.hbk` (in fm1-dock). Save in STUDIO first: the backup holds
-  what is in flash, not what is on the screen.
+  what is in flash, not what is on the screen. It holds **slot 1** only: fm1-dock's tools do not yet copy the
+  numbered banks that slots 2 to 6 are in, so save a project you want backed up in slot 1.
 - **Look inside:** `python3 tools/project.py info orrery.hbk --deep` (here, in orrery-fm1) says the project's name,
   tempo, sections and parts, and whether this ORRERY can load it.
 - **Restore:** `python3 tools/project.py pack project.bin -o restore.hbk --with orrery.hbk` (a project taken out
-  with `extract`, and the scenes of that backup), then `tools/dock.py bank-put restore.hbk ORRERY`, then **SEL** with
-  **SAVE** in STUDIO. Putting a whole backup back is just `bank-put orrery.hbk ORRERY`.
+  with `extract`, and the scenes of that backup), then `tools/dock.py bank-put restore.hbk ORRERY`, then in STUDIO **SEL**
+  with **SAVE** (PROJECTS) and **REC** on slot 1. Putting a whole backup back is just `bank-put orrery.hbk ORRERY`.
 - Writing the banks restarts ORRERY if it is playing: what is in STUDIO and not saved is lost, and the scenes in the
   file replace the ones on the unit. A transfer cut short changes nothing; the banks are written one after another,
   so one cut between them leaves the new project with the old scenes. `project.py` refuses a file that is damaged, cut short, from a newer ORRERY, or uses an instrument or

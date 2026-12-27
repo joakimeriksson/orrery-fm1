@@ -6,7 +6,7 @@
 /* decision 003: the header's fields */
 enum {
     H_MAGIC = 0, H_SCHEMA = 4, H_HEADER = 6, H_TOTAL = 8, H_CRC = 12, H_NAME = 16, H_BPM = 40, H_SONG = 42, H_LOOP = 43,
-    H_SEED = 44, H_LOCKS = 48, H_OWNERS = 49, H_TRACKS = 52, H_RESERVED = 53
+    H_SEED = 44, H_LOCKS = 48, H_OWNERS = 49, H_TRACKS = 52, H_MACROS = 53, H_RESERVED = 53 + MD_MACROS
 };
 enum { T_ID = 0, T_OFFSET = 4, T_BYTES = 6, T_VERSION = 8, T_PATTERN = 10, T_MIDI = 11, T_LEVEL = 12, T_PAN = 14,
        T_SEND = 16, T_FLAGS = 20, T_INPUT = 21, T_OCTAVE = 22, T_RECORD = 23, T_RESERVED = 24 };
@@ -85,6 +85,7 @@ int md_project_encode(const md_project_t *p, const md_project_env_t *env, uint8_
     out[H_LOCKS] = p->bank.lock_count;
     for (uint32_t g = 0; g < 3u; g++) out[H_OWNERS + g] = p->bank.global_owner[g];
     out[H_TRACKS] = MD_PROJECT_WIRE_TRACKS;
+    for (uint32_t k = 0; k < MD_MACROS; k++) out[H_MACROS + k] = (uint8_t)p->macro[k];
     for (uint32_t t = 0; t < MD_TRACKS; t++) {
         const md_track_settings_t *s = &p->track[t];
         uint8_t *b = out + MD_PROJECT_TRACK_OFFSET + t * MD_PROJECT_TRACK_BYTES;
@@ -136,6 +137,17 @@ int md_project_encode(const md_project_t *p, const md_project_env_t *env, uint8_
     return MD_OK;
 }
 
+int md_project_peek(const uint8_t *in, uint32_t length, char name[MD_PROJECT_NAME_BYTES])
+{
+    if (!in || !name) return MD_ERR_ARGUMENT;
+    name[0] = 0;
+    if (length < MD_PROJECT_BYTES || memcmp(in + H_MAGIC, MAGIC, sizeof MAGIC)) return MD_ERR_FORMAT;
+    if (get16(in + H_SCHEMA) != MD_PROJECT_VERSION) return MD_ERR_VERSION;
+    if (get32(in + H_TOTAL) != MD_PROJECT_BYTES || get32(in + H_CRC) != crc_of(in)) return MD_ERR_FORMAT;
+    memcpy(name, in + H_NAME, MD_PROJECT_NAME_BYTES - 1u);
+    name[MD_PROJECT_NAME_BYTES - 1u] = 0;
+    return MD_OK;
+}
 int md_project_decode(const uint8_t *in, uint32_t length, const md_project_env_t *env, md_project_t *p)
 {
     if (!in || !env || !p) return MD_ERR_ARGUMENT;
@@ -154,6 +166,7 @@ int md_project_decode(const uint8_t *in, uint32_t length, const md_project_env_t
     p->bank.seed = get32(in + H_SEED);
     p->bank.lock_count = in[H_LOCKS];
     for (uint32_t g = 0; g < 3u; g++) p->bank.global_owner[g] = in[H_OWNERS + g];
+    for (uint32_t k = 0; k < MD_MACROS; k++) p->macro[k] = (int8_t)in[H_MACROS + k];   /* (validated with the rest) */
     if (p->bank.lock_count > MD_MAX_LOCKS || p->song_count > MD_MAX_SECTIONS) return MD_ERR_RANGE;
     for (uint32_t t = 0; t < MD_TRACKS; t++) {
         md_track_settings_t *s = &p->track[t];

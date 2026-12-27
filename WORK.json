@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-25T09:18:45+00:00",
+  "updated_at": "2026-12-27T18:43:23+00:00",
   "tasks": [
     {
       "id": "M0-01",
@@ -5033,6 +5033,423 @@
       "acceptance": "Every SMK-37 control has a STUDIO meaning documented in MANUAL.md; native tests drive each one; the SMK-37 package with ORRERY boots in fm1-emu, opens STUDIO with PATCH, edits steps from the pads, sets a level from a fader, and plays with no overruns; the FM-1's checks still pass; nothing claimed for the real keyboard until tried."
     },
     {
+      "id": "M4-08",
+      "title": "STUDIO performance macros: INTENSITY, MOVEMENT, BRIGHTNESS, SPACE on LIVE, saved with the project",
+      "status": "done",
+      "owner": "claude",
+      "depends_on": [
+        "M4-05",
+        "M5-02"
+      ],
+      "resources": [
+        "panel",
+        "ui-tests",
+        "project-codec",
+        "studio-macros"
+      ],
+      "summary": "Review B1-B3 fixed (MOVEMENT on the strings' ensemble, the bass's LFO and the box's phaser; the lead never moved; COLOR dropped), N1-N6 fixed or documented.",
+      "next": "Re-review.",
+      "validation": [
+        "run_native 24 PASS (edit_test/studio_test test_macros); orrery_emu all passed incl. macros (bass+drums 709 -> 517 at INTENSITY -50; REC 537 vs 538); module checks, storage_faults pass; FM-1 image 3,096 B before HX.",
+        "run_native 24 PASS; orrery_emu all passed (worst 56.4 %); storage_faults and module checks pass; FM-1 image 2,840 B before HX.",
+        "Re-review: read the revised st_shape, md_edit_adopt, decisions 003/017, MANUAL LIVE and the new tests. B1-B3 fixed (MOVEMENT moves the strings' ENSEMBLE/ENS, the bass's LFO FILTER and the box's phaser; the lead's instrument and insert are never moved; COLOR dropped). N1/N4 fixed, N2/N3/N5 documented, N6 tested. run_native edit PASS, studio PASS, full 24 PASS. Nits N7/N8 in work/evidence/studio-macros-review.md"
+      ],
+      "history": [
+        {
+          "at": "2026-12-26T00:16:52+00:00",
+          "action": "claim",
+          "actor": "claude",
+          "detail": "",
+          "from": {
+            "status": "todo",
+            "owner": null,
+            "summary": "From ORRERY-STUDIO-PLAN.md (8.1, 2, 9); asked for by the owner 2026-12-26.",
+            "next": "Build it.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "From ORRERY-STUDIO-PLAN.md (8.1, 2, 9); asked for by the owner 2026-12-26.",
+            "next": "Build it.",
+            "validation": []
+          }
+        },
+        {
+          "at": "2026-12-26T00:17:29+00:00",
+          "action": "note",
+          "actor": "claude",
+          "detail": {
+            "summary": "Macros on LIVE (KNOB1..4), PERFORM's rule through an editor sink rule (st_shape), never written into the project; saved in four reserved header bytes; REC back to saved (decision 017).",
+            "next": "Review.",
+            "validation": [
+              "run_native 24 PASS (edit_test/studio_test test_macros); orrery_emu all passed incl. macros (bass+drums 709 -> 517 at INTENSITY -50; REC 537 vs 538); module checks, storage_faults pass; FM-1 image 3,096 B before HX."
+            ]
+          },
+          "from": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "From ORRERY-STUDIO-PLAN.md (8.1, 2, 9); asked for by the owner 2026-12-26.",
+            "next": "Build it.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Macros on LIVE (KNOB1..4), PERFORM's rule through an editor sink rule (st_shape), never written into the project; saved in four reserved header bytes; REC back to saved (decision 017).",
+            "next": "Review.",
+            "validation": [
+              "run_native 24 PASS (edit_test/studio_test test_macros); orrery_emu all passed incl. macros (bass+drums 709 -> 517 at INTENSITY -50; REC 537 vs 538); module checks, storage_faults pass; FM-1 image 3,096 B before HX."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-26T00:17:29+00:00",
+          "action": "submit",
+          "actor": "claude",
+          "detail": "",
+          "from": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Macros on LIVE (KNOB1..4), PERFORM's rule through an editor sink rule (st_shape), never written into the project; saved in four reserved header bytes; REC back to saved (decision 017).",
+            "next": "Review.",
+            "validation": [
+              "run_native 24 PASS (edit_test/studio_test test_macros); orrery_emu all passed incl. macros (bass+drums 709 -> 517 at INTENSITY -50; REC 537 vs 538); module checks, storage_faults pass; FM-1 image 3,096 B before HX."
+            ]
+          },
+          "to": {
+            "status": "review",
+            "owner": "claude",
+            "summary": "Macros on LIVE (KNOB1..4), PERFORM's rule through an editor sink rule (st_shape), never written into the project; saved in four reserved header bytes; REC back to saved (decision 017).",
+            "next": "Review.",
+            "validation": [
+              "run_native 24 PASS (edit_test/studio_test test_macros); orrery_emu all passed incl. macros (bass+drums 709 -> 517 at INTENSITY -50; REC 537 vs 538); module checks, storage_faults pass; FM-1 image 3,096 B before HX."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-26T00:27:01+00:00",
+          "action": "revise",
+          "actor": "reviewer-claude-m4",
+          "detail": "B1 MOVEMENT inaudible in 10 of 16 factory setups: it moves only phaser depth/rate, and the lead/box phasers are bypassed there (studio.c:267, orrery.c:732, setups.h). B2 BRIGHTNESS moves the live lead's 2600 CUTOFF (studio.c:265 t>2u), against plan 8.1's 'keep live lead patch unaffected' and not PERFORM's rule (orrery.c:587). B3 the manual says BRIGHTNESS moves the Eminent's COLOR, but COLOR is boolean and never moves (MANUAL.md:659, eminent.c:22). Review: work/evidence/studio-macros-review.md",
+          "from": {
+            "status": "review",
+            "owner": "claude",
+            "summary": "Macros on LIVE (KNOB1..4), PERFORM's rule through an editor sink rule (st_shape), never written into the project; saved in four reserved header bytes; REC back to saved (decision 017).",
+            "next": "Review.",
+            "validation": [
+              "run_native 24 PASS (edit_test/studio_test test_macros); orrery_emu all passed incl. macros (bass+drums 709 -> 517 at INTENSITY -50; REC 537 vs 538); module checks, storage_faults pass; FM-1 image 3,096 B before HX."
+            ]
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Review changes requested: B1 MOVEMENT inaudible in 10 of 16 factory setups: it moves only phaser depth/rate, and the lead/box phasers are bypassed there (studio.c:267, orrery.c:732, setups.h). B2 BRIGHTNESS moves the live lead's 2600 CUTOFF (studio.c:265 t>2u), against plan 8.1's 'keep live lead patch unaffected' and not PERFORM's rule (orrery.c:587). B3 the manual says BRIGHTNESS moves the Eminent's COLOR, but COLOR is boolean and never moves (MANUAL.md:659, eminent.c:22). Review: work/evidence/studio-macros-review.md",
+            "next": "Address review: B1 MOVEMENT inaudible in 10 of 16 factory setups: it moves only phaser depth/rate, and the lead/box phasers are bypassed there (studio.c:267, orrery.c:732, setups.h). B2 BRIGHTNESS moves the live lead's 2600 CUTOFF (studio.c:265 t>2u), against plan 8.1's 'keep live lead patch unaffected' and not PERFORM's rule (orrery.c:587). B3 the manual says BRIGHTNESS moves the Eminent's COLOR, but COLOR is boolean and never moves (MANUAL.md:659, eminent.c:22). Review: work/evidence/studio-macros-review.md",
+            "validation": [
+              "run_native 24 PASS (edit_test/studio_test test_macros); orrery_emu all passed incl. macros (bass+drums 709 -> 517 at INTENSITY -50; REC 537 vs 538); module checks, storage_faults pass; FM-1 image 3,096 B before HX."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-26T00:36:13+00:00",
+          "action": "note",
+          "actor": "claude",
+          "detail": {
+            "summary": "Review B1-B3 fixed (MOVEMENT on the strings' ensemble, the bass's LFO and the box's phaser; the lead never moved; COLOR dropped), N1-N6 fixed or documented.",
+            "next": "Re-review.",
+            "validation": [
+              "run_native 24 PASS; orrery_emu all passed (worst 56.4 %); storage_faults and module checks pass; FM-1 image 2,840 B before HX."
+            ]
+          },
+          "from": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Review changes requested: B1 MOVEMENT inaudible in 10 of 16 factory setups: it moves only phaser depth/rate, and the lead/box phasers are bypassed there (studio.c:267, orrery.c:732, setups.h). B2 BRIGHTNESS moves the live lead's 2600 CUTOFF (studio.c:265 t>2u), against plan 8.1's 'keep live lead patch unaffected' and not PERFORM's rule (orrery.c:587). B3 the manual says BRIGHTNESS moves the Eminent's COLOR, but COLOR is boolean and never moves (MANUAL.md:659, eminent.c:22). Review: work/evidence/studio-macros-review.md",
+            "next": "Address review: B1 MOVEMENT inaudible in 10 of 16 factory setups: it moves only phaser depth/rate, and the lead/box phasers are bypassed there (studio.c:267, orrery.c:732, setups.h). B2 BRIGHTNESS moves the live lead's 2600 CUTOFF (studio.c:265 t>2u), against plan 8.1's 'keep live lead patch unaffected' and not PERFORM's rule (orrery.c:587). B3 the manual says BRIGHTNESS moves the Eminent's COLOR, but COLOR is boolean and never moves (MANUAL.md:659, eminent.c:22). Review: work/evidence/studio-macros-review.md",
+            "validation": [
+              "run_native 24 PASS (edit_test/studio_test test_macros); orrery_emu all passed incl. macros (bass+drums 709 -> 517 at INTENSITY -50; REC 537 vs 538); module checks, storage_faults pass; FM-1 image 3,096 B before HX."
+            ]
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Review B1-B3 fixed (MOVEMENT on the strings' ensemble, the bass's LFO and the box's phaser; the lead never moved; COLOR dropped), N1-N6 fixed or documented.",
+            "next": "Re-review.",
+            "validation": [
+              "run_native 24 PASS (edit_test/studio_test test_macros); orrery_emu all passed incl. macros (bass+drums 709 -> 517 at INTENSITY -50; REC 537 vs 538); module checks, storage_faults pass; FM-1 image 3,096 B before HX.",
+              "run_native 24 PASS; orrery_emu all passed (worst 56.4 %); storage_faults and module checks pass; FM-1 image 2,840 B before HX."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-26T00:36:13+00:00",
+          "action": "submit",
+          "actor": "claude",
+          "detail": "",
+          "from": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Review B1-B3 fixed (MOVEMENT on the strings' ensemble, the bass's LFO and the box's phaser; the lead never moved; COLOR dropped), N1-N6 fixed or documented.",
+            "next": "Re-review.",
+            "validation": [
+              "run_native 24 PASS (edit_test/studio_test test_macros); orrery_emu all passed incl. macros (bass+drums 709 -> 517 at INTENSITY -50; REC 537 vs 538); module checks, storage_faults pass; FM-1 image 3,096 B before HX.",
+              "run_native 24 PASS; orrery_emu all passed (worst 56.4 %); storage_faults and module checks pass; FM-1 image 2,840 B before HX."
+            ]
+          },
+          "to": {
+            "status": "review",
+            "owner": "claude",
+            "summary": "Review B1-B3 fixed (MOVEMENT on the strings' ensemble, the bass's LFO and the box's phaser; the lead never moved; COLOR dropped), N1-N6 fixed or documented.",
+            "next": "Re-review.",
+            "validation": [
+              "run_native 24 PASS (edit_test/studio_test test_macros); orrery_emu all passed incl. macros (bass+drums 709 -> 517 at INTENSITY -50; REC 537 vs 538); module checks, storage_faults pass; FM-1 image 3,096 B before HX.",
+              "run_native 24 PASS; orrery_emu all passed (worst 56.4 %); storage_faults and module checks pass; FM-1 image 2,840 B before HX."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-26T00:38:56+00:00",
+          "action": "accept",
+          "actor": "reviewer-claude-m4",
+          "detail": "Re-review: read the revised st_shape, md_edit_adopt, decisions 003/017, MANUAL LIVE and the new tests. B1-B3 fixed (MOVEMENT moves the strings' ENSEMBLE/ENS, the bass's LFO FILTER and the box's phaser; the lead's instrument and insert are never moved; COLOR dropped). N1/N4 fixed, N2/N3/N5 documented, N6 tested. run_native edit PASS, studio PASS, full 24 PASS. Nits N7/N8 in work/evidence/studio-macros-review.md",
+          "from": {
+            "status": "review",
+            "owner": "claude",
+            "summary": "Review B1-B3 fixed (MOVEMENT on the strings' ensemble, the bass's LFO and the box's phaser; the lead never moved; COLOR dropped), N1-N6 fixed or documented.",
+            "next": "Re-review.",
+            "validation": [
+              "run_native 24 PASS (edit_test/studio_test test_macros); orrery_emu all passed incl. macros (bass+drums 709 -> 517 at INTENSITY -50; REC 537 vs 538); module checks, storage_faults pass; FM-1 image 3,096 B before HX.",
+              "run_native 24 PASS; orrery_emu all passed (worst 56.4 %); storage_faults and module checks pass; FM-1 image 2,840 B before HX."
+            ]
+          },
+          "to": {
+            "status": "done",
+            "owner": "claude",
+            "summary": "Review B1-B3 fixed (MOVEMENT on the strings' ensemble, the bass's LFO and the box's phaser; the lead never moved; COLOR dropped), N1-N6 fixed or documented.",
+            "next": "Re-review.",
+            "validation": [
+              "run_native 24 PASS (edit_test/studio_test test_macros); orrery_emu all passed incl. macros (bass+drums 709 -> 517 at INTENSITY -50; REC 537 vs 538); module checks, storage_faults pass; FM-1 image 3,096 B before HX.",
+              "run_native 24 PASS; orrery_emu all passed (worst 56.4 %); storage_faults and module checks pass; FM-1 image 2,840 B before HX.",
+              "Re-review: read the revised st_shape, md_edit_adopt, decisions 003/017, MANUAL LIVE and the new tests. B1-B3 fixed (MOVEMENT moves the strings' ENSEMBLE/ENS, the bass's LFO FILTER and the box's phaser; the lead's instrument and insert are never moved; COLOR dropped). N1/N4 fixed, N2/N3/N5 documented, N6 tested. run_native edit PASS, studio PASS, full 24 PASS. Nits N7/N8 in work/evidence/studio-macros-review.md"
+            ]
+          }
+        }
+      ],
+      "planned_lane": "A",
+      "files": [],
+      "scope": "STUDIO on an SMK-37: pads (steps on STEPS, sections on SONG, mutes/undo/PLAY/patterns/solo/track/REC elsewhere), top-row pad lights, faders as the four levels, < > as SELECT, KNOB BANK as LIVE; the SMK-37 emulator case (fm1-dock-smk37.fwsc).",
+      "acceptance": "Every SMK-37 control has a STUDIO meaning documented in MANUAL.md; native tests drive each one; the SMK-37 package with ORRERY boots in fm1-emu, opens STUDIO with PATCH, edits steps from the pads, sets a level from a fader, and plays with no overruns; the FM-1's checks still pass; nothing claimed for the real keyboard until tried."
+    },
+    {
+      "id": "M4-09",
+      "title": "STUDIO named projects: several saved projects, SAVE AS, load by name",
+      "status": "done",
+      "owner": "claude",
+      "depends_on": [
+        "M5-02",
+        "M4-08"
+      ],
+      "resources": [
+        "panel",
+        "module-storage",
+        "studio-projects"
+      ],
+      "summary": "Review B1-B4 fixed (question tied to its slot and dropped on open/close; SEL hold not LIVE on PROJECTS; UTF-8 names edited; manual), N1-N4, N6 fixed; tests fail with each bug put back.",
+      "next": "Re-review.",
+      "validation": [
+        "run_native 24 PASS; orrery_emu all passed incl. save-as power cycle; storage_faults and module checks pass; FM-1 image 1,112 B before HX.",
+        "run_native 24 PASS; orrery_emu all passed; storage_faults and module checks pass; FM-1 image 1,016 B before HX.",
+        "Re-review ACCEPT (work/evidence/studio-projects-review.md): B1-B4 fixed and probed; run_native studio, codec and all 24 suites pass; reverting each of B1/B2/B3 in a scratch copy makes studio_test fail"
+      ],
+      "history": [
+        {
+          "at": "2026-12-26T00:39:43+00:00",
+          "action": "claim",
+          "actor": "claude",
+          "detail": "",
+          "from": {
+            "status": "todo",
+            "owner": null,
+            "summary": "From ORRERY-STUDIO-PLAN.md (8.1, 2, 9); asked for by the owner 2026-12-26.",
+            "next": "Build it.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "From ORRERY-STUDIO-PLAN.md (8.1, 2, 9); asked for by the owner 2026-12-26.",
+            "next": "Build it.",
+            "validation": []
+          }
+        },
+        {
+          "at": "2026-12-26T01:05:10+00:00",
+          "action": "note",
+          "actor": "claude",
+          "detail": {
+            "summary": "PROJECTS: six slots (primary + numbered banks 3..7), save as, load, erase, naming, FREE; md_project_peek; MD_COLD on four one-time functions for flash.",
+            "next": "Review.",
+            "validation": [
+              "run_native 24 PASS; orrery_emu all passed incl. save-as power cycle; storage_faults and module checks pass; FM-1 image 1,112 B before HX."
+            ]
+          },
+          "from": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "From ORRERY-STUDIO-PLAN.md (8.1, 2, 9); asked for by the owner 2026-12-26.",
+            "next": "Build it.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "PROJECTS: six slots (primary + numbered banks 3..7), save as, load, erase, naming, FREE; md_project_peek; MD_COLD on four one-time functions for flash.",
+            "next": "Review.",
+            "validation": [
+              "run_native 24 PASS; orrery_emu all passed incl. save-as power cycle; storage_faults and module checks pass; FM-1 image 1,112 B before HX."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-26T01:05:10+00:00",
+          "action": "submit",
+          "actor": "claude",
+          "detail": "",
+          "from": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "PROJECTS: six slots (primary + numbered banks 3..7), save as, load, erase, naming, FREE; md_project_peek; MD_COLD on four one-time functions for flash.",
+            "next": "Review.",
+            "validation": [
+              "run_native 24 PASS; orrery_emu all passed incl. save-as power cycle; storage_faults and module checks pass; FM-1 image 1,112 B before HX."
+            ]
+          },
+          "to": {
+            "status": "review",
+            "owner": "claude",
+            "summary": "PROJECTS: six slots (primary + numbered banks 3..7), save as, load, erase, naming, FREE; md_project_peek; MD_COLD on four one-time functions for flash.",
+            "next": "Review.",
+            "validation": [
+              "run_native 24 PASS; orrery_emu all passed incl. save-as power cycle; storage_faults and module checks pass; FM-1 image 1,112 B before HX."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-26T01:12:21+00:00",
+          "action": "revise",
+          "actor": "reviewer-claude-m4",
+          "detail": "REVISE: see work/evidence/studio-projects-review.md (B1 erase/load question confirmed for another slot after PROJECTS close+reopen; B2 SEL held >600 ms on PROJECTS jumps to LIVE, breaking SEL+REC/SEL+SAVE; B3 UTF-8 name uneditable; B4 MANUAL.md:642 still says SEL+SAVE loads)",
+          "from": {
+            "status": "review",
+            "owner": "claude",
+            "summary": "PROJECTS: six slots (primary + numbered banks 3..7), save as, load, erase, naming, FREE; md_project_peek; MD_COLD on four one-time functions for flash.",
+            "next": "Review.",
+            "validation": [
+              "run_native 24 PASS; orrery_emu all passed incl. save-as power cycle; storage_faults and module checks pass; FM-1 image 1,112 B before HX."
+            ]
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Review changes requested: REVISE: see work/evidence/studio-projects-review.md (B1 erase/load question confirmed for another slot after PROJECTS close+reopen; B2 SEL held >600 ms on PROJECTS jumps to LIVE, breaking SEL+REC/SEL+SAVE; B3 UTF-8 name uneditable; B4 MANUAL.md:642 still says SEL+SAVE loads)",
+            "next": "Address review: REVISE: see work/evidence/studio-projects-review.md (B1 erase/load question confirmed for another slot after PROJECTS close+reopen; B2 SEL held >600 ms on PROJECTS jumps to LIVE, breaking SEL+REC/SEL+SAVE; B3 UTF-8 name uneditable; B4 MANUAL.md:642 still says SEL+SAVE loads)",
+            "validation": [
+              "run_native 24 PASS; orrery_emu all passed incl. save-as power cycle; storage_faults and module checks pass; FM-1 image 1,112 B before HX."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-26T01:21:10+00:00",
+          "action": "note",
+          "actor": "claude",
+          "detail": {
+            "summary": "Review B1-B4 fixed (question tied to its slot and dropped on open/close; SEL hold not LIVE on PROJECTS; UTF-8 names edited; manual), N1-N4, N6 fixed; tests fail with each bug put back.",
+            "next": "Re-review.",
+            "validation": [
+              "run_native 24 PASS; orrery_emu all passed; storage_faults and module checks pass; FM-1 image 1,016 B before HX."
+            ]
+          },
+          "from": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Review changes requested: REVISE: see work/evidence/studio-projects-review.md (B1 erase/load question confirmed for another slot after PROJECTS close+reopen; B2 SEL held >600 ms on PROJECTS jumps to LIVE, breaking SEL+REC/SEL+SAVE; B3 UTF-8 name uneditable; B4 MANUAL.md:642 still says SEL+SAVE loads)",
+            "next": "Address review: REVISE: see work/evidence/studio-projects-review.md (B1 erase/load question confirmed for another slot after PROJECTS close+reopen; B2 SEL held >600 ms on PROJECTS jumps to LIVE, breaking SEL+REC/SEL+SAVE; B3 UTF-8 name uneditable; B4 MANUAL.md:642 still says SEL+SAVE loads)",
+            "validation": [
+              "run_native 24 PASS; orrery_emu all passed incl. save-as power cycle; storage_faults and module checks pass; FM-1 image 1,112 B before HX."
+            ]
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Review B1-B4 fixed (question tied to its slot and dropped on open/close; SEL hold not LIVE on PROJECTS; UTF-8 names edited; manual), N1-N4, N6 fixed; tests fail with each bug put back.",
+            "next": "Re-review.",
+            "validation": [
+              "run_native 24 PASS; orrery_emu all passed incl. save-as power cycle; storage_faults and module checks pass; FM-1 image 1,112 B before HX.",
+              "run_native 24 PASS; orrery_emu all passed; storage_faults and module checks pass; FM-1 image 1,016 B before HX."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-26T01:21:10+00:00",
+          "action": "submit",
+          "actor": "claude",
+          "detail": "",
+          "from": {
+            "status": "active",
+            "owner": "claude",
+            "summary": "Review B1-B4 fixed (question tied to its slot and dropped on open/close; SEL hold not LIVE on PROJECTS; UTF-8 names edited; manual), N1-N4, N6 fixed; tests fail with each bug put back.",
+            "next": "Re-review.",
+            "validation": [
+              "run_native 24 PASS; orrery_emu all passed incl. save-as power cycle; storage_faults and module checks pass; FM-1 image 1,112 B before HX.",
+              "run_native 24 PASS; orrery_emu all passed; storage_faults and module checks pass; FM-1 image 1,016 B before HX."
+            ]
+          },
+          "to": {
+            "status": "review",
+            "owner": "claude",
+            "summary": "Review B1-B4 fixed (question tied to its slot and dropped on open/close; SEL hold not LIVE on PROJECTS; UTF-8 names edited; manual), N1-N4, N6 fixed; tests fail with each bug put back.",
+            "next": "Re-review.",
+            "validation": [
+              "run_native 24 PASS; orrery_emu all passed incl. save-as power cycle; storage_faults and module checks pass; FM-1 image 1,112 B before HX.",
+              "run_native 24 PASS; orrery_emu all passed; storage_faults and module checks pass; FM-1 image 1,016 B before HX."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-26T01:24:22+00:00",
+          "action": "accept",
+          "actor": "reviewer-claude-m4",
+          "detail": "Re-review ACCEPT (work/evidence/studio-projects-review.md): B1-B4 fixed and probed; run_native studio, codec and all 24 suites pass; reverting each of B1/B2/B3 in a scratch copy makes studio_test fail",
+          "from": {
+            "status": "review",
+            "owner": "claude",
+            "summary": "Review B1-B4 fixed (question tied to its slot and dropped on open/close; SEL hold not LIVE on PROJECTS; UTF-8 names edited; manual), N1-N4, N6 fixed; tests fail with each bug put back.",
+            "next": "Re-review.",
+            "validation": [
+              "run_native 24 PASS; orrery_emu all passed incl. save-as power cycle; storage_faults and module checks pass; FM-1 image 1,112 B before HX.",
+              "run_native 24 PASS; orrery_emu all passed; storage_faults and module checks pass; FM-1 image 1,016 B before HX."
+            ]
+          },
+          "to": {
+            "status": "done",
+            "owner": "claude",
+            "summary": "Review B1-B4 fixed (question tied to its slot and dropped on open/close; SEL hold not LIVE on PROJECTS; UTF-8 names edited; manual), N1-N4, N6 fixed; tests fail with each bug put back.",
+            "next": "Re-review.",
+            "validation": [
+              "run_native 24 PASS; orrery_emu all passed incl. save-as power cycle; storage_faults and module checks pass; FM-1 image 1,112 B before HX.",
+              "run_native 24 PASS; orrery_emu all passed; storage_faults and module checks pass; FM-1 image 1,016 B before HX.",
+              "Re-review ACCEPT (work/evidence/studio-projects-review.md): B1-B4 fixed and probed; run_native studio, codec and all 24 suites pass; reverting each of B1/B2/B3 in a scratch copy makes studio_test fail"
+            ]
+          }
+        }
+      ],
+      "planned_lane": "A",
+      "files": [],
+      "scope": "STUDIO on an SMK-37: pads (steps on STEPS, sections on SONG, mutes/undo/PLAY/patterns/solo/track/REC elsewhere), top-row pad lights, faders as the four levels, < > as SELECT, KNOB BANK as LIVE; the SMK-37 emulator case (fm1-dock-smk37.fwsc).",
+      "acceptance": "Every SMK-37 control has a STUDIO meaning documented in MANUAL.md; native tests drive each one; the SMK-37 package with ORRERY boots in fm1-emu, opens STUDIO with PATCH, edits steps from the pads, sets a level from a fader, and plays with no overruns; the FM-1's checks still pass; nothing claimed for the real keyboard until tried."
+    },
+    {
       "id": "M5-01",
       "title": "Implement the exact project codec",
       "status": "done",
@@ -5637,8 +6054,8 @@
       "resources": [
         "host-midi"
       ],
-      "summary": "Owner chose scope A (2026-12-25): the Dock's HB_F_MIDI_RT clock as it is; F2, source tags, in-block time and an out deadline stay out (decision 004).",
-      "next": "Record the byte-level tests against the released Dock and the old-host behaviour, then submit; M6-02's PLL builds on it.",
+      "summary": "Owner chose scope A of decision 004 (2026-12-27): use the released Dock as is (HB_F_MIDI_RT, F8/FA/FB/FC); no fm1-dock work. Source tags, F2 and in-block timestamps are a later Dock feature.",
+      "next": "Mark decision 004 accepted, write work/evidence/host-midi.md (host revision, capacity, fallback, old hosts), then M6-02 on top of the STUDIO stack once it is merged.",
       "validation": [],
       "history": [
         {
@@ -5686,12 +6103,12 @@
           }
         },
         {
-          "at": "2026-12-25T09:18:45+00:00",
+          "at": "2026-12-27T18:43:23+00:00",
           "action": "note",
           "actor": "claude",
           "detail": {
-            "summary": "Owner chose scope A (2026-12-25): the Dock's HB_F_MIDI_RT clock as it is; F2, source tags, in-block time and an out deadline stay out (decision 004).",
-            "next": "Record the byte-level tests against the released Dock and the old-host behaviour, then submit; M6-02's PLL builds on it.",
+            "summary": "Owner chose scope A of decision 004 (2026-12-27): use the released Dock as is (HB_F_MIDI_RT, F8/FA/FB/FC); no fm1-dock work. Source tags, F2 and in-block timestamps are a later Dock feature.",
+            "next": "Mark decision 004 accepted, write work/evidence/host-midi.md (host revision, capacity, fallback, old hosts), then M6-02 on top of the STUDIO stack once it is merged.",
             "validation": []
           },
           "from": {
@@ -5704,8 +6121,8 @@
           "to": {
             "status": "active",
             "owner": "claude",
-            "summary": "Owner chose scope A (2026-12-25): the Dock's HB_F_MIDI_RT clock as it is; F2, source tags, in-block time and an out deadline stay out (decision 004).",
-            "next": "Record the byte-level tests against the released Dock and the old-host behaviour, then submit; M6-02's PLL builds on it.",
+            "summary": "Owner chose scope A of decision 004 (2026-12-27): use the released Dock as is (HB_F_MIDI_RT, F8/FA/FB/FC); no fm1-dock work. Source tags, F2 and in-block timestamps are a later Dock feature.",
+            "next": "Mark decision 004 accepted, write work/evidence/host-midi.md (host revision, capacity, fallback, old hosts), then M6-02 on top of the STUDIO stack once it is merged.",
             "validation": []
           }
         }
@@ -9188,6 +9605,901 @@
         }
       ],
       "acceptance": "A short video shows actual SMK-37 control mapping, backing playback, lead, and pad clock, and passes end-to-end decode."
+    },
+    {
+      "id": "A0-01",
+      "title": "Prototype SMK-37 wheel and pad ribbon in isolated ARGO snapshot",
+      "status": "review",
+      "owner": "argo-ribbon",
+      "depends_on": [],
+      "resources": [
+        "argo-ribbon"
+      ],
+      "summary": "Isolated ARGO SMK-37 playable prototype, wheel, last-held pad priority, scenes, faders, pedal. Live argo-spike is under development; kept changes in isolated source and transferable patch.",
+      "next": "Peer review and reconcile with argo-spike before integrating. Device test only on request.",
+      "validation": [
+        "ASan/UBSan native pass after correcting test rounding. Emulator 7/7 pitch points within 0.12 semitones, 0 overruns in both runs. build/argo-ribbon/{build,check,demo}.log, work/evidence/argo-ribbon.patch applies cleanly."
+      ],
+      "history": [
+        {
+          "at": "2026-12-23T22:12:36+00:00",
+          "action": "claim",
+          "actor": "argo-ribbon",
+          "detail": "",
+          "from": {
+            "status": "todo",
+            "owner": null,
+            "summary": "Coordinator addition under exclusive tracker lock for requested SMK prototype. Isolate from active argo-spike edits.",
+            "next": "Build and measure gestures; hand off patch for review.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Coordinator addition under exclusive tracker lock for requested SMK prototype. Isolate from active argo-spike edits.",
+            "next": "Build and measure gestures; hand off patch for review.",
+            "validation": []
+          }
+        },
+        {
+          "at": "2026-12-23T22:15:45+00:00",
+          "action": "note",
+          "actor": "argo-ribbon",
+          "detail": {
+            "summary": "Isolated ARGO SMK-37 playable prototype, wheel, last-held pad priority, scenes, faders, pedal. Live argo-spike is under development; kept changes in isolated source and transferable patch.",
+            "next": "Peer review and reconcile with argo-spike before integrating. Device test only on request.",
+            "validation": [
+              "ASan/UBSan native pass after correcting test rounding. Emulator 7/7 pitch points within 0.12 semitones, 0 overruns in both runs. build/argo-ribbon/{build,check,demo}.log, work/evidence/argo-ribbon.patch applies cleanly."
+            ]
+          },
+          "from": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Coordinator addition under exclusive tracker lock for requested SMK prototype. Isolate from active argo-spike edits.",
+            "next": "Build and measure gestures; hand off patch for review.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Isolated ARGO SMK-37 playable prototype, wheel, last-held pad priority, scenes, faders, pedal. Live argo-spike is under development; kept changes in isolated source and transferable patch.",
+            "next": "Peer review and reconcile with argo-spike before integrating. Device test only on request.",
+            "validation": [
+              "ASan/UBSan native pass after correcting test rounding. Emulator 7/7 pitch points within 0.12 semitones, 0 overruns in both runs. build/argo-ribbon/{build,check,demo}.log, work/evidence/argo-ribbon.patch applies cleanly."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-23T22:16:01+00:00",
+          "action": "submit",
+          "actor": "argo-ribbon",
+          "detail": "",
+          "from": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Isolated ARGO SMK-37 playable prototype, wheel, last-held pad priority, scenes, faders, pedal. Live argo-spike is under development; kept changes in isolated source and transferable patch.",
+            "next": "Peer review and reconcile with argo-spike before integrating. Device test only on request.",
+            "validation": [
+              "ASan/UBSan native pass after correcting test rounding. Emulator 7/7 pitch points within 0.12 semitones, 0 overruns in both runs. build/argo-ribbon/{build,check,demo}.log, work/evidence/argo-ribbon.patch applies cleanly."
+            ]
+          },
+          "to": {
+            "status": "review",
+            "owner": "argo-ribbon",
+            "summary": "Isolated ARGO SMK-37 playable prototype, wheel, last-held pad priority, scenes, faders, pedal. Live argo-spike is under development; kept changes in isolated source and transferable patch.",
+            "next": "Peer review and reconcile with argo-spike before integrating. Device test only on request.",
+            "validation": [
+              "ASan/UBSan native pass after correcting test rounding. Emulator 7/7 pitch points within 0.12 semitones, 0 overruns in both runs. build/argo-ribbon/{build,check,demo}.log, work/evidence/argo-ribbon.patch applies cleanly."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "A0-02",
+      "title": "Private ARGO MIDI and audio audition using the existing SMK image",
+      "status": "review",
+      "owner": "argo-ribbon",
+      "depends_on": [],
+      "resources": [
+        "argo-audition"
+      ],
+      "summary": "Private 54-second native ARGO preview and SMK-targeted MIDI complete.",
+      "next": "Independent listening review of phrasing, backing and pressure.",
+      "validation": [
+        "Native render and FFmpeg decode passed. MIDI reread exactly matches 766 scheduled events. Pitch report /private/tmp/argo-theme.5F63bS/pitch.txt. No hardware run."
+      ],
+      "history": [
+        {
+          "at": "2026-12-23T22:47:08+00:00",
+          "action": "claim",
+          "actor": "argo-ribbon",
+          "detail": "",
+          "from": {
+            "status": "todo",
+            "owner": null,
+            "summary": "Coordinator addition under exclusive tracker lock for requested preview, private output only.",
+            "next": "Render and check pitch against local reference.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Coordinator addition under exclusive tracker lock for requested preview, private output only.",
+            "next": "Render and check pitch against local reference.",
+            "validation": []
+          }
+        },
+        {
+          "at": "2026-12-23T22:48:29+00:00",
+          "action": "note",
+          "actor": "argo-ribbon",
+          "detail": {
+            "summary": "Private 54-second native ARGO preview and SMK-targeted MIDI complete.",
+            "next": "Independent listening review of phrasing, backing and pressure.",
+            "validation": [
+              "Native render and FFmpeg decode passed. MIDI reread exactly matches 766 scheduled events. Pitch report /private/tmp/argo-theme.5F63bS/pitch.txt. No hardware run."
+            ]
+          },
+          "from": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Coordinator addition under exclusive tracker lock for requested preview, private output only.",
+            "next": "Render and check pitch against local reference.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Private 54-second native ARGO preview and SMK-targeted MIDI complete.",
+            "next": "Independent listening review of phrasing, backing and pressure.",
+            "validation": [
+              "Native render and FFmpeg decode passed. MIDI reread exactly matches 766 scheduled events. Pitch report /private/tmp/argo-theme.5F63bS/pitch.txt. No hardware run."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-23T22:48:30+00:00",
+          "action": "submit",
+          "actor": "argo-ribbon",
+          "detail": "",
+          "from": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Private 54-second native ARGO preview and SMK-targeted MIDI complete.",
+            "next": "Independent listening review of phrasing, backing and pressure.",
+            "validation": [
+              "Native render and FFmpeg decode passed. MIDI reread exactly matches 766 scheduled events. Pitch report /private/tmp/argo-theme.5F63bS/pitch.txt. No hardware run."
+            ]
+          },
+          "to": {
+            "status": "review",
+            "owner": "argo-ribbon",
+            "summary": "Private 54-second native ARGO preview and SMK-targeted MIDI complete.",
+            "next": "Independent listening review of phrasing, backing and pressure.",
+            "validation": [
+              "Native render and FFmpeg decode passed. MIDI reread exactly matches 766 scheduled events. Pitch report /private/tmp/argo-theme.5F63bS/pitch.txt. No hardware run."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "A0-03",
+      "title": "Compare private reference and audition a separate dry-weather ribbon take",
+      "status": "review",
+      "owner": "argo-ribbon",
+      "depends_on": [],
+      "resources": [
+        "argo-fall-preview"
+      ],
+      "summary": "Compared the reference, original take and alternate ending. Removed random drops and added the sustained pitch bend.",
+      "next": "Listening review for balance.",
+      "validation": [
+        "Native render and MIDI event roundtrip passed. See /private/tmp/argo-theme.5F63bS/fall/comparison.png and pitch.txt."
+      ],
+      "history": [
+        {
+          "at": "2026-12-23T22:52:29+00:00",
+          "action": "claim",
+          "actor": "argo-ribbon",
+          "detail": "",
+          "from": {
+            "status": "todo",
+            "owner": null,
+            "summary": "Coordinator addition under exclusive tracker lock for requested comparison. Independent temporary preview.",
+            "next": "Verify descending partials and rain removal.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Coordinator addition under exclusive tracker lock for requested comparison. Independent temporary preview.",
+            "next": "Verify descending partials and rain removal.",
+            "validation": []
+          }
+        },
+        {
+          "at": "2026-12-23T22:53:00+00:00",
+          "action": "note",
+          "actor": "argo-ribbon",
+          "detail": {
+            "summary": "Compared the reference, original take and alternate ending. Removed random drops and added the sustained pitch bend.",
+            "next": "Listening review for balance.",
+            "validation": [
+              "Native render and MIDI event roundtrip passed. See /private/tmp/argo-theme.5F63bS/fall/comparison.png and pitch.txt."
+            ]
+          },
+          "from": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Coordinator addition under exclusive tracker lock for requested comparison. Independent temporary preview.",
+            "next": "Verify descending partials and rain removal.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Compared the reference, original take and alternate ending. Removed random drops and added the sustained pitch bend.",
+            "next": "Listening review for balance.",
+            "validation": [
+              "Native render and MIDI event roundtrip passed. See /private/tmp/argo-theme.5F63bS/fall/comparison.png and pitch.txt."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-23T22:53:00+00:00",
+          "action": "submit",
+          "actor": "argo-ribbon",
+          "detail": "",
+          "from": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Compared the reference, original take and alternate ending. Removed random drops and added the sustained pitch bend.",
+            "next": "Listening review for balance.",
+            "validation": [
+              "Native render and MIDI event roundtrip passed. See /private/tmp/argo-theme.5F63bS/fall/comparison.png and pitch.txt."
+            ]
+          },
+          "to": {
+            "status": "review",
+            "owner": "argo-ribbon",
+            "summary": "Compared the reference, original take and alternate ending. Removed random drops and added the sustained pitch bend.",
+            "next": "Listening review for balance.",
+            "validation": [
+              "Native render and MIDI event roundtrip passed. See /private/tmp/argo-theme.5F63bS/fall/comparison.png and pitch.txt."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "A0-04",
+      "title": "Add NIGHT FALL scene and live descent to separate SMK ribbon build",
+      "status": "review",
+      "owner": "argo-ribbon",
+      "depends_on": [],
+      "resources": [
+        "argo-night-fall"
+      ],
+      "summary": "Added separate NIGHT FALL play-along with eight chord changes, full keyboard lead, REC descent, stronger hall and echo. No upload.",
+      "next": "Cross-review against installed ribbon baseline before integrating with argo-spike.",
+      "validation": [
+        "Native ASan/UBSan, build, 7/7 previous pitch checks, 24.8% emulator worst block and zero overruns. build/argo-night-fall/{along.log,screen.png,check.log}, work/evidence/argo-night-fall.patch and work/agents/argo-ribbon.md."
+      ],
+      "history": [
+        {
+          "at": "2026-12-23T22:53:56+00:00",
+          "action": "claim",
+          "actor": "argo-ribbon",
+          "detail": "",
+          "from": {
+            "status": "todo",
+            "owner": null,
+            "summary": "Coordinator addition under exclusive tracker lock to implement requested scene in separate copy of the tested ribbon build.",
+            "next": "Verify gesture, scene selection and previous mappings.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Coordinator addition under exclusive tracker lock to implement requested scene in separate copy of the tested ribbon build.",
+            "next": "Verify gesture, scene selection and previous mappings.",
+            "validation": []
+          }
+        },
+        {
+          "at": "2026-12-23T22:58:28+00:00",
+          "action": "note",
+          "actor": "argo-ribbon",
+          "detail": {
+            "summary": "Added separate NIGHT FALL play-along with eight chord changes, full keyboard lead, REC descent, stronger hall and echo. No upload.",
+            "next": "Cross-review against installed ribbon baseline before integrating with argo-spike.",
+            "validation": [
+              "Native ASan/UBSan, build, 7/7 previous pitch checks, 24.8% emulator worst block and zero overruns. build/argo-night-fall/{along.log,screen.png,check.log}, work/evidence/argo-night-fall.patch and work/agents/argo-ribbon.md."
+            ]
+          },
+          "from": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Coordinator addition under exclusive tracker lock to implement requested scene in separate copy of the tested ribbon build.",
+            "next": "Verify gesture, scene selection and previous mappings.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Added separate NIGHT FALL play-along with eight chord changes, full keyboard lead, REC descent, stronger hall and echo. No upload.",
+            "next": "Cross-review against installed ribbon baseline before integrating with argo-spike.",
+            "validation": [
+              "Native ASan/UBSan, build, 7/7 previous pitch checks, 24.8% emulator worst block and zero overruns. build/argo-night-fall/{along.log,screen.png,check.log}, work/evidence/argo-night-fall.patch and work/agents/argo-ribbon.md."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-23T22:58:28+00:00",
+          "action": "submit",
+          "actor": "argo-ribbon",
+          "detail": "",
+          "from": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Added separate NIGHT FALL play-along with eight chord changes, full keyboard lead, REC descent, stronger hall and echo. No upload.",
+            "next": "Cross-review against installed ribbon baseline before integrating with argo-spike.",
+            "validation": [
+              "Native ASan/UBSan, build, 7/7 previous pitch checks, 24.8% emulator worst block and zero overruns. build/argo-night-fall/{along.log,screen.png,check.log}, work/evidence/argo-night-fall.patch and work/agents/argo-ribbon.md."
+            ]
+          },
+          "to": {
+            "status": "review",
+            "owner": "argo-ribbon",
+            "summary": "Added separate NIGHT FALL play-along with eight chord changes, full keyboard lead, REC descent, stronger hall and echo. No upload.",
+            "next": "Cross-review against installed ribbon baseline before integrating with argo-spike.",
+            "validation": [
+              "Native ASan/UBSan, build, 7/7 previous pitch checks, 24.8% emulator worst block and zero overruns. build/argo-night-fall/{along.log,screen.png,check.log}, work/evidence/argo-night-fall.patch and work/agents/argo-ribbon.md."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "A0-05",
+      "title": "SMK performance percussion pad bank in isolated NIGHT FALL build",
+      "status": "review",
+      "owner": "argo-ribbon",
+      "depends_on": [],
+      "resources": [
+        "argo-percussion"
+      ],
+      "summary": "Built velocity percussion with lower-pad LEDs, screen labels and KNOB BANK switch. NIGHT FALL defaults to DRUM. Separate prototype, not deployed.",
+      "next": "Independent review of pad dynamics and integration with future ARGO sources.",
+      "validation": [
+        "ASan/UBSan native and all seven old ribbon checks passed. SMK-37 emulator 24.8% worst, 0 overruns. build/argo-pads/{pads.log,switch.log,check.log,panel.png,Eight-pads.wav}, work/evidence/argo-pads.patch."
+      ],
+      "history": [
+        {
+          "at": "2026-12-23T23:05:22+00:00",
+          "action": "claim",
+          "actor": "argo-ribbon",
+          "detail": "",
+          "from": {
+            "status": "todo",
+            "owner": null,
+            "summary": "Coordinator addition under exclusive tracker lock in response to pad request, with independent snapshot.",
+            "next": "Verify drum bank, feedback, and scene and ribbon compatibility.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Coordinator addition under exclusive tracker lock in response to pad request, with independent snapshot.",
+            "next": "Verify drum bank, feedback, and scene and ribbon compatibility.",
+            "validation": []
+          }
+        },
+        {
+          "at": "2026-12-23T23:08:53+00:00",
+          "action": "note",
+          "actor": "argo-ribbon",
+          "detail": {
+            "summary": "Built velocity percussion with lower-pad LEDs, screen labels and KNOB BANK switch. NIGHT FALL defaults to DRUM. Separate prototype, not deployed.",
+            "next": "Independent review of pad dynamics and integration with future ARGO sources.",
+            "validation": [
+              "ASan/UBSan native and all seven old ribbon checks passed. SMK-37 emulator 24.8% worst, 0 overruns. build/argo-pads/{pads.log,switch.log,check.log,panel.png,Eight-pads.wav}, work/evidence/argo-pads.patch."
+            ]
+          },
+          "from": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Coordinator addition under exclusive tracker lock in response to pad request, with independent snapshot.",
+            "next": "Verify drum bank, feedback, and scene and ribbon compatibility.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Built velocity percussion with lower-pad LEDs, screen labels and KNOB BANK switch. NIGHT FALL defaults to DRUM. Separate prototype, not deployed.",
+            "next": "Independent review of pad dynamics and integration with future ARGO sources.",
+            "validation": [
+              "ASan/UBSan native and all seven old ribbon checks passed. SMK-37 emulator 24.8% worst, 0 overruns. build/argo-pads/{pads.log,switch.log,check.log,panel.png,Eight-pads.wav}, work/evidence/argo-pads.patch."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-23T23:08:53+00:00",
+          "action": "submit",
+          "actor": "argo-ribbon",
+          "detail": "",
+          "from": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Built velocity percussion with lower-pad LEDs, screen labels and KNOB BANK switch. NIGHT FALL defaults to DRUM. Separate prototype, not deployed.",
+            "next": "Independent review of pad dynamics and integration with future ARGO sources.",
+            "validation": [
+              "ASan/UBSan native and all seven old ribbon checks passed. SMK-37 emulator 24.8% worst, 0 overruns. build/argo-pads/{pads.log,switch.log,check.log,panel.png,Eight-pads.wav}, work/evidence/argo-pads.patch."
+            ]
+          },
+          "to": {
+            "status": "review",
+            "owner": "argo-ribbon",
+            "summary": "Built velocity percussion with lower-pad LEDs, screen labels and KNOB BANK switch. NIGHT FALL defaults to DRUM. Separate prototype, not deployed.",
+            "next": "Independent review of pad dynamics and integration with future ARGO sources.",
+            "validation": [
+              "ASan/UBSan native and all seven old ribbon checks passed. SMK-37 emulator 24.8% worst, 0 overruns. build/argo-pads/{pads.log,switch.log,check.log,panel.png,Eight-pads.wav}, work/evidence/argo-pads.patch."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "A0-06",
+      "title": "Integrate ARGO performance controls and NIGHT FALL on a publishable branch",
+      "status": "review",
+      "owner": "argo-ribbon",
+      "depends_on": [],
+      "resources": [
+        "argo-git-integration"
+      ],
+      "summary": "Local argo-spike already integrated the controls. Fixed the silent backing regression in isolation and prepared two patches for the PR owner. User assigned publishing to other agent.",
+      "next": "PR owner to apply work/evidence/argo-play-along-{fix,emu}.patch and review before merge.",
+      "validation": [
+        "Native gain assertion failed before fix, passed after on afaf8c7 and temporary merge with main. SMK-37 emulator 25.8% worst, 0 overruns. See build/argo-share/play.log, check.log and work/agents/argo-ribbon.md."
+      ],
+      "history": [
+        {
+          "at": "2026-12-24T00:46:33+00:00",
+          "action": "claim",
+          "actor": "argo-ribbon",
+          "detail": "",
+          "from": {
+            "status": "todo",
+            "owner": null,
+            "summary": "Coordinator addition under exclusive tracker lock for requested shared code push. Separate worktree, same live ledger.",
+            "next": "Reconcile latest ARGO and SMK prototype, validate, push branch.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Coordinator addition under exclusive tracker lock for requested shared code push. Separate worktree, same live ledger.",
+            "next": "Reconcile latest ARGO and SMK prototype, validate, push branch.",
+            "validation": []
+          }
+        },
+        {
+          "at": "2026-12-24T00:50:57+00:00",
+          "action": "note",
+          "actor": "argo-ribbon",
+          "detail": {
+            "summary": "Local argo-spike already integrated the controls. Fixed the silent backing regression in isolation and prepared two patches for the PR owner. User assigned publishing to other agent.",
+            "next": "PR owner to apply work/evidence/argo-play-along-{fix,emu}.patch and review before merge.",
+            "validation": [
+              "Native gain assertion failed before fix, passed after on afaf8c7 and temporary merge with main. SMK-37 emulator 25.8% worst, 0 overruns. See build/argo-share/play.log, check.log and work/agents/argo-ribbon.md."
+            ]
+          },
+          "from": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Coordinator addition under exclusive tracker lock for requested shared code push. Separate worktree, same live ledger.",
+            "next": "Reconcile latest ARGO and SMK prototype, validate, push branch.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Local argo-spike already integrated the controls. Fixed the silent backing regression in isolation and prepared two patches for the PR owner. User assigned publishing to other agent.",
+            "next": "PR owner to apply work/evidence/argo-play-along-{fix,emu}.patch and review before merge.",
+            "validation": [
+              "Native gain assertion failed before fix, passed after on afaf8c7 and temporary merge with main. SMK-37 emulator 25.8% worst, 0 overruns. See build/argo-share/play.log, check.log and work/agents/argo-ribbon.md."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-24T00:50:57+00:00",
+          "action": "submit",
+          "actor": "argo-ribbon",
+          "detail": "",
+          "from": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Local argo-spike already integrated the controls. Fixed the silent backing regression in isolation and prepared two patches for the PR owner. User assigned publishing to other agent.",
+            "next": "PR owner to apply work/evidence/argo-play-along-{fix,emu}.patch and review before merge.",
+            "validation": [
+              "Native gain assertion failed before fix, passed after on afaf8c7 and temporary merge with main. SMK-37 emulator 25.8% worst, 0 overruns. See build/argo-share/play.log, check.log and work/agents/argo-ribbon.md."
+            ]
+          },
+          "to": {
+            "status": "review",
+            "owner": "argo-ribbon",
+            "summary": "Local argo-spike already integrated the controls. Fixed the silent backing regression in isolation and prepared two patches for the PR owner. User assigned publishing to other agent.",
+            "next": "PR owner to apply work/evidence/argo-play-along-{fix,emu}.patch and review before merge.",
+            "validation": [
+              "Native gain assertion failed before fix, passed after on afaf8c7 and temporary merge with main. SMK-37 emulator 25.8% worst, 0 overruns. See build/argo-share/play.log, check.log and work/agents/argo-ribbon.md."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "A0-07",
+      "title": "Prepare NIGHT FALL gain fix PR against public argo-spike",
+      "status": "review",
+      "owner": "argo-ribbon",
+      "depends_on": [],
+      "resources": [
+        "argo-gain-pr"
+      ],
+      "summary": "Opened https://github.com/joakimeriksson/orrery-fm1/pull/25 against argo-spike, commit cad2f9a.",
+      "next": "Independent review and merge #25 before #24.",
+      "validation": [
+        "build/argo-pr/{before,native,build,play,check}.log. Cold-start failure reproduced then fixed, ASan/UBSan passed, SMK emulator 25.7% worst with zero overruns, all 7 ribbon checks passed."
+      ],
+      "history": [
+        {
+          "at": "2026-12-24T07:50:26+00:00",
+          "action": "claim",
+          "actor": "argo-ribbon",
+          "detail": "",
+          "from": {
+            "status": "todo",
+            "owner": null,
+            "summary": "Coordinator addition under exclusive tracker lock to prepare requested PR, separate worktree based on #24.",
+            "next": "Verify and submit PR against argo-spike.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Coordinator addition under exclusive tracker lock to prepare requested PR, separate worktree based on #24.",
+            "next": "Verify and submit PR against argo-spike.",
+            "validation": []
+          }
+        },
+        {
+          "at": "2026-12-24T07:52:36+00:00",
+          "action": "note",
+          "actor": "argo-ribbon",
+          "detail": {
+            "summary": "Opened https://github.com/joakimeriksson/orrery-fm1/pull/25 against argo-spike, commit cad2f9a.",
+            "next": "Independent review and merge #25 before #24.",
+            "validation": [
+              "build/argo-pr/{before,native,build,play,check}.log. Cold-start failure reproduced then fixed, ASan/UBSan passed, SMK emulator 25.7% worst with zero overruns, all 7 ribbon checks passed."
+            ]
+          },
+          "from": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Coordinator addition under exclusive tracker lock to prepare requested PR, separate worktree based on #24.",
+            "next": "Verify and submit PR against argo-spike.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Opened https://github.com/joakimeriksson/orrery-fm1/pull/25 against argo-spike, commit cad2f9a.",
+            "next": "Independent review and merge #25 before #24.",
+            "validation": [
+              "build/argo-pr/{before,native,build,play,check}.log. Cold-start failure reproduced then fixed, ASan/UBSan passed, SMK emulator 25.7% worst with zero overruns, all 7 ribbon checks passed."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-24T07:52:37+00:00",
+          "action": "submit",
+          "actor": "argo-ribbon",
+          "detail": "",
+          "from": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Opened https://github.com/joakimeriksson/orrery-fm1/pull/25 against argo-spike, commit cad2f9a.",
+            "next": "Independent review and merge #25 before #24.",
+            "validation": [
+              "build/argo-pr/{before,native,build,play,check}.log. Cold-start failure reproduced then fixed, ASan/UBSan passed, SMK emulator 25.7% worst with zero overruns, all 7 ribbon checks passed."
+            ]
+          },
+          "to": {
+            "status": "review",
+            "owner": "argo-ribbon",
+            "summary": "Opened https://github.com/joakimeriksson/orrery-fm1/pull/25 against argo-spike, commit cad2f9a.",
+            "next": "Independent review and merge #25 before #24.",
+            "validation": [
+              "build/argo-pr/{before,native,build,play,check}.log. Cold-start failure reproduced then fixed, ASan/UBSan passed, SMK emulator 25.7% worst with zero overruns, all 7 ribbon checks passed."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "A0-08",
+      "title": "Private SMK H player and independent mixer in build/argo-take4/player",
+      "owner": "argo-ribbon",
+      "status": "review",
+      "depends_on": [],
+      "resources": [
+        "private-argo-h-player"
+      ],
+      "validation": [
+        "build/argo-take4/player/{native.log,public.log,first/log.txt}: ASan/UBSan 656 and 3 steps passed. Initial emulator 35.5% worst no overruns.",
+        "build/argo-take4/player/build.log d1fb19a9; final/log.txt worst 35.6%, 0 overruns, live 4 notes. dock.py deploy completed module 6 active, cmp pre-stage.hbk post-stage.hbk identical. Physical audio not monitored."
+      ],
+      "summary": "Standalone ARGO STAGE d76c363 PR #27 installed alongside ARGO on SMK. Private H header kept local.",
+      "next": "Review PR #27 and evaluate physical mix. Existing ARGO does not include the new controls.",
+      "history": [
+        {
+          "action": "add",
+          "actor": "argo-ribbon",
+          "at": "2026-12-27T16:03:15+00:00",
+          "reason": "User approved coordinator request for isolated H playback and mixer, no shared source edits"
+        },
+        {
+          "at": "2026-12-27T16:03:15+00:00",
+          "action": "claim",
+          "actor": "argo-ribbon",
+          "detail": "",
+          "from": {
+            "status": "todo",
+            "owner": null,
+            "summary": "",
+            "next": "",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "",
+            "next": "",
+            "validation": []
+          }
+        },
+        {
+          "at": "2026-12-27T16:26:35+00:00",
+          "action": "note",
+          "actor": "argo-ribbon",
+          "detail": {
+            "summary": "Isolated ARGO STAGE committed d76c363, opened PR 27 against argo-spike. Private track ignored.",
+            "next": "Verify final SMK target and deploy separate add-on if device checks pass.",
+            "validation": [
+              "build/argo-take4/player/{native.log,public.log,first/log.txt}: ASan/UBSan 656 and 3 steps passed. Initial emulator 35.5% worst no overruns."
+            ]
+          },
+          "from": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "",
+            "next": "",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Isolated ARGO STAGE committed d76c363, opened PR 27 against argo-spike. Private track ignored.",
+            "next": "Verify final SMK target and deploy separate add-on if device checks pass.",
+            "validation": [
+              "build/argo-take4/player/{native.log,public.log,first/log.txt}: ASan/UBSan 656 and 3 steps passed. Initial emulator 35.5% worst no overruns."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-27T16:28:11+00:00",
+          "action": "note",
+          "actor": "argo-ribbon",
+          "detail": {
+            "summary": "Standalone ARGO STAGE d76c363 PR #27 installed alongside ARGO on SMK. Private H header kept local.",
+            "next": "Review PR #27 and evaluate physical mix. Existing ARGO does not include the new controls.",
+            "validation": [
+              "build/argo-take4/player/build.log d1fb19a9; final/log.txt worst 35.6%, 0 overruns, live 4 notes. dock.py deploy completed module 6 active, cmp pre-stage.hbk post-stage.hbk identical. Physical audio not monitored."
+            ]
+          },
+          "from": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Isolated ARGO STAGE committed d76c363, opened PR 27 against argo-spike. Private track ignored.",
+            "next": "Verify final SMK target and deploy separate add-on if device checks pass.",
+            "validation": [
+              "build/argo-take4/player/{native.log,public.log,first/log.txt}: ASan/UBSan 656 and 3 steps passed. Initial emulator 35.5% worst no overruns."
+            ]
+          },
+          "to": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Standalone ARGO STAGE d76c363 PR #27 installed alongside ARGO on SMK. Private H header kept local.",
+            "next": "Review PR #27 and evaluate physical mix. Existing ARGO does not include the new controls.",
+            "validation": [
+              "build/argo-take4/player/{native.log,public.log,first/log.txt}: ASan/UBSan 656 and 3 steps passed. Initial emulator 35.5% worst no overruns.",
+              "build/argo-take4/player/build.log d1fb19a9; final/log.txt worst 35.6%, 0 overruns, live 4 notes. dock.py deploy completed module 6 active, cmp pre-stage.hbk post-stage.hbk identical. Physical audio not monitored."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-27T16:28:11+00:00",
+          "action": "submit",
+          "actor": "argo-ribbon",
+          "detail": "",
+          "from": {
+            "status": "active",
+            "owner": "argo-ribbon",
+            "summary": "Standalone ARGO STAGE d76c363 PR #27 installed alongside ARGO on SMK. Private H header kept local.",
+            "next": "Review PR #27 and evaluate physical mix. Existing ARGO does not include the new controls.",
+            "validation": [
+              "build/argo-take4/player/{native.log,public.log,first/log.txt}: ASan/UBSan 656 and 3 steps passed. Initial emulator 35.5% worst no overruns.",
+              "build/argo-take4/player/build.log d1fb19a9; final/log.txt worst 35.6%, 0 overruns, live 4 notes. dock.py deploy completed module 6 active, cmp pre-stage.hbk post-stage.hbk identical. Physical audio not monitored."
+            ]
+          },
+          "to": {
+            "status": "review",
+            "owner": "argo-ribbon",
+            "summary": "Standalone ARGO STAGE d76c363 PR #27 installed alongside ARGO on SMK. Private H header kept local.",
+            "next": "Review PR #27 and evaluate physical mix. Existing ARGO does not include the new controls.",
+            "validation": [
+              "build/argo-take4/player/{native.log,public.log,first/log.txt}: ASan/UBSan 656 and 3 steps passed. Initial emulator 35.5% worst no overruns.",
+              "build/argo-take4/player/build.log d1fb19a9; final/log.txt worst 35.6%, 0 overruns, live 4 notes. dock.py deploy completed module 6 active, cmp pre-stage.hbk post-stage.hbk identical. Physical audio not monitored."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "A0-09",
+      "title": "Bring the STAGE rehearsal player and mixer into regular ARGO",
+      "owner": "claude-argo",
+      "status": "review",
+      "depends_on": [],
+      "resources": [
+        "argo-integrated-playalong"
+      ],
+      "validation": [
+        "argo_native.py (ASan, UBSan) PASS; shared native suites pass; argo_emu, argo_smk, argo_play_along, argo_song_emu PASS; 0 of 84 scene checksums differ; worst block 56.1 % in fm1-emu, 0 overruns. Hardware: untested."
+      ],
+      "summary": "PR #28 (ce19f80, base main): mixer rows, SONG play-along, ARG2 songs kept in ARGO's bank. Handoff: work/agents/argo.md in that branch.",
+      "next": "Cross-review PR #28. Not on hardware yet; needs Joakim's OK, a bank backup and a check of the free flash first.",
+      "history": [
+        {
+          "action": "add",
+          "actor": "claude-argo",
+          "at": "2026-12-27T16:44:18+00:00",
+          "reason": "User asked for work/agents/ARGO-INTEGRATION.md to be implemented; A0-08 covers only the isolated prototype"
+        },
+        {
+          "at": "2026-12-27T16:44:18+00:00",
+          "action": "claim",
+          "actor": "claude-argo",
+          "detail": "",
+          "from": {
+            "status": "todo",
+            "owner": null,
+            "summary": "",
+            "next": "",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude-argo",
+            "summary": "",
+            "next": "",
+            "validation": []
+          }
+        },
+        {
+          "at": "2026-12-27T16:44:18+00:00",
+          "action": "note",
+          "actor": "claude-argo",
+          "detail": {
+            "summary": "Checkpoint 4727cbd on argo-scene-memory; branch claude/argo-integrated-playalong in ../orrery-fm1-argo.",
+            "next": "Mixer first: independent sequence and bed, then faders, transport, songs.",
+            "validation": []
+          },
+          "from": {
+            "status": "active",
+            "owner": "claude-argo",
+            "summary": "",
+            "next": "",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude-argo",
+            "summary": "Checkpoint 4727cbd on argo-scene-memory; branch claude/argo-integrated-playalong in ../orrery-fm1-argo.",
+            "next": "Mixer first: independent sequence and bed, then faders, transport, songs.",
+            "validation": []
+          }
+        },
+        {
+          "at": "2026-12-27T17:56:23+00:00",
+          "action": "note",
+          "actor": "claude-argo",
+          "detail": {
+            "summary": "PR #28 (ce19f80, base main): mixer rows, SONG play-along, ARG2 songs kept in ARGO's bank. All native and emulator checks pass; worst block 56.1 % in fm1-emu. Handoff: work/agents/argo.md in that branch.",
+            "next": "Cross-review PR #28. Not on hardware yet; needs Joakim's OK, a bank backup and a check of the free flash first.",
+            "validation": []
+          },
+          "from": {
+            "status": "active",
+            "owner": "claude-argo",
+            "summary": "Checkpoint 4727cbd on argo-scene-memory; branch claude/argo-integrated-playalong in ../orrery-fm1-argo.",
+            "next": "Mixer first: independent sequence and bed, then faders, transport, songs.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude-argo",
+            "summary": "PR #28 (ce19f80, base main): mixer rows, SONG play-along, ARG2 songs kept in ARGO's bank. All native and emulator checks pass; worst block 56.1 % in fm1-emu. Handoff: work/agents/argo.md in that branch.",
+            "next": "Cross-review PR #28. Not on hardware yet; needs Joakim's OK, a bank backup and a check of the free flash first.",
+            "validation": []
+          }
+        },
+        {
+          "at": "2026-12-27T17:56:28+00:00",
+          "action": "note",
+          "actor": "claude-argo",
+          "detail": {
+            "summary": "PR #28 (ce19f80, base main): mixer rows, SONG play-along, ARG2 songs kept in ARGO's bank. Handoff: work/agents/argo.md in that branch.",
+            "next": "Cross-review PR #28. Not on hardware yet; needs Joakim's OK, a bank backup and a check of the free flash first.",
+            "validation": [
+              "argo_native.py (ASan, UBSan) PASS; shared native suites pass; argo_emu, argo_smk, argo_play_along, argo_song_emu PASS; 0 of 84 scene checksums differ; worst block 56.1 % in fm1-emu, 0 overruns. Hardware: untested."
+            ]
+          },
+          "from": {
+            "status": "active",
+            "owner": "claude-argo",
+            "summary": "PR #28 (ce19f80, base main): mixer rows, SONG play-along, ARG2 songs kept in ARGO's bank. All native and emulator checks pass; worst block 56.1 % in fm1-emu. Handoff: work/agents/argo.md in that branch.",
+            "next": "Cross-review PR #28. Not on hardware yet; needs Joakim's OK, a bank backup and a check of the free flash first.",
+            "validation": []
+          },
+          "to": {
+            "status": "active",
+            "owner": "claude-argo",
+            "summary": "PR #28 (ce19f80, base main): mixer rows, SONG play-along, ARG2 songs kept in ARGO's bank. Handoff: work/agents/argo.md in that branch.",
+            "next": "Cross-review PR #28. Not on hardware yet; needs Joakim's OK, a bank backup and a check of the free flash first.",
+            "validation": [
+              "argo_native.py (ASan, UBSan) PASS; shared native suites pass; argo_emu, argo_smk, argo_play_along, argo_song_emu PASS; 0 of 84 scene checksums differ; worst block 56.1 % in fm1-emu, 0 overruns. Hardware: untested."
+            ]
+          }
+        },
+        {
+          "at": "2026-12-27T17:56:28+00:00",
+          "action": "submit",
+          "actor": "claude-argo",
+          "detail": "",
+          "from": {
+            "status": "active",
+            "owner": "claude-argo",
+            "summary": "PR #28 (ce19f80, base main): mixer rows, SONG play-along, ARG2 songs kept in ARGO's bank. Handoff: work/agents/argo.md in that branch.",
+            "next": "Cross-review PR #28. Not on hardware yet; needs Joakim's OK, a bank backup and a check of the free flash first.",
+            "validation": [
+              "argo_native.py (ASan, UBSan) PASS; shared native suites pass; argo_emu, argo_smk, argo_play_along, argo_song_emu PASS; 0 of 84 scene checksums differ; worst block 56.1 % in fm1-emu, 0 overruns. Hardware: untested."
+            ]
+          },
+          "to": {
+            "status": "review",
+            "owner": "claude-argo",
+            "summary": "PR #28 (ce19f80, base main): mixer rows, SONG play-along, ARG2 songs kept in ARGO's bank. Handoff: work/agents/argo.md in that branch.",
+            "next": "Cross-review PR #28. Not on hardware yet; needs Joakim's OK, a bank backup and a check of the free flash first.",
+            "validation": [
+              "argo_native.py (ASan, UBSan) PASS; shared native suites pass; argo_emu, argo_smk, argo_play_along, argo_song_emu PASS; 0 of 84 scene checksums differ; worst block 56.1 % in fm1-emu, 0 overruns. Hardware: untested."
+            ]
+          }
+        }
+      ]
     }
   ]
 }

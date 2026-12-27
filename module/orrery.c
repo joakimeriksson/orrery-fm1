@@ -2812,7 +2812,9 @@ static void studio_init(void)
         studio_keep(&studio_sounds.slot[k], n, f->desc->processor.settings_version);
     }
     studio_host = (st_host_t){H->ms, H->fill, H->text, H->led, HB_HOST_HAS(H, bank_load) ? H->bank_load : 0,
-                              HB_HOST_HAS(H, bank_save) ? H->bank_save : 0};   /* (a host before the banks: none) */
+                              HB_HOST_HAS(H, bank_save) ? H->bank_save : 0,    /* (a host before the banks: none) */
+                              HB_HOST_HAS(H, bank_load_n) ? H->bank_load_n : 0,   /* PROJECTS' slots 2..6 (decision 018) */
+                              HB_HOST_HAS(H, bank_save_n) ? H->bank_save_n : 0, HB_HOST_HAS(H, bank_free) ? H->bank_free : 0};
     if (!studio_ready) H->log("orrery: studio: the sounds do not fit its pool");
 }
 static void studio_staged(uint8_t track, const uint8_t *settings)   /* an ARP sound given whole */
@@ -2856,6 +2858,7 @@ static void studio_wait(void)
         int status = st_project_from(&studio_made, &studio_env, &S, cap, &studio_sounds, S.seq.bank, &now);
         if (!status) {
             md_edit_sink_t sink = st_budget_sink(&studio_budget, md_edit_session_sink(&S), &studio_made);
+            sink.shape = st_shape;                              /* the LIVE page's macros (decision 017) */
             studio_budget.live_cap[T_STRINGS] = 4u;             /* the chord patterns' four voices */
             studio_budget.live_cap[T_DRUMS] = ST_DRUM_SOUNDS;
             studio_budget.mono_only = 1u << T_FX;               /* the box: one sound a step */

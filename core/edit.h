@@ -52,6 +52,13 @@ typedef struct {
      * bank change (sent at once, not at the bar line; a song playing takes it for the sections after the one
      * playing). NULL: the song is not sent. */
     int (*stage_song)(void *context, const md_section_t *sections, const uint8_t *tags, uint8_t count, uint8_t loop);
+    /* Optional: the performance macros (md_project_t.macro). Asked of every mixer value (processor 0, d one of
+     * md_mixer_track_params) and parameter the editor sends: 1 if the macros move this one, with *value the value
+     * to send (the project's, moved by macro and clamped to d); 0 if they never do (and *value as it was). Its
+     * answer must not depend on the macros' values, only on what is asked: the editor sends again what it said 1
+     * to when a macro moves. NULL: sent as the project has them. */
+    int (*shape)(void *context, const int8_t *macro, uint32_t track, uint16_t target, uint32_t processor,
+                 const md_param_desc_t *d, int32_t *value);
 } md_edit_sink_t;
 /* The sink of a session. Its instruments and chain are fixed at its init: admit takes a track's instrument only
  * from the track's three choices (bound with MD_CMD_BIND) and an effect slot only as the session has it. */
@@ -128,6 +135,9 @@ uint32_t md_edit_revision(const md_editor_t *e);
  * sink admit the result. Refused: the project is as it was, without an undo. Accepted: it is the project, handed to
  * audio whole at the next pump, and one undo goes back to the project before it. */
 int md_edit_image(md_editor_t *e, const uint8_t **out);
+/* the scratch buffer (sizeof(md_project_t) bytes, at least MD_PROJECT_BYTES) to read into: valid until the next edit,
+ * md_edit_image or load; nothing of the project is in it */
+uint8_t *md_edit_spare(md_editor_t *e);
 uint8_t *md_edit_load_buffer(md_editor_t *e);
 int md_edit_load(md_editor_t *e, uint32_t length);
 void md_edit_seal(md_editor_t *e);       /* the next edit starts a new undo point (not inside an open group) */
@@ -175,6 +185,9 @@ int md_edit_section_insert(md_editor_t *e, uint32_t index);
 int md_edit_section_delete(md_editor_t *e, uint32_t index);
 int md_edit_song_loop(md_editor_t *e, uint32_t loop);
 /* Performance: not undone, sent at once (a refused command is retried by the pump) */
+/* a macro (MD_MACRO_*) to -MD_MACRO_MAX..MD_MACRO_MAX: what the sink's shape says it moves is sent again; the
+ * project's own values are not changed (a SAVE keeps the macros as they are then) */
+int md_edit_macro(md_editor_t *e, uint32_t macro, int32_t value);
 int md_edit_mute(md_editor_t *e, uint32_t track, uint32_t on);
 int md_edit_solo(md_editor_t *e, uint32_t track, uint32_t on);
 int md_edit_launch(md_editor_t *e, uint32_t track, uint32_t pattern, uint32_t immediate);

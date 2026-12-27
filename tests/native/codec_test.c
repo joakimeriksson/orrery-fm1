@@ -274,6 +274,16 @@ static int test_refusals(void)
     memcpy(V, W, MD_PROJECT_BYTES); CHECK(refused(V, MD_PROJECT_BYTES - 1u, MD_ERR_FORMAT, 0) == 0);   /* short */
     CHECK(refused(V, 10, MD_ERR_FORMAT, 0) == 0);
     memcpy(V, W, MD_PROJECT_BYTES); V[4] = 2; CHECK(refused(V, MD_PROJECT_BYTES, MD_ERR_VERSION, 1) == 0);
+    {   /* md_project_peek (decision 018): a whole image's name; a newer one said; anything else nothing */
+        char nm[MD_PROJECT_NAME_BYTES];
+        CHECK(md_project_peek(W, MD_PROJECT_BYTES, nm) == MD_OK && !strcmp(nm, P.name));
+        CHECK(md_project_peek(V, MD_PROJECT_BYTES, nm) == MD_ERR_VERSION && !nm[0]);   /* (V: schema 2, restamped) */
+        memcpy(V, W, MD_PROJECT_BYTES); V[3000] ^= 1u;
+        CHECK(md_project_peek(V, MD_PROJECT_BYTES, nm) == MD_ERR_FORMAT && !nm[0]);
+        CHECK(md_project_peek(W, MD_PROJECT_BYTES - 1u, nm) == MD_ERR_FORMAT);
+        memcpy(V, W, MD_PROJECT_BYTES); V[0] = 'X'; restamp(V);
+        CHECK(md_project_peek(V, MD_PROJECT_BYTES, nm) == MD_ERR_FORMAT);
+    }
     memcpy(V, W, MD_PROJECT_BYTES); V[0] = 'X'; CHECK(refused(V, MD_PROJECT_BYTES, MD_ERR_FORMAT, 1) == 0);
     memcpy(V, W, MD_PROJECT_BYTES); V[6] = 128; CHECK(refused(V, MD_PROJECT_BYTES, MD_ERR_FORMAT, 1) == 0);
     memcpy(V, W, MD_PROJECT_BYTES); V[9]++; CHECK(refused(V, MD_PROJECT_BANK_LIMIT, MD_ERR_FORMAT, 1) == 0);
@@ -329,7 +339,7 @@ static uint32_t rnd(uint32_t *s) { *s = *s * 1664525u + 1013904223u; return *s >
 static int test_editor_walk(void)
 {
     CHECK(band(&P, 0) == MD_OK);
-    md_edit_sink_t sink = {NULL, k_bank, k_publish, k_submit, k_param, k_sound, NULL, NULL, NULL, NULL};
+    md_edit_sink_t sink = {NULL, k_bank, k_publish, k_submit, k_param, k_sound, NULL, NULL, NULL, NULL, NULL};
     CHECK(md_edit_init(&E, &P, &ENV, sink) == MD_OK);
     uint32_t seed = 12345u, accepted = 0, saved = 0, locked = 0, most = 0;
     for (uint32_t i = 0; i < 6000u; i++) {
