@@ -18,7 +18,7 @@ static int f_bank_save(uint32_t i, const void *p, uint32_t n) { assert(i == 1); 
 static uint32_t lamps, cv_w, cv_h, long_text;
 static void f_led(uint32_t id, uint32_t on) { if (id >= 14 && id < 41) lamps = on ? lamps | 1u << (id - 14) : lamps & ~(1u << (id - 14)); }
 static uint32_t f_sense(void) { return 0xFFFFFu; }
-static void f_send(uint32_t a, uint32_t b, uint32_t c) { (void)a; (void)b; (void)c; }
+static void f_midi(uint32_t a, uint32_t b, uint32_t c) { (void)a; (void)b; (void)c; }
 static void f_fill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { (void)c; assert(x >= 0 && y >= 0 && w >= 0 && h >= 0 && x + w <= 240 && y + h <= 240); }
 static void f_text(int32_t x, int32_t y, int32_t w, uint32_t big, const char *s, uint16_t fg, uint32_t mid) { (void)big; (void)fg; (void)mid; assert(x >= 0 && y >= 0 && x + w <= 240); if (w == 56 && strlen(s) > 7) long_text++; }
 static void f_cv(int32_t w, int32_t h, uint16_t c) { (void)c; cv_w = (uint32_t)w; cv_h = (uint32_t)h; }
@@ -52,7 +52,7 @@ static void back_to(void)                        /* SEL held, SAVE */
     ui(HB_EV_BTN_UP | HB_BTN_SEL, 0);
     blocks(2);
 }
-static void restart(hb_host_t *host)             /* the RAM of the scenes gone, the flash as it is */
+static void restart(const hb_host_t *host)             /* the RAM of the scenes gone, the flash as it is */
 {
     release();
     blocks(2);
@@ -143,7 +143,7 @@ static void edit_test(hb_host_t *host)
     take_t o;
     /* every scene but EMPTY, NIGHT FALL and UPLOAD goes round its chords by itself, and stops */
     for (uint32_t n = 0; n < SCENE_N; n++) {
-        if (n == 9 || n == NIGHT_FALL || n == UPLOAD) continue;
+        if (n == 9 || n == NIGHT_FALL || n >= UPLOAD) continue;
         scene_load(n); blocks(3);
         press_btn(HB_BTN_PLAY); blocks(4);
         assert(loop_at == 1 && root >= 28 && root < 40 && tone_n >= 3);
@@ -169,7 +169,7 @@ static void edit_test(hb_host_t *host)
     ui(HB_EV_KEY_DOWN | 0, 90); ui(HB_EV_KEY_UP | 0, 0); ui(HB_EV_KEY_DOWN | 4, 90); ui(HB_EV_KEY_UP | 4, 0);
     ui(HB_EV_KEY_DOWN | 20, 90); ui(HB_EV_KEY_UP | 20, 0);
     press_btn(HB_BTN_OCT_UP); ui(HB_EV_KEY_DOWN | 2, 90); ui(HB_EV_KEY_UP | 2, 0);
-    assert(kept.octave == 2 && !memcmp(kept.now.p.line[LOW], "0...0.............0.............", 32) && ring_w - lead == 2u && kept.now.v[K_DRONE] == 110);   /* (the bass's level) */
+    assert(kept.octave == 2 && !memcmp(kept.now.p.line[LOW], "0...0.............0.............", 32) && ring_w - lead == 1u && kept.now.mix[MIX_SEQ] == 110);   /* (the bass's level) */
     ui(HB_EV_KEY_DOWN | 2, 90); assert(kept.now.p.line[LOW][18] == '.');
     shifted(HB_BTN_REC); assert(kept.now.p.line[LOW][18] == '0' && page == PG_STEPS && !strcmp(say, "UNDONE"));
     draw(0); assert(lamps == 1u << 2);
@@ -240,7 +240,7 @@ static void night_test(void)
         for (uint32_t b = 0; b < 12000u; b++) {
             int32_t x[512] = {0}, y[512] = {0};
             uint32_t on = b < 10000u;
-            s.rain = on && part == 1u ? 100 : 0; s.thunder = on && part == 2u ? 100 : 0; s.glass = on && part == 3u ? 100 : 0;
+            s.rain = on && part == 1u ? 100 : 0; s.thunder = on && part == 2u ? 100 : 0; s.glass = s.moves = on && part == 3u ? 100 : 0;
             night_tick(&s, 256, KEYS, 4, bell_inc);
             twin = s;
             night_render_add(&s, x, 256);
@@ -375,7 +375,7 @@ static int send_piece(const uint8_t *f, uint32_t n, uint32_t chunk)
     int bad = hb_module.data(b, 9);
     for (uint32_t at = 0; !bad && at < n; at += chunk) {
         uint32_t m = n - at < chunk ? n - at : chunk;
-        b[0] = HB_FILE_DATA; b[1] = (uint8_t)at; b[2] = b[3] = b[4] = 0; memcpy(b + 5, f + at, m);
+        b[0] = HB_FILE_DATA; b[1] = (uint8_t)at; b[2] = (uint8_t)(at >> 8); b[3] = b[4] = 0; memcpy(b + 5, f + at, m);
         bad = hb_module.data(b, 5 + m); if (!bad) assert(!hb_module.data(b, 5 + m));
     }
     b[0] = HB_FILE_END;
@@ -391,7 +391,7 @@ static void upload_test(const hb_host_t *host, const char *path)
     memcpy(g, f, UP_SIZE); g[UP_V + K_TEMPO] = 250; sum_piece(g); assert(send_piece(g, UP_SIZE, 64) == 2);
     memcpy(g, f, UP_SIZE); g[UP_LINE] = '!'; sum_piece(g); assert(send_piece(g, UP_SIZE, 64) == 2);
     memcpy(g, f, UP_SIZE); g[20] = MD_CS80_SOUNDS; sum_piece(g); assert(send_piece(g, UP_SIZE, 64) == 2);
-    assert(send_piece(f, UP_SIZE - 1, 64) == 1 && same(&kept.now, &was) && !up_name[0]);
+    assert(send_piece(f, UP_SIZE - 1, 64) == 2 && send_piece(f, 40, 64) == 1 && same(&kept.now, &was) && !up_name[0]);
     uint8_t e = HB_FILE_END; assert(hb_module.data(&e, 1) == 1);
     assert(!send_piece(f, UP_SIZE, 64)); blocks(3);
     assert(kept.now.v[K_SCENE] == UPLOAD && !strcmp(scene_name(UPLOAD), "SILVER SKY") && unsaved());
@@ -406,14 +406,17 @@ static void upload_test(const hb_host_t *host, const char *path)
     uint16_t c = UPLOAD; memcpy(f_bank + 4, &c, 2); f_bank_n = 8 + UPLOAD * sizeof(take_t); f_rec_n = 0; restart(host);
     assert(!strcmp(scene_name(UPLOAD), "UPLOAD")); take_t o = original(UPLOAD); scene_load(UPLOAD); blocks(3); check_heard(UPLOAD, &o);
 }
+#include "argo_mix.h"
+#include "argo_song.h"
+static void upload_again(const char *path) { uint8_t f[UP_SIZE]; FILE *in = fopen(path, "rb"); assert(in && fread(f, 1, sizeof f, in) == UP_SIZE); fclose(in); assert(!send_piece(f, UP_SIZE, 64)); blocks(2); }
 int main(void)
 {
-    hb_host_t host = {.ms=now_ms,.load=f_load,.save=f_save,.bank_load_n=f_bank_load,.bank_save_n=f_bank_save,.log=log_line,.led=f_led,.sense_keys=f_sense,.midi_send=f_send,.fill=f_fill,.text=f_text,.cv_begin=f_cv,.cv_rect=f_rect,.cv_blit=f_blit,.size=offsetof(hb_host_t, bank_save_n) + sizeof(void *)};
+    hb_host_t host = {.ms=now_ms,.load=f_load,.save=f_save,.bank_load_n=f_bank_load,.bank_save_n=f_bank_save,.log=log_line,.led=f_led,.sense_keys=f_sense,.midi_send=f_midi,.fill=f_fill,.text=f_text,.cv_begin=f_cv,.cv_rect=f_rect,.cv_blit=f_blit,.size=offsetof(hb_host_t, bank_save_n) + sizeof(void *)};
     assert(!init(&host));
     smk = 1;
     blocks(4);
     assert(!strcmp(SCENES[9].name, "EMPTY"));
-    ui(HB_EV_ENC | HB_ENC_ALGORITHM, -4);
+    ui(HB_EV_ENC | HB_ENC_ALGORITHM, -5);
     blocks(4);
     assert(scene == NIGHT_FALL && cs_state.sound == 69 && cs_state.level == 98);
     assert(!kept_rain && !slide_level && !boom_level && !kept.now.v[K_THUNDER]);
@@ -536,6 +539,9 @@ int main(void)
     drive_test();
     pulse_test();
     bank_writes = f_bank_n = f_rec_n = 0; restart(&host);
+    mix_test(&host);
     if (getenv("ARGO_PIECE")) upload_test(&host, getenv("ARGO_PIECE")); else assert(!"ARGO_PIECE");
+    upload_again(getenv("ARGO_PIECE")); press_btn(HB_BTN_SAVE);
+    song_test(&host, getenv("ARGO_SONG"));
     return 0;
 }

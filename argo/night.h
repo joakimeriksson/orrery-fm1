@@ -20,7 +20,8 @@ typedef struct { uint32_t left, right, inc, age, length; int32_t fall, amp, bend
 #define NIGHT_MOVES 2u
 typedef struct {
     uint32_t rng, at, gust, roll_left, roll_next, next_thunder, next_glass, next_fall, fall_left, fall_wait;
-    int32_t rain, thunder, glass;               /* percent wanted */
+    int32_t rain, thunder, glass, moves;        /* percent wanted; glass: the bells and their cascade, moves: the rest */
+    int32_t bell_hush, move_hush, bell_cut, move_cut;   /* faded out: how far, of 4096 */
     int32_t wet, bed, patter[2], a[2], b[2], c[2];
     int32_t far_to, far, far_a, far_b;
     night_glass_t bell[NIGHT_GLASS];
@@ -55,7 +56,7 @@ static void night_tick(night_t *s, uint32_t frames, const uint8_t *keys, uint32_
         s->roll_next = 0;
         s->next_thunder = 10000u + city_noise(&s->rng) % 14000u;
     }
-    if (!s->glass || !n) { s->next_glass = 2000u; s->next_fall = 7000u; s->fall_left = 0; return; }
+    if (!(s->glass | s->moves) || !n) { s->next_glass = 2000u; s->next_fall = 7000u; s->fall_left = 0; return; }
     if (s->fall_left) {
         if (s->fall_wait > k) { s->fall_wait -= k; return; }
         uint32_t at = --s->fall_left;            /* 17 down to 0: from four octaves over the chord to one and a half */
@@ -72,7 +73,7 @@ static void night_tick(night_t *s, uint32_t frames, const uint8_t *keys, uint32_
         s->next_fall = 8000u + city_noise(&s->rng) % 8500u;
         if (kind == NIGHT_CASCADE) { s->fall_left = 18u; s->fall_wait = 0; s->next_fall += 3000u; s->next_glass = 3000u; return; }
         r = city_noise(&s->rng);
-        night_go(s, kind, inc(keys[r % n] + (kind == NIGHT_SWOOP ? 36 : 24)), s->glass * 90);
+        night_go(s, kind, inc(keys[r % n] + (kind == NIGHT_SWOOP ? 36 : 24)), s->moves * 90);
     }
     if (s->next_glass > k) { s->next_glass -= k; return; }
     r = city_noise(&s->rng);
@@ -87,6 +88,8 @@ MD_HOT static void night_render_add(night_t *s, int32_t *out, uint32_t n)
     for (uint32_t i = 0; i < n; i++, at++) {
         int32_t l = 0, q = 0;
         if (!(at & 63u)) {                       /* 689 a second */
+            s->bell_cut = s->bell_hush ? (s->bell_cut < 4032 ? s->bell_cut + 64 : 4096) : (s->bell_cut > 64 ? s->bell_cut - 64 : 0);
+            s->move_cut = s->move_hush ? (s->move_cut < 4032 ? s->move_cut + 64 : 4096) : (s->move_cut > 64 ? s->move_cut - 64 : 0);
             s->wet += (s->rain * 327 - s->wet) >> 7;
             if (s->wet < 128 && !s->rain) s->wet = 0;
             s->gust += 760000u;                  /* eight seconds, and one that does not fit it */
@@ -145,6 +148,7 @@ MD_HOT static void night_render_add(night_t *s, int32_t *out, uint32_t n)
             night_glass_t *g = &s->bell[k];
             if (g->amp < 1024) continue;
             int32_t v = (city_sine(g->carrier + (uint32_t)(city_sine(g->bender) * (g->bend >> 8))) * (g->amp >> 9)) >> 15;
+            if (s->bell_cut) v = (v * (4096 - s->bell_cut)) >> 12;
             g->carrier += g->inc;
             g->bender += g->inc * 3u + (g->inc >> 1);
             l += (v * g->left) >> 15; q += (v * g->right) >> 15;
@@ -154,6 +158,7 @@ MD_HOT static void night_render_add(night_t *s, int32_t *out, uint32_t n)
             if (m->age >= m->length) continue;
             uint32_t up = m->age < 256u ? m->age : 256u, left = m->length - m->age, down = left < 768u ? left / 3u : 256u;
             int32_t a = (m->amp * (int32_t)(up * down >> 8)) >> 8;
+            if (s->move_cut) a = ((a >> 2) * (4096 - s->move_cut)) >> 10;
             l += (city_sine(m->left + (uint32_t)(city_sine(m->left) * m->bend)) * a) >> 15;
             q += (city_sine(m->right + (uint32_t)(city_sine(m->right) * m->bend)) * a) >> 15;
             m->left += m->inc; m->right += m->inc + (m->inc >> 9);

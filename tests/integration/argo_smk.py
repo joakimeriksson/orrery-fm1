@@ -8,7 +8,10 @@ import numpy as np
 
 dock, out = map(Path, sys.argv[1:])
 pick = "900:patch,1000:patch^,1400:e1:2,1900:scale,2000:scale^,"
-keys = ("2400:a15:700,2600:a15:0,2800:a18:850,2900:a18:0,3000:a19:850,3100:a19:0,"
+# The eighth pad: LAST FLIGHT. FADER BANK shows the mixer, then its rows: the fourth is FX, where the first two faders are
+# the echo and the hall. Each picks its level up on the way, then takes it out
+bank = ",".join(f"{2400 + 80 * i}:faderbank,{2440 + 80 * i}:faderbank^" for i in range(4)) + ","
+keys = ("2150:a15:700,2280:a15:0," + bank + "2760:a16:1000,2860:a16:0,2960:a17:1000,3060:a17:0,"
         "3300:k12@100,4100:a0:800,4800:a6:800,5500:a6:0,6200:a0:0,"
         "6900:a20:950,7600:a20:535,8300:k12^")
 subprocess.run([sys.executable, str(dock / 'tools/dock.py'), 'emu', '--fwsc', str(dock / 'build/fm1-dock-smk37.fwsc'),

@@ -85,6 +85,8 @@ static const scene_t SCENES[] = {
       [K_RAIN] = 24, [K_THUNDER] = 24, [K_RUMBLE] = 48, [K_SLIDES] = 55, [K_DRUM] = 58, [K_MOVE] = 50, [K_TEMPO] = 66}, 0, 2,
      .ch = {{{38,50,53,57},6}, {{34,50,53,57},6}, {{43,50,53,58},6}, {{45,50,52,57},6}}, .dark = 1300, .breath = 100},
     {"UPLOAD", 69, 28, 12, 0, 0, 0,              /* empty until a piece comes from the computer (upload.h) */
-     {ALWAYS, [K_COLOUR] = 20, [K_BACK] = 70, [K_SOUND] = 5, [K_ECHO] = 20, [K_TIME] = 45, [K_HALL] = 50, [K_TEMPO] = 80}, 71, 1, .drive = 1}};
+     {ALWAYS, [K_COLOUR] = 20, [K_BACK] = 70, [K_SOUND] = 5, [K_ECHO] = 20, [K_TIME] = 45, [K_HALL] = 50, [K_TEMPO] = 80}, 71, 1, .drive = 1},
+    {"SONG", 69, 28, 0, 0, 0, 0,                 /* PLAY-ALONG: a whole backing from the computer (song.h), its levels with it */
+     {ALWAYS, [K_COLOUR] = 20, [K_BACK] = 70, [K_SOUND] = 5, [K_DRONE] = 60, [K_ECHO] = 30, [K_TIME] = 42, [K_HALL] = 55, [K_TEMPO] = 100}, 71, 0}};
 #define SCENE_N (sizeof SCENES / sizeof SCENES[0])
-enum { UPLOAD = 13, UP_NAME = 12 };         /* its number is saved too */
+enum { UPLOAD = 13, SONG = 14, UP_NAME = 12 };          /* their numbers are saved too */

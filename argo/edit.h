@@ -11,7 +11,9 @@ static const char *const MARK_NAME[LINES][SYMBOLS] = {
     {"REST", "HOLD", "ROOT", "FIFTH", "7TH", "OCT", "9TH", "NOTE 1", "NOTE 2", "NOTE 3", "NOTE 4", "NOTE 5", "NOTE 6", "NOTE 7", "NOTE 8"},
     {"REST", "HARD", "SOFT", "LOW", "LOW S", "ROLL", "BIG"}, {"REST", "HARD", "SOFT", "ROLL", "CRASH", "CR S"}};
 static const char *const LINE_NAME[LINES] = {"BASS", "DRUM", "SNARE"};
-static const uint8_t LINE_LEVEL[LINES] = {K_DRONE, K_DRUM, K_SNARE};
+/* a line's own level, wherever it is kept */
+static uint8_t *line_level(uint32_t l) { return l == LOW ? &kept.now.mix[MIX_SEQ] : &kept.now.v[l == DRUM ? K_DRUM : K_SNARE]; }
+static void line_level_send(uint32_t l) { if (l == LOW) mix_send(MIX_SEQ); else kept_send(l == DRUM ? K_DRUM : K_SNARE); }
 static uint32_t line_at, cursor, chord_at, by_key;   /* by_key: STEPS, REC */
 static uint8_t brush[LINES] = {2, 1, 2};         /* the last mark written on each line: what a key puts */
 static pat_t undo[8];
@@ -98,10 +100,10 @@ static void edit_rec(void)
 }
 static void step_write(uint32_t at, uint32_t m)
 {
-    uint8_t *level = &kept.now.v[LINE_LEVEL[line_at]];
+    uint8_t *own = line_level(line_at);
     kept.now.p.line[line_at][at] = MARK[line_at][m];
     if (m) brush[line_at] = (uint8_t)m;
-    if (m && !*level) { *level = line_at == LOW ? 110 : 70; kept_send(LINE_LEVEL[line_at]); }   /* a scene that had none */
+    if (m && !*own) { *own = line_at == LOW ? 110 : 70; line_level_send(line_at); }   /* a scene that had none */
     edit_done(); key_lamps();
 }
 static int edit_key(uint32_t k)                  /* 1: it was a step's */
@@ -142,7 +144,7 @@ static int32_t edit_get(uint32_t kind)
     case E_NONE: return 0;
     case E_LINE: return (int32_t)line_at;
     case E_STEP: return (int32_t)mark_of(line_at, kept.now.p.line[line_at][cursor]);
-    case E_LEVEL: return kept.now.v[LINE_LEVEL[line_at]];
+    case E_LEVEL: return *line_level(line_at);
     case E_BEATS: return c->beats;
     case E_COUNT: return (int32_t)chords();
     case E_TOP: return (int32_t)top;
@@ -170,7 +172,7 @@ static void edit_turn(const knob_t *q, int32_t clicks)
     if (q->kind == E_LEVEL && line_at != LOW) hi = 100;
     v = v < q->lo ? q->lo : v > hi ? hi : v;
     if (q->kind == E_LINE) { line_at = (uint32_t)v; edit_id = 0; key_lamps(); drawn = ~0u; return; }
-    if (q->kind == E_LEVEL) { kept.now.v[LINE_LEVEL[line_at]] = (uint8_t)v; kept_send(LINE_LEVEL[line_at]); touch(); drawn = ~0u; return; }
+    if (q->kind == E_LEVEL) { *line_level(line_at) = (uint8_t)v; fader_caught = 0; by_hand = 1; line_level_send(line_at); by_hand = 0; touch(); drawn = ~0u; return; }
     if (q->kind == E_STEP) { edit_push(1u + line_at * STEPS + cursor); step_write(cursor, (uint32_t)v); return; }
     if (q->kind == E_COUNT) {                    /* fewer: the last ones go; more: the last one again */
         if (!n) { say_it("REC, THEN PLAY ONE"); return; }

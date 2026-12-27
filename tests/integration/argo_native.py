@@ -17,9 +17,11 @@ out.parent.mkdir(exist_ok=True)
 sources = ['tests/integration/argo_native.c', 'instruments/cs80.c', 'instruments/ensemble.c', 'instruments/electronic_fx.c',
            'engines/ens_engine.c', 'core/instrument.c', 'core/effect.c', 'effects/reverb.c', 'effects/echo.c']
 subprocess.run(['cc', '-std=c11', '-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
-                '-idirafter', dock / 'firmware/dock', '-I.', '-Iengines', '-idirafter', 'module', *sources, '-o', out],
+                '-idirafter', dock / 'firmware/dock', '-I.', '-Iengines', '-Itests/integration', '-idirafter', 'module', *sources, '-o', out],
                cwd=ROOT, check=True)
-piece = ROOT / 'build/argo/pieces/silver-sky.argo'
-subprocess.run([sys.executable, 'tools/argo_piece.py', 'argo/pieces/silver-sky.json', piece], cwd=ROOT, check=True)
-subprocess.run([out], cwd=ROOT, check=True, env={**os.environ, 'ARGO_PIECE': str(piece)})
+pieces = {}
+for var, name in (('ARGO_PIECE', 'silver-sky'), ('ARGO_SONG', 'slow-harbour')):
+    pieces[var] = str(ROOT / f'build/argo/pieces/{name}.argo')
+    subprocess.run([sys.executable, 'tools/argo_piece.py', f'argo/pieces/{name}.json', pieces[var]], cwd=ROOT, check=True)
+subprocess.run([out], cwd=ROOT, check=True, env={**os.environ, **pieces})
 print('PASS')

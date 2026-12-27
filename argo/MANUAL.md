@@ -19,7 +19,7 @@ A CS-80 to lead with, over a backing that follows your chords or plays its own.
 | **SEL** + **SAVE** | this scene as you saved it; again: as it was made |
 
 Pages: **EDIT** PLAY (again: SETUP), **LFO** TOUCH (again: automatic after-touch), **FX** ROOM, **ENV** BACK, **GLO** SKY, **SEL** CITY,
-**ARP** BEAT, STEPS, CHORDS.
+**ARP** BEAT, STEPS, CHORDS (in SONG: BEAT, SONG). The mixer: **FADER BANK** on the SMK-37, **GLO** past SKY on the FM-1.
 
 ## How far a lean opens the lead (LFO: TOUCH)
 
@@ -30,6 +30,27 @@ with its own OPEN: BLADE LEAD at 0, the brass of CONQUEST at 127. CHARIOTS's lea
 A lead opens only when you open it: by after-touch or the mod wheel. If your keys do not sense, **LFO** pressed again on its page
 (NOTE REPEAT on the SMK-37) lets long notes open slowly by themselves; the screen says `AUTO ON` or `AUTO OFF`. It is off until you ask.
 
+## The mixer (FADER BANK)
+
+Every press of **FADER BANK** goes a row on: MAIN, KIT, SKY, FX. (FM-1: **GLO** goes SKY page, MAIN, KIT, SKY row, FX.)
+
+| Row | Fader 1 | Fader 2 | Fader 3 | Fader 4 |
+| --- | --- | --- | --- | --- |
+| **MAIN** | LEAD, yours | STRINGS | SEQ, the sequenced bass | HELD, the long bass under it |
+| **KIT** | DRUMS | SNARE | TICK | ROLLS |
+| **SKY** | BELLS | SWEEPS | WIND | REEDS |
+| **FX** | ECHO | HALL | BK ECHO, how much bass and snare the echo gets | BACKING, all of it but your lead |
+
+- The faders work the row in hand whatever page is on the screen. A fader does nothing until it passes the level that is set: then it
+  has it. So nothing jumps when the row or the scene changes.
+- On the mixer page **K5** to **K8** (FM-1: KNOB1 to KNOB4) turn the same four from where they are, for small steps.
+- On the mixer page the first four pads of the lower row mute the four. The bar of a muted one goes dim. Mutes are for now: another scene clears
+  them, SAVE does not keep them. Off the page the pads choose scenes as before. (The dock's OPTIONS > PADS has to be NOTES.)
+- Levels are the scene's, and **SAVE** keeps them. The pad kit goes through BACKING too.
+- Rain, thunder and rumble stay on GLO and SEL, the echo's time on FX.
+
+SEQ and HELD used to be one knob, BASS. Your saved scenes keep the balance they had.
+
 ## The night (GLO: SKY, SEL: CITY)
 
 RAIN is a soft patter, THUNDER rolls far away, RUMBLE is the deep bed under everything. SLIDES brings the long falling tones, and
@@ -38,7 +59,7 @@ the chord and sinks, or rises, or swoops down, or a cascade of glass falls throu
 
 The kettledrum is several players in a stone room: the strings and the bass give way as it lands. DRUM on the BEAT page is how loud.
 
-**NIGHT CITY** (two clicks back from NIGHT RAIN) unfolds like a film's opening. Press PLAY: deep tones breathe alone, the strings come in,
+**NIGHT CITY** (three clicks back from NIGHT RAIN) unfolds like a film's opening. Press PLAY: deep tones breathe alone, the strings come in,
 everything surges, and after some 47 seconds the big hit lands. Then the whole keyboard is yours, on top of the night. SEQ goes on to the
 next part when you want it instead. REC is the big hit, at any time.
 
@@ -56,7 +77,7 @@ one. It is kept for all scenes.
 
 ## UPLOAD: a piece from the computer
 
-The last scene, one click back from NIGHT RAIN, is empty until you send it a piece: a name, chords, bass, drums, tempo, sounds
+The scene two clicks back from NIGHT RAIN is empty until you send it a piece: a name, chords, bass, drums, tempo, sounds
 and levels in one small file. ARGO never plays the lead: that is yours. **SILVER SKY** is the first one.
 
     python3 tools/argo_piece.py argo/pieces/silver-sky.json
@@ -67,6 +88,32 @@ and, from fm1-dock, with ARGO on the screen:
 
 ARGO goes to the piece by itself. Press PLAY. Change it like any other scene. **SAVE** keeps it, and its name; the next piece takes its
 place, so SAVE only when you mean to. To make your own, copy the .json: its letters are those at the top of `argo/scenes.h`.
+
+## SONG: a whole backing to play along with
+
+PLAY has three uses. In most scenes the band goes round its chords; stopped, the lower keys choose them; in **SONG** a whole piece runs
+on a timeline, with sections, and every key is your lead. A song is a file, as a piece is:
+
+    python3 tools/argo_piece.py argo/pieces/slow-harbour.json
+
+and `dock.py send` as above. **HARBOUR** is ours, made to show everything a song can have. A song does not touch UPLOAD or any other scene.
+
+A rehearsal, on the SMK-37:
+
+1. Turn **K3** one click back from NIGHT RAIN: the song's name is on the screen.
+2. **<** and **>** choose WHOLE SONG or a section. HARBOUR has OPENING, PULSE, LEAD and LAST.
+3. **SEQ** chooses `ONCE` or `LOOP`: the section goes round without a break, and with no new count.
+4. **SEQ PLAY**: four clicks and `COUNT 4 3 2 1`, then bar and beat. Before the lead comes in the screen says in how many bars, and after
+   that the song's own hints, if it has any.
+5. Lead on any key. **<** or **>** while it plays starts the other section, with its count. Your held notes go on.
+6. **FADER BANK**: MAIN for bass and strings, FX for BACKING under your lead.
+7. **SEQ PLAY** stops the backing, not the note you hold. **BT** keeps the song and its levels.
+
+On the FM-1 the same are on **ARP** twice: PART, REPEAT, TEMPO, BACKING. TEMPO slows a song down to learn it.
+
+- ARGO keeps one song, of 5400 bytes at most. The next one takes its place. Until **SAVE** it is gone at power-off.
+- A file that breaks off or is damaged changes nothing: the song you have plays on.
+- An older ARGO does not read what this one has saved: keep a backup (`dock.py`) before you go back to one.
 
 ## STEPS (ARP twice): the bass, the drum and the snare
 

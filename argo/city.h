@@ -25,6 +25,7 @@ typedef struct {
 typedef struct {
     city_vast_t vast;
     uint32_t rng, at, swell, boom_phase;
+    int32_t hush, cut;                          /* hush: the slides fade out; cut: how far they have, of 4096 */
     int32_t rumble, gain;                       /* percent wanted; Q15 now */
     int32_t lp, lp2, hp, boom, head, stick, thud, rough;   /* Q24 levels dying away: the drum's note, its
                                                  * upper modes, the mallet; what roughens the note */
@@ -159,6 +160,7 @@ MD_HOT static void city_render_add(city_t *c, int32_t *out, uint32_t n)
                 want += (want >> 10) * (int32_t)(gone >> 1) + (int32_t)(gone >> 1);
                 if (want > 32767) want = 32767;
             }
+            c->cut = c->hush ? (c->cut < 4032 ? c->cut + 64 : 4096) : (c->cut > 64 ? c->cut - 64 : 0);
             c->gain += (want - c->gain) >> 6;
             if (c->gain < 64 && !c->rumble) c->gain = 0;
             c->boom -= (c->boom >> 8) + (c->boom > 0);           /* 0.37 s to a third: it rings about two */
@@ -248,6 +250,7 @@ MD_HOT static void city_render_add(city_t *c, int32_t *out, uint32_t n)
             int32_t v = city_sine(s->phase) + (city_sine(s->phase >> 1) >> 1);
             v = (v * (int32_t)((up * down) >> 8)) >> 9;
             v = (v * s->amp) >> 15;
+            if (c->cut) v = (v * (4096 - c->cut)) >> 12;
             s->phase += s->inc + (uint32_t)((int32_t)(s->inc >> 16) * (s->haze >> 4));   /* a haze about its pitch */
             l += (v * (32768 - s->pan)) >> 15;
             q += (v * s->pan) >> 15;

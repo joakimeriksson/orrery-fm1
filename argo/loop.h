@@ -45,7 +45,7 @@ static void loop_chord(uint32_t i)
 }
 static void loop_move(void)                      /* every block: starts, stops */
 {
-    uint32_t want = accompany && scene != NIGHT_FALL;
+    uint32_t want = accompany && scene != NIGHT_FALL && scene != SONG;
     if (loop_on && (!want || loop_seen != loop_ask)) {
         for (uint32_t k = 0; k < 4u; k++) loop_note(TO_STRINGS, LOOP_TOKEN + k, 0, 0);
         loop_bass(0);

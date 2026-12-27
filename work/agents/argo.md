@@ -156,3 +156,34 @@ drums down, LONG MARCH's snare up from -38 to -26 dB, LONG NIGHT's bass under it
 PHASE STRINGS as STAR FIELD's layer took the worst block to 62 %: not used. NIGHT RAIN, NIGHT CITY, NIGHT FALL as they were.
 
 2026-12-25: first time on a real FM-1 (fm1-dock 98f7856, module crc 39a8bda3): runs, two cores, 0 overruns, worst 32 % with no busy scene played yet.
+
+## The mixer, PLAY-ALONG and songs (A0-09, 2026-12-27)
+
+Branch `claude/argo-integrated-playalong`, from 4727cbd. Panel: argo/MANUAL.md. STAGE (PR #27) is not in it and still stands alone.
+
+- **UPLOAD** (4727cbd): a piece, "ARG1", 178 bytes (argo/upload.h, tools/argo_piece.py). First received on a real SMK-37 on 2026-12-27.
+- **The fault that was there:** LAST FLIGHT has two basses and BASS moved neither right. BASS 0: line 0, held 0. 25: line 31594917, held
+  75744. 100: line 32076233, held 819639 (power): the line was on or off. Now SEQ and HELD each go 0, 1/16, 1.
+- **argo/mixer.h**: `take_t.mix`, six levels more; fades a block long, untouched at full, so that a scene is bit for bit what it was: 84 checksums
+  over 14 scenes, 75 s each, none differs. The master is before both effects, so tails ring out and the lead goes past it.
+- **argo/song.h** (audio, the file's description and check), **song_ui.h** (panel), **deck.h** (16 ringing partials, a sweep, a reed). Two slots: a file comes
+  into the one that does not play, is checked whole, and the audio changes over between blocks. The clock is in samples, the rest of
+  a sixteenth carried: two hours of a repeat at 57, 113 and 177 BPM end on the sample they should.
+- **Kept**: the song is behind the scenes in ARGO's bank: 2660 + up to 5400 of 8176 bytes. All nine of the SMK-37's banks are taken, so it could not
+  have one of its own. Banks and records from before load with the balance they had. An older ARGO refuses the new bank.
+- **A long private arrangement** (not in the repository; 717 sixteenths, 656 bass notes, 492 partials) is 4676 bytes: it fits, all events counted. Against its
+  Mac version, by eight bands and four sections, 2.3 dB apart on average; the bass is 5 to 8 dB heavier under 120 Hz in its first section, the
+  strings 3 to 4 dB darker over 2 kHz. Bells are single partials without the Mac's room; sweeps are drawn at one point each 46 ms or so.
+
+| Measured in fm1-emu, worst block | |
+| --- | --- |
+| HARBOUR, whole, three-note lead with after-touch (FM-1, 240 MHz) | 56.1 %, second core 47.8 % |
+| the private one, its lead section round and round, the same lead (SMK-37, 360 MHz; timing build) | 37.4 %, second core 18.0 % |
+| overruns, all runs | 0 |
+
+Code 113240 B, module RAM 139980 B of 272 KiB, RAM code 13052 of 16324 B, the file 129428 B: 16.6 KB more than the ARGO before it, so look for room in
+the unit's flash before deleting the old one. By what ORRERY and ARGO took on hardware (1.3 to 1.5 times the 240 MHz figure), expect 73 to 84 %: an
+estimate. **Not on hardware yet**: none of the mixer, SONG or its transfer over USB.
+
+Checks: tests/integration/argo_native.py (argo_mix.h, argo_song.h; ASan and UBSan), argo_emu.py, argo_smk.py, argo_play_along.py, argo_song_emu.py (a transfer over MIDI, damaged
+ones, SAVE, a power cycle; FM-1 image, for the SMK-37 has no MIDI jack).
