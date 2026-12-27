@@ -156,6 +156,7 @@ static proc_t fx_proc(const md_editor_t *e, const md_fx_slot_t *f)
     const md_effect_desc_t *d = e->env.effects && f->id ? md_effect_find(e->env.effects, f->id) : NULL;
     return (proc_t){d ? &d->processor : NULL, NULL, d, f->version};
 }
+static void reshape(md_editor_t *e, const md_project_t *p);
 /* what audio must be given again, going from project a to b; whole: replaced sounds are sent whole */
 static void changed(md_editor_t *e, const md_project_t *a, const md_project_t *b, uint32_t at_bar, uint32_t whole)
 {
@@ -175,6 +176,7 @@ static void changed(md_editor_t *e, const md_project_t *a, const md_project_t *b
             e->inst_params[t] |= mask;
         else e->sound_gen[t]++;
     }
+    if (memcmp(a->macro, b->macro, sizeof a->macro)) reshape(e, b);
     for (uint32_t s = 0; s < MD_FX_SLOTS; s++) {
         const md_fx_slot_t *x = &a->fx[s], *y = &b->fx[s];
         const uint8_t *px = a->fx_payload + md_project_fx_offset(a, s), *py = b->fx_payload + md_project_fx_offset(b, s);
@@ -238,6 +240,7 @@ int md_edit_image(md_editor_t *e, const uint8_t **out)
     *out = status ? NULL : w;
     return status;
 }
+uint8_t *md_edit_spare(md_editor_t *e) { return e ? (uint8_t *)&e->buf[e->scratch] : NULL; }
 uint8_t *md_edit_load_buffer(md_editor_t *e)
 {
     if (!e || e->group) return NULL;
@@ -322,6 +325,16 @@ int md_edit_adopt(md_editor_t *e)
         e->sent.bypass[s] = (uint8_t)!!(p->fx[s].flags & MD_FX_BYPASS);
     }
     e->sent.bpm_q8 = p->bpm_q8;
+    uint32_t moved = 0;
+    for (uint32_t k = 0; k < MD_MACROS; k++) moved |= (uint32_t)(p->macro[k] != 0);
+    if (!moved || !e->sink.shape) return MD_OK;
+    reshape(e, p);                       /* audio has the project's own values: what the macros move goes moved */
+    for (uint32_t t = 0; t < MD_TRACKS; t++)
+        for (uint32_t k = 0; k < 4u; k++) {
+            int32_t v = e->sent.mix[t][k];
+            if (e->sink.shape(e->sink.context, p->macro, t, (uint16_t)(MD_TARGET_MIXER | (k + 1u)), 0, &md_mixer_track_params[k], &v))
+                e->sent.mix[t][k] = INT32_MIN;   /* (sent again, moved, by the pump) */
+        }
     return MD_OK;
 }
 int md_edit_resync(md_editor_t *e)
@@ -370,12 +383,47 @@ static int send_params(md_editor_t *e, const proc_t *p, uint8_t track, uint16_t 
         int32_t v;
         md_param_id_t id = p->pd && i < p->pd->param_count ? p->pd->params[i].id : 0;
         int status = id ? pget(p, src, n, id, &v) : MD_ERR_STATE;
+        if (!status && e->sink.shape)
+            (void)e->sink.shape(e->sink.context, cur(e)->macro, track, (uint16_t)(ns | id), p->pd->id, &p->pd->params[i], &v);
         if (!status) status = e->sink.param(e->sink.context, track, (uint16_t)(ns | id), v);
         if (id && !handed(e, status)) return 1;
         if (!id) { e->refused++; e->last_error = MD_ERR_STATE; }
         *mask &= ~((uint64_t)1 << i);
     }
     return 0;
+}
+/* the parameters of a processor the macros move (bit: index in its descriptor) */
+static uint64_t shaped(md_editor_t *e, const proc_t *p, uint32_t track, uint16_t ns)
+{
+    uint64_t m = 0;
+    if (!e->sink.shape || !p->pd) return 0;
+    for (uint32_t i = 0; i < p->pd->param_count && i < 64u; i++) {
+        int32_t v = p->pd->params[i].initial;
+        if (e->sink.shape(e->sink.context, cur(e)->macro, track, (uint16_t)(ns | p->pd->params[i].id), p->pd->id,
+                          &p->pd->params[i], &v)) m |= (uint64_t)1 << i;
+    }
+    return m;
+}
+/* an effect slot's track and namespace, as its parameters are sent */
+static uint16_t fx_ns(uint32_t s, uint32_t *track)
+{
+    *track = s < MD_FX_SLOT_ECHO ? s / MD_MIX_INSERTS : 0u;
+    return (uint16_t)(s < MD_FX_SLOT_ECHO ? MD_TARGET_INSERT_1 + 0x1000u * (s % MD_MIX_INSERTS)
+                                          : MD_TARGET_ECHO + 0x1000u * (s - MD_FX_SLOT_ECHO));
+}
+/* everything the macros move, sent again (mixer values go by what was sent: they need nothing) */
+static void reshape(md_editor_t *e, const md_project_t *p)
+{
+    for (uint32_t t = 0; t < MD_TRACKS; t++) {
+        proc_t pr = inst_proc(e, &p->track[t]);
+        e->inst_params[t] |= shaped(e, &pr, t, MD_TARGET_INSTRUMENT);
+    }
+    for (uint32_t s = 0; s < MD_FX_SLOTS; s++) {
+        uint32_t track;
+        uint16_t ns = fx_ns(s, &track);
+        proc_t pr = fx_proc(e, &p->fx[s]);
+        e->fx_params[s] |= shaped(e, &pr, track, ns);
+    }
 }
 uint32_t md_edit_pump(md_editor_t *e)
 {
@@ -408,7 +456,8 @@ uint32_t md_edit_pump(md_editor_t *e)
             if (!handed(e, e->sink.stage_sound(ctx, (uint8_t)t, s->sound_version, p->sound + md_project_sound_offset(p, t),
                                                s->sound_bytes))) { pending |= MD_PENDING_SOUND; continue; }
             e->sound_sent[t] = e->sound_gen[t];
-            e->inst_params[t] = 0;                /* the sound has them */
+            proc_t pr = inst_proc(e, s);          /* the sound has them, as the project has them: */
+            e->inst_params[t] = shaped(e, &pr, t, MD_TARGET_INSTRUMENT);   /* what the macros move goes again */
         }
         if (e->inst_params[t]) {
             proc_t pr = inst_proc(e, s);
@@ -440,9 +489,8 @@ uint32_t md_edit_pump(md_editor_t *e)
         }
         if (e->fx_params[s]) {
             proc_t pr = fx_proc(e, &p->fx[s]);
-            uint32_t track = s < MD_FX_SLOT_ECHO ? s / MD_MIX_INSERTS : 0u;
-            uint16_t ns = (uint16_t)(s < MD_FX_SLOT_ECHO ? MD_TARGET_INSERT_1 + 0x1000u * (s % MD_MIX_INSERTS)
-                                                         : MD_TARGET_ECHO + 0x1000u * (s - MD_FX_SLOT_ECHO));
+            uint32_t track;
+            uint16_t ns = fx_ns(s, &track);
             if (send_params(e, &pr, (uint8_t)track, ns, p->fx_payload + md_project_fx_offset(p, s), p->fx[s].bytes,
                             &e->fx_params[s])) pending |= MD_PENDING_CHAIN;
         }
@@ -475,6 +523,8 @@ uint32_t md_edit_pump(md_editor_t *e)
         }
         for (uint32_t k = 0; k < 4u; k++) {
             int32_t v = mix_value(s, k + 1u);
+            if (e->sink.shape)
+                (void)e->sink.shape(ctx, p->macro, t, (uint16_t)(MD_TARGET_MIXER | (k + 1u)), 0, &md_mixer_track_params[k], &v);
             if (e->sent.mix[t][k] == v) continue;
             if (handed(e, e->sink.param(ctx, (uint8_t)t, (uint16_t)(MD_TARGET_MIXER | (k + 1u)), v))) e->sent.mix[t][k] = v;
             else pending |= MD_PENDING_MIX;
@@ -542,7 +592,7 @@ static int s_effect(void *c, uint32_t slot, const md_fx_slot_t *f, const uint8_t
 }
 md_edit_sink_t md_edit_session_sink(md_session_t *session)
 {
-    return (md_edit_sink_t){session, s_edit_bank, s_publish, s_submit, s_param, s_sound, s_bind, s_effect, s_admit, s_song};
+    return (md_edit_sink_t){session, s_edit_bank, s_publish, s_submit, s_param, s_sound, s_bind, s_effect, s_admit, s_song, 0};
 }
 
 /* ---- edits ---- */
@@ -840,6 +890,16 @@ int md_edit_mute(md_editor_t *e, uint32_t t, uint32_t on)
 {
     if (!e || t >= MD_TRACKS || on > 1u) return MD_ERR_ARGUMENT;
     both(e, t, MD_TRACK_MUTE, (uint8_t)(on ? MD_TRACK_MUTE : 0u), -1);
+    md_edit_pump(e);
+    return MD_OK;
+}
+int md_edit_macro(md_editor_t *e, uint32_t k, int32_t v)
+{
+    if (!e || k >= MD_MACROS || v < -MD_MACRO_MAX || v > MD_MACRO_MAX) return MD_ERR_ARGUMENT;
+    if (cur(e)->macro[k] == v) return MD_OK;
+    e->buf[e->cur].macro[k] = e->buf[e->undo].macro[k] = (int8_t)v;   /* (not undone, as a mute) */
+    e->revision++;
+    reshape(e, cur(e));
     md_edit_pump(e);
     return MD_OK;
 }

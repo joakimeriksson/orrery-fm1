@@ -47,6 +47,9 @@ typedef struct {
     int8_t octave;                  /* panel octave offset -4..4 */
     uint8_t record_mode;            /* MD_RECORD_* */
 } md_track_settings_t;
+/* the four performance macros (ORRERY-STUDIO-PLAN.md 8.1), each -MD_MACRO_MAX..MD_MACRO_MAX */
+enum { MD_MACRO_INTENSITY, MD_MACRO_MOVEMENT, MD_MACRO_BRIGHTNESS, MD_MACRO_SPACE, MD_MACROS };
+#define MD_MACRO_MAX 50
 typedef struct {
     uint32_t id;                    /* processor ID; 0 empty (and then every field zero) */
     uint16_t version, flags, bytes; /* settings version, MD_FX_BYPASS, payload in the effect pool */
@@ -55,6 +58,8 @@ typedef struct {
     char name[MD_PROJECT_NAME_BYTES];   /* UTF-8, NUL-terminated, zero after */
     uint16_t bpm_q8;
     uint8_t song_count, loop;       /* sections in use 0..32; loop 0/1 */
+    int8_t macro[MD_MACROS];        /* the performance macros, -50..50 (0: as the project has it): what is sent
+                                     * moves by them, the project's own values do not (core/edit.h) */
     md_seq_bank_t bank;             /* patterns, locks, seed and the global destinations' owners */
     md_track_settings_t track[MD_TRACKS];
     md_section_t section[MD_MAX_SECTIONS];

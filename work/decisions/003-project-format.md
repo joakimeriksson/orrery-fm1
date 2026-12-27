@@ -29,7 +29,7 @@ All multibyte fields little endian; every reserved byte zero, and a decoder refu
 
 - **Header** (64): magic `MDP1` [0], schema u16 = 1 [4], header length u16 = 64 [6], total length u32 = 8096 [8],
   CRC-32 u32 [12], name bytes[24] [16], BPM Q8 u16 [40], song count u8 [42], loop u8 [43], seed u32 [44], lock count
-  u8 [48], echo/reverb/master owners u8[3] [49], track count u8 = 5 [52], reserved [53..63]. The CRC is 002's (IEEE,
+  u8 [48], echo/reverb/master owners u8[3] [49], track count u8 = 5 [52], the four performance macros s8[4] [53..56] (decision 017: zero in a project saved before them, every macro at 0), reserved [57..63]. The CRC is 002's (IEEE,
   reflected 0xedb88320, initial and final XOR 0xffffffff) over all 8096 bytes with its own field zero.
 - **Track** (32): 002's record unchanged (instrument ID, sound offset, length, version, selected pattern, MIDI
   channel, level, pan, two sends, flags, input, octave, record mode, 8 reserved). The sound offset is stored and

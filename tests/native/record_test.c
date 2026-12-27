@@ -31,7 +31,7 @@ static int r_sound(void *c, uint8_t t, uint16_t version, const uint8_t *src, uin
 {
     (void)c; (void)t; (void)version; (void)src; (void)bytes; return MD_OK;
 }
-static const md_edit_sink_t sink = {NULL, r_bank, r_publish, r_submit, r_param, r_sound, NULL, NULL, NULL, NULL};
+static const md_edit_sink_t sink = {NULL, r_bank, r_publish, r_submit, r_param, r_sound, NULL, NULL, NULL, NULL, NULL};
 
 static md_project_t P;
 static md_editor_t E;

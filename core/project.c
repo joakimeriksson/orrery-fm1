@@ -197,6 +197,8 @@ int md_project_validate(const md_project_t *p, const md_project_env_t *env)
     if (!p || !env) return MD_ERR_ARGUMENT;
     if (!name_valid(p->name)) return MD_ERR_FORMAT;
     if (p->bpm_q8 < MD_PROJECT_BPM_MIN || p->bpm_q8 > MD_PROJECT_BPM_MAX || p->loop > 1u) return MD_ERR_RANGE;
+    for (uint32_t k = 0; k < MD_MACROS; k++)
+        if (p->macro[k] < -MD_MACRO_MAX || p->macro[k] > MD_MACRO_MAX) return MD_ERR_RANGE;
     int status = md_seq_bank_validate(&p->bank);
     if (!status) status = tracks_valid(p, env);
     if (!status) status = effects_valid(p, env);

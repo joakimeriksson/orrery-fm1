@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "band.h"
+#include "core/hot.h"
 #include "instruments/electronic_fx.h"
 #include "engines/arp_presets.h"
 #include "engines/mp_engine.h"
@@ -454,7 +455,7 @@ int md_band_song_next(const uint8_t song[MD_BAND_SONG_SLOTS], const uint8_t div[
     if (into) return -1;                        /* in the middle of a sequence nothing is due */
     return next == (int)pattern ? -1 : next;    /* (the same one again loops by itself) */
 }
-int md_band_build(const md_band_settings_t *s, md_seq_bank_t *b, md_band_chain_t *c, md_band_report_t *r)
+MD_COLD int md_band_build(const md_band_settings_t *s, md_seq_bank_t *b, md_band_chain_t *c, md_band_report_t *r)   /* (main loop: a setup made or edited) */
 {
     if (!s || !b || !c || !r) return MD_ERR_ARGUMENT;
     memset(b, 0, sizeof *b);

@@ -3,7 +3,7 @@
 """M5-04: STUDIO's saved project under faults, in fm1-emu with its flash kept in a file (decisions 013, 014).
 
 A project is saved (STUDIO on PULSE at 150 BPM, SAVE), then the dock's flash is changed as a power loss or a flash
-fault would leave it, and the unit is booted from it: STUDIO, SEL + SAVE, PLAY. Each case says what plays (the
+fault would leave it, and the unit is booted from it: STUDIO, SEL + SAVE (PROJECTS), REC, PLAY. Each case says what plays (the
 hat's period: 200 ms is the saved 150 BPM, 250 ms the scene's 120) and that the boot is a normal one. The dock writes
 a bank by erasing it, writing the bytes, then its 16-byte header [magic "HBK2", key, length, CRC-32] last, so:
 
@@ -91,13 +91,13 @@ def main():
         b[slot + 16:slot + 16 + PROJECT] = data
         b[slot:slot + 16] = struct.pack("<IIII", MAGIC, key, PROJECT, zlib.crc32(data))
 
-    cases = [("erased", erased, saved, False, "NONE SAVED"), ("no header", no_header, saved, False, "NONE SAVED"),
-             ("bad bytes", bad_bytes, saved, False, "NONE SAVED"),
+    cases = [("erased", erased, saved, False, "NOTHING SAVED THERE"), ("no header", no_header, saved, False, "NOTHING SAVED THERE"),
+             ("bad bytes", bad_bytes, saved, False, "NOTHING SAVED THERE"),
              ("bad project", bad_project, saved, False, "SAVED ONE DAMAGED"),
              ("restored", restored, fresh, True, "LOADED")]
     for name, change, base, loads, says in cases:
         f = flash(name.replace(" ", "-"), change, base)
-        s, log = run(harbor, image, start + ",2500:3,2600:9,2650:9^,2700:3^,3200:12,3250:12^", 8000,
+        s, log = run(harbor, image, start + ",2500:3,2600:9,2650:9^,2700:3^,2800:13,2850:13^,3200:12,3250:12^", 8000,
                      out / name.replace(" ", "-"), f)
         left = s[0::2]
         hat = left[int(4.5 * SR):int(7.8 * SR)]

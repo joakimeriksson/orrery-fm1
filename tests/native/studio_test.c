@@ -154,7 +154,32 @@ static int h_bank_save(const void *p, uint32_t n)
     bank_saves++;
     return 0;
 }
-static st_host_t host = {h_ms, h_fill, h_text, h_led, h_bank_load, h_bank_save};
+/* the dock's numbered banks: nine for every module (the primary bank one of them, `others` another module's) */
+static uint8_t nbank[ST_SLOTS + ST_SLOT_BANK + 1u][8176];
+static uint32_t nlen[ST_SLOTS + ST_SLOT_BANK + 1u], others;
+static uint32_t h_bank_free(void)
+{
+    uint32_t used = others + (bank_n != 0);
+    for (uint32_t i = 1; i < ST_SLOTS + ST_SLOT_BANK + 1u; i++) used += nlen[i] != 0;
+    return used < 9u ? 9u - used : 0u;
+}
+static int h_bank_load_n(uint32_t idx, void *p, uint32_t n)
+{
+    if (!idx || idx > ST_SLOTS + ST_SLOT_BANK || !nlen[idx]) return -1;
+    if (!n) return (int)nlen[idx];
+    if (n < nlen[idx]) return -1;
+    memcpy(p, nbank[idx], nlen[idx]);
+    return (int)nlen[idx];
+}
+static int h_bank_save_n(uint32_t idx, const void *p, uint32_t n)
+{
+    if (!idx || idx > ST_SLOTS + ST_SLOT_BANK || n > sizeof nbank[0] || bank_fail) return -1;
+    if (n && !nlen[idx] && !h_bank_free()) return -1;
+    if (n) memcpy(nbank[idx], p, n);
+    nlen[idx] = n;
+    return 0;
+}
+static st_host_t host = {h_ms, h_fill, h_text, h_led, h_bank_load, h_bank_save, h_bank_load_n, h_bank_save_n, h_bank_free};
 static const char *at(int x, int y)
 {
     for (uint32_t i = 0; i < screen_n; i++) if (screen[i].x == x && screen[i].y == y) return screen[i].s;
@@ -172,6 +197,9 @@ static void dump(void)
 /* a frame of the main loop: the studio's turn and a block of audio */
 static int frame(void) { st_draw(&ST, 0); return blocks(1); }
 static int frames(uint32_t n) { for (uint32_t i = 0; i < n; i++) if (frame()) return 1; return 0; }
+static void sel_save(void);
+static void load_req(void);
+static void load_yes(void);
 static int press(uint32_t id) { int r = st_ui(&ST, ST_EV_BTN_DOWN, id, 0); r |= st_ui(&ST, ST_EV_BTN_UP, id, 0); (void)frame(); return r; }
 static void turn(uint32_t id, int32_t clicks) { (void)st_ui(&ST, ST_EV_ENC, id, clicks); (void)frame(); }
 static void key(uint32_t k) { (void)st_ui(&ST, ST_EV_KEY_DOWN, k, 100); (void)frame(); (void)st_ui(&ST, ST_EV_KEY_UP, k, 0); (void)frame(); }
@@ -192,6 +220,7 @@ static int studio(void)
     if (capture(&cap) || md_session_snapshot(&S, &snap)) return 1;
     if (st_project_from(&P, &env, &S, cap, &sounds, &S.bank[0], &snap)) return 1;
     md_edit_sink_t sink = st_budget_sink(&budget, md_edit_session_sink(&S), &P);
+    sink.shape = st_shape;                              /* (as module/orrery.c) */
     budget.live_cap[2] = 4u; budget.live_cap[3] = ST_DRUM_SOUNDS; budget.mono_only = 1u << 4;
     if (md_edit_init(&E, &P, &env, sink) || md_edit_adopt(&E)) return 1;
     memset(&R, 0, sizeof R);
@@ -328,13 +357,9 @@ static int test_sound_library(void)
     CHECK(press(ST_BTN_SAVE) == 0 && frames(4) == 0 && has("SAVED"));
     turn(ST_ENC_PRESETS, -3);
     CHECK(memcmp(sound_at(0), snd[1], sizeof snd[1]));
-    for (uint32_t i = 0; i < 2u; i++) {                      /* (asked twice: there are changes) */
-        st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
-        CHECK(press(ST_BTN_SAVE) == 0);
-        st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
-        CHECK(frames(1) == 0);
-    }
-    CHECK(frames(4) == 0 && !memcmp(sound_at(0), snd[1], sizeof snd[1]));
+    uint32_t page = ST.page;
+    load_yes();                                              /* (asked twice: there are changes) */
+    CHECK(frames(4) == 0 && !memcmp(sound_at(0), snd[1], sizeof snd[1]) && ST.page == page);
     /* SEL + REC: the bass's sound on the lead, one undo; not onto another instrument */
     uint8_t lead[MD_ARP_SETTINGS_BYTES];
     CHECK(proj()->track[1].instrument == MD_ARP2600.processor.id);
@@ -941,6 +966,102 @@ static int test_budget(void)
     return 0;
 }
 
+/* decision 017: the four macros on LIVE's knobs move what is sent from the project's own values (the project is not
+ * changed), PERFORM's way; REC on LIVE puts them back as saved; SAVE keeps them */
+static int32_t lim(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
+static int32_t raw(uint32_t t, uint16_t target) { int32_t v = 0; (void)md_edit_param_get(&E, t, target, &v); return v; }
+static int32_t inst_now(uint32_t t, md_param_id_t id) { int32_t v = -1; (void)md_instrument_param_get(&inst[t], id, &v); return v; }
+static int32_t fx_now(md_effect_t *f, md_param_id_t id) { int32_t v = -1; (void)md_effect_param_get(f, id, &v); return v; }
+static const md_param_desc_t *pdesc(const md_processor_desc_t *d, md_param_id_t id)
+{
+    for (uint32_t i = 0; i < d->param_count; i++) if (d->params[i].id == id) return &d->params[i];
+    return NULL;
+}
+static int test_macros(void)
+{
+    bank_n = bank_saves = bank_fail = 0;
+    CHECK(band() == 0 && studio() == 0 && ST.page == ST_LIVE);
+    const md_project_t *p = proj();
+    int32_t drums = p->track[3].level, strings = p->track[2].level, bass = p->track[0].level, lead = p->track[1].level;
+    int32_t verb = p->track[2].send[MD_MIX_BUS_REVERB], echo_send = p->track[1].send[MD_MIX_BUS_ECHO];
+    int32_t cut = raw(0, MD_TARGET_INSTRUMENT | MD_ARP_CUTOFF), warm_cut = raw(2, MD_TARGET_INSERT_1 | MD_FILTER_CUTOFF);
+    int32_t depth = raw(4, MD_TARGET_INSERT_1 | MD_PHASER_DEPTH), rate = raw(4, MD_TARGET_INSERT_1 | MD_PHASER_RATE);
+    int32_t lead_depth = raw(1, MD_TARGET_INSERT_1 | MD_PHASER_DEPTH), lead_cut = raw(1, MD_TARGET_INSTRUMENT | MD_ARP_CUTOFF);
+    int32_t ens = raw(2, MD_TARGET_INSTRUMENT | MD_EMINENT_ENSEMBLE), lfo = raw(0, MD_TARGET_INSTRUMENT | MD_ARP_LFO_FILTER);
+    int32_t fb = raw(0, MD_TARGET_ECHO | MD_ECHO_FEEDBACK), master_cut = raw(0, MD_TARGET_MASTER_FILTER | MD_FILTER_CUTOFF);
+    const md_param_desc_t *cd = pdesc(&MD_ARP2600.processor, MD_ARP_CUTOFF);
+    CHECK(cd && E.sent.mix[3][0] == drums && has("INTENS") && has("SPACE"));
+    /* INTENSITY +50 (ten clicks of five): the drums half again, the bass and box a quarter, the strings an eighth down */
+    turn(ST_ENC_KNOB1, 12);
+    CHECK(p->macro[MD_MACRO_INTENSITY] == 50 && has("+50"));
+    CHECK(E.sent.mix[3][0] == lim(drums * 150 / 100, 0, 32767) && E.sent.mix[0][0] == lim(bass * 250 / 200, 0, 32767));
+    CHECK(E.sent.mix[2][0] == strings * 350 / 400 && E.sent.mix[1][0] == lead);
+    CHECK(proj()->track[3].level == drums && proj()->track[2].level == strings);   /* the project's own: kept */
+    /* MOVEMENT +40: the box's phaser's depth (a quarter of the range at 50) and rate (half as far), the strings'
+     * ensemble, the bass's LFO to its filter; not the lead's phaser (review B1, B2) */
+    turn(ST_ENC_KNOB2, 8);
+    CHECK(blocks(4) == 0 && fx_now(&box_ph, MD_PHASER_DEPTH) == lim(depth + 40 * 100 / 200, 0, 100));
+    CHECK(fx_now(&box_ph, MD_PHASER_RATE) == lim(rate + 40 * 499 / 400, 1, 500));
+    CHECK(inst_now(2, MD_EMINENT_ENSEMBLE) == lim(ens + 40 * 100 / 200, 0, 100) && inst_now(0, MD_ARP_LFO_FILTER) == lim(lfo + 40 * 100 / 400, 0, 100));
+    CHECK(fx_now(&lead_ph, MD_PHASER_DEPTH) == lead_depth);
+    /* BRIGHTNESS -30: the bass's cutoff, the strings' filter; not the master's */
+    turn(ST_ENC_KNOB3, -6);
+    CHECK(blocks(4) == 0 && inst_now(0, MD_ARP_CUTOFF) == lim(cut - 30 * (cd->max - cd->min) * 3 / 1000, cd->min, cd->max));
+    CHECK(fx_now(&warm, MD_FILTER_CUTOFF) == lim(warm_cut - 30 * 990 / 250, 0, 990) && fx_now(&master, MD_FILTER_CUTOFF) == master_cut);
+    CHECK(inst_now(1, MD_ARP_CUTOFF) == lead_cut);           /* the lead's sound: never (review B2) */
+    /* SPACE +20: the strings' reverb send, the lead's echo send half as far, the echo's feedback a quarter */
+    turn(ST_ENC_KNOB4, 4);
+    CHECK(E.sent.mix[2][3] == lim(verb + 20 * 32767 / 100, 0, 32767) && E.sent.mix[1][2] == lim(echo_send + 20 * 32767 / 200, 0, 32767));
+    CHECK(blocks(4) == 0 && fx_now(&echo, MD_ECHO_FEEDBACK) == (fb > 75 ? fb : lim(fb + 20 * 100 / 400, 0, 75)));
+    CHECK(raw(0, MD_TARGET_INSTRUMENT | MD_ARP_CUTOFF) == cut && raw(4, MD_TARGET_INSERT_1 | MD_PHASER_DEPTH) == depth);
+    /* a sound edited while a macro moves it: what is sent is the new value, moved */
+    CHECK(md_edit_param(&E, 0, MD_TARGET_INSTRUMENT | MD_ARP_CUTOFF, 60) == MD_OK && md_edit_pump(&E) == 0 && blocks(4) == 0);
+    CHECK(inst_now(0, MD_ARP_CUTOFF) == lim(60 - 30 * (cd->max - cd->min) * 3 / 1000, cd->min, cd->max));
+    CHECK(md_edit_undo(&E) == MD_OK && md_edit_pump(&E) == 0 && blocks(4) == 0);
+    /* PRESETS: the level of the track SELECT picks */
+    turn(ST_ENC_SELECT, -9);
+    turn(ST_ENC_PRESETS, -3);
+    CHECK(ST.live_track == 0 && proj()->track[0].level == lim(bass - 3 * 328, 0, 32767) && has("BASS"));
+    turn(ST_ENC_PRESETS, 3);
+    /* REC: back as made (all 0): what is sent is the project's own again, exactly */
+    CHECK(press(ST_BTN_REC) == 0 && !strcmp(ST.msg, "MACROS AS SAVED"));
+    for (uint32_t k = 0; k < MD_MACROS; k++) CHECK(proj()->macro[k] == 0);
+    CHECK(blocks(4) == 0 && E.sent.mix[3][0] == drums && E.sent.mix[2][0] == strings && E.sent.mix[2][3] == verb);
+    CHECK(inst_now(0, MD_ARP_CUTOFF) == cut && fx_now(&warm, MD_FILTER_CUTOFF) == warm_cut);
+    CHECK(fx_now(&box_ph, MD_PHASER_DEPTH) == depth && fx_now(&echo, MD_ECHO_FEEDBACK) == fb && inst_now(2, MD_EMINENT_ENSEMBLE) == ens);
+    /* all four at both ends together (plan 8.1): every value clamped to its range, and back exactly */
+    for (int32_t end = -1; end <= 1; end += 2) {
+        for (uint32_t k = 0; k < MD_MACROS; k++) turn(ST_ENC_KNOB1 + k, 24 * end);
+        CHECK(blocks(8) == 0);
+        for (uint32_t k = 0; k < MD_MACROS; k++) CHECK(proj()->macro[k] == 50 * end);
+        for (uint32_t t = 0; t < MD_TRACKS; t++)
+            for (uint32_t k = 0; k < 4u; k++) {
+                const md_param_desc_t *d = &md_mixer_track_params[k];
+                CHECK(E.sent.mix[t][k] >= d->min && E.sent.mix[t][k] <= d->max);
+            }
+        int32_t c = inst_now(0, MD_ARP_CUTOFF), f = fx_now(&echo, MD_ECHO_FEEDBACK), w = fx_now(&warm, MD_FILTER_CUTOFF);
+        CHECK(c >= cd->min && c <= cd->max && f >= 0 && f <= (fb > 75 ? fb : 75) && w >= 0 && w <= 990);
+    }
+    CHECK(press(ST_BTN_REC) == 0 && blocks(8) == 0 && inst_now(0, MD_ARP_CUTOFF) == cut && E.sent.mix[3][0] == drums);
+    /* a macro turned while a pass records (the pass's undo group is open): undoing the pass leaves it (plan 8.1) */
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(4) == 0 && press(ST_BTN_SEQ) == 0 && ST.page == ST_STEPS);
+    CHECK(press(ST_BTN_REC) == 0 && ST.rec);
+    CHECK(md_edit_macro(&E, MD_MACRO_INTENSITY, -20) == MD_OK && frames(30) == 0);
+    CHECK(press(ST_BTN_REC) == 0 && !ST.rec && press(ST_BTN_PLAY) == 0 && frames(4) == 0);
+    if (md_edit_can_undo(&E)) CHECK(md_edit_undo(&E) == MD_OK);
+    CHECK(proj()->macro[MD_MACRO_INTENSITY] == -20 && frames(2) == 0 && E.sent.mix[3][0] == lim(drums * 80 / 100, 0, 32767));
+    CHECK(md_edit_macro(&E, MD_MACRO_INTENSITY, 0) == MD_OK);
+    ST.page = ST_LIVE;
+    /* saved with the project: REC then comes back to what was saved; a load brings them back */
+    turn(ST_ENC_KNOB4, 6);
+    CHECK(press(ST_BTN_SAVE) == 0 && frames(2) == 0 && bank_saves == 1);
+    turn(ST_ENC_KNOB4, -10);
+    CHECK(proj()->macro[MD_MACRO_SPACE] == -20 && press(ST_BTN_REC) == 0 && proj()->macro[MD_MACRO_SPACE] == 30);
+    turn(ST_ENC_KNOB4, -6);
+    load_yes();
+    CHECK(frames(2) == 0 && proj()->macro[MD_MACRO_SPACE] == 30 && E.sent.mix[2][3] == lim(verb + 30 * 32767 / 100, 0, 32767));
+    return 0;
+}
 /* M5-02: SAVE and SEL + SAVE (decision 013): stopped only, a pending save while the band plays, the unsaved mark,
  * a refused load keeps the project */
 static void sel_save(void)
@@ -951,6 +1072,18 @@ static void sel_save(void)
     (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
     (void)frame();
 }
+/* a load of the slot the project is from: SEL + SAVE opens PROJECTS (on it), REC, SEL + SAVE back */
+static void load_req(void)
+{
+    sel_save();
+    if (ST.page == ST_PROJECTS) { (void)press(ST_BTN_REC); sel_save(); }
+}
+/* the same, answering the unsaved question on PROJECTS (closing it drops a question: review B1) */
+static void load_yes(void)
+{
+    sel_save();
+    if (ST.page == ST_PROJECTS) { (void)press(ST_BTN_REC); (void)press(ST_BTN_REC); sel_save(); }
+}
 static int unsaved_mark(void) { return at(150, 2)[0] == '*'; }
 static md_project_t before;
 static int test_storage(void)
@@ -960,8 +1093,8 @@ static int test_storage(void)
     CHECK(frame() == 0 && !unsaved_mark());
     /* nothing saved yet: the project stays */
     before = *proj();
-    sel_save();
-    CHECK(frames(2) == 0 && has("NONE SAVED") && !memcmp(&before, proj(), sizeof before));
+    load_req();
+    CHECK(frames(2) == 0 && has("NOTHING SAVED THERE") && !memcmp(&before, proj(), sizeof before));
     CHECK(ST.page == ST_LIVE);                               /* (SEL's release was the chord's: no next row) */
     /* an edit: marked; SAVE while the band plays waits for the stop and never stops it */
     uint16_t bpm = proj()->bpm_q8;
@@ -983,27 +1116,30 @@ static int test_storage(void)
     turn(ST_ENC_ALGORITHM, 2);
     uint16_t changed_bpm = proj()->bpm_q8;
     CHECK(changed_bpm != saved_bpm && frame() == 0 && unsaved_mark());
-    sel_save();
-    CHECK(has("UNSAVED: SEL+SAVE AGAIN") && proj()->bpm_q8 == changed_bpm);
-    sel_save();
+    load_req();
+    CHECK(has("UNSAVED: REC AGAIN") && proj()->bpm_q8 == changed_bpm);
+    load_req();                                              /* (closed between: asked again, review B1) */
+    CHECK(has("UNSAVED: REC AGAIN") && proj()->bpm_q8 == changed_bpm);
+    load_yes();
     CHECK(frames(2) == 0 && proj()->bpm_q8 == saved_bpm && has("LOADED") && !unsaved_mark());
     CHECK(md_edit_can_undo(&E) && md_edit_undo(&E) == MD_OK && proj()->bpm_q8 == changed_bpm);
     CHECK(frame() == 0 && unsaved_mark());
     /* the question lapses: after four seconds it is asked again */
     sel_save();
-    CHECK(has("UNSAVED: SEL+SAVE AGAIN"));
+    CHECK(press(ST_BTN_REC) == 0 && has("UNSAVED: REC AGAIN"));
     now_ms += 5000u;
+    CHECK(press(ST_BTN_REC) == 0);
     sel_save();
-    CHECK(has("UNSAVED: SEL+SAVE AGAIN") && proj()->bpm_q8 == changed_bpm);
+    CHECK(has("UNSAVED: REC AGAIN") && proj()->bpm_q8 == changed_bpm);
     /* running: no load */
     CHECK(press(ST_BTN_PLAY) == 0 && frames(3) == 0 && snapnow().running);
-    sel_save();
+    load_req();
     CHECK(has("STOP TO LOAD") && snapnow().running && !ST.load_ask);   /* (PLAY dropped the question) */
     CHECK(press(ST_BTN_PLAY) == 0 && frames(3) == 0 && !snapnow().running);
     /* a damaged save (a byte the host's CRC did not catch): refused, the project kept */
     bank[1234] ^= 0x01u;
     before = *proj();
-    sel_save(); sel_save();
+    load_yes();
     CHECK(frames(2) == 0 && has("DAMAGED: KEPT") && !memcmp(&before, proj(), sizeof before));
     bank[1234] ^= 0x01u;
     /* the flash refuses: said, and still unsaved */
@@ -1028,17 +1164,174 @@ static int test_storage(void)
     uint16_t kept = proj()->bpm_q8;
     (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0); (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SAVE, 0);
     (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SAVE, 0); (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
-    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0); (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SAVE, 0);
-    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SAVE, 0); (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+    CHECK(ST.page == ST_PROJECTS);
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_REC, 0); (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_REC, 0);
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_REC, 0); (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_REC, 0);
     CHECK(ST.load_now);
     CHECK(press(ST_BTN_PLAY) == 0 && frames(6) == 0 && snapnow().running && proj()->bpm_q8 == kept && !ST.load_now);
     CHECK(press(ST_BTN_PLAY) == 0 && frames(4) == 0 && !snapnow().running);
+    sel_save();                                              /* (back from PROJECTS) */
+    CHECK(ST.page == ST_LIVE);
     /* a host without a bank */
     host.bank_load = 0; host.bank_save = 0;
     CHECK(press(ST_BTN_SAVE) == 0 && has("NO PROJECT STORAGE"));
-    sel_save();
+    load_req();
     CHECK(has("NO PROJECT STORAGE"));
     host.bank_load = h_bank_load; host.bank_save = h_bank_save;
+    return 0;
+}
+
+/* M4-09 (decision 018): PROJECTS. SEL + SAVE opens it; SELECT picks one of six slots (1 the primary bank, 2..6 the
+ * dock's numbered banks 3..7); SAVE saves there (asked over another project), REC loads, SEL + REC erases;
+ * KNOB1 / KNOB2 name the project; SAVE elsewhere saves to the slot it is from; a full dock is said */
+static int test_projects(void)
+{
+    bank_n = bank_saves = bank_fail = others = 0;
+    memset(nlen, 0, sizeof nlen);
+    CHECK(band() == 0 && studio() == 0);
+    CHECK(md_edit_name(&E, "") == MD_OK && frame() == 0);
+    /* opened from LIVE: every slot empty, slot 1 chosen and the project's */
+    sel_save();
+    CHECK(ST.page == ST_PROJECTS && ST.pick == 0 && ST.slot == 0 && has("STUDIO PROJECTS") && has(">*1 (EMPTY)") && has("2 (EMPTY)"));
+    CHECK(has("SAVE  REC LOAD  SEL+REC ERASE") && ST.banks_free == 9u);
+    /* named: KNOB2 the letter, KNOB1 the next; shown with the letter in brackets */
+    turn(ST_ENC_KNOB2, 15);                                  /* " ABC..." : O */
+    turn(ST_ENC_KNOB1, 1);
+    turn(ST_ENC_KNOB2, 24);                                  /* X */
+    turn(ST_ENC_KNOB1, 1);
+    turn(ST_ENC_KNOB2, -1);                                  /* (back past the space: the last, '.') */
+    turn(ST_ENC_KNOB2, 26);                                  /* Y */
+    CHECK(!strcmp(proj()->name, "OXY") && has("OX[Y]") && unsaved_mark());
+    turn(ST_ENC_KNOB1, 2);                                   /* past the end: spaces, not kept at the end */
+    CHECK(has("OXY [ ]") && !strcmp(proj()->name, "OXY"));
+    turn(ST_ENC_KNOB2, 1);
+    CHECK(!strcmp(proj()->name, "OXY A"));
+    turn(ST_ENC_KNOB2, -1);
+    CHECK(!strcmp(proj()->name, "OXY"));
+    CHECK(md_edit_can_undo(&E));                             /* (a name is an edit) */
+    /* SAVE on slot 1: saved there, shown */
+    CHECK(press(ST_BTN_SAVE) == 0 && frames(2) == 0 && has("SAVED") && bank_n == MD_PROJECT_BYTES && !unsaved_mark());
+    CHECK(has(">*1 OXY") && ST.banks_free == 8u);
+    /* SAVE AS: slot 3 (bank 5), empty: no question; the project is now slot 3's */
+    turn(ST_ENC_SELECT, 2);
+    CHECK(ST.pick == 2 && has("> 3 (EMPTY)"));
+    turn(ST_ENC_ALGORITHM, 1);                               /* (nothing on this page) */
+    uint16_t bpm1 = proj()->bpm_q8;
+    CHECK(md_edit_tempo(&E, (uint16_t)(bpm1 + 256u)) == MD_OK && frame() == 0);
+    uint16_t bpm3 = proj()->bpm_q8;
+    CHECK(press(ST_BTN_SAVE) == 0 && frames(2) == 0 && has("SAVED") && nlen[2u + ST_SLOT_BANK] == MD_PROJECT_BYTES);
+    CHECK(ST.slot == 2 && has(">*3 OXY") && has("  2 (EMPTY)") && ST.slot_state[0] == ST_SLOT_OK && bank_saves == 1);
+    /* SAVE elsewhere: to slot 3, the project's */
+    sel_save();
+    CHECK(ST.page == ST_LIVE);
+    CHECK(md_edit_tempo(&E, (uint16_t)(bpm3 + 256u)) == MD_OK && frame() == 0);
+    uint16_t bpm3b = proj()->bpm_q8;
+    CHECK(press(ST_BTN_SAVE) == 0 && frames(2) == 0 && bank_saves == 1 && has("SAVED"));
+    /* back to slot 1, over another project: asked first */
+    sel_save();
+    CHECK(ST.pick == 2);
+    turn(ST_ENC_SELECT, -2);
+    CHECK(press(ST_BTN_SAVE) == 0 && has("SAVE OVER IT? SAVE AGAIN") && bank_saves == 1);
+    turn(ST_ENC_SELECT, 1); turn(ST_ENC_SELECT, -1);         /* (moving drops the question) */
+    CHECK(press(ST_BTN_SAVE) == 0 && has("SAVE OVER IT?") && bank_saves == 1);
+    CHECK(press(ST_BTN_SAVE) == 0 && frames(2) == 0 && bank_saves == 2 && ST.slot == 0 && has(">*1 OXY"));
+    /* load slot 3: its tempo; the project is slot 3's */
+    turn(ST_ENC_SELECT, 2);
+    CHECK(press(ST_BTN_REC) == 0 && frames(3) == 0 && has("LOADED") && proj()->bpm_q8 == bpm3b && ST.slot == 2);
+    /* changed, then load slot 1: asked first (REC again) */
+    CHECK(md_edit_tempo(&E, (uint16_t)(bpm1 + 1024u)) == MD_OK && frame() == 0 && unsaved_mark());
+    turn(ST_ENC_SELECT, -2);
+    CHECK(press(ST_BTN_REC) == 0 && has("UNSAVED: REC AGAIN") && proj()->bpm_q8 == bpm1 + 1024u);
+    CHECK(press(ST_BTN_REC) == 0 && frames(3) == 0 && proj()->bpm_q8 == bpm3b && ST.slot == 0);   /* (slot 1 was saved at 3b) */
+    /* an empty slot: nothing to load */
+    turn(ST_ENC_SELECT, 3);
+    CHECK(ST.pick == 3 && press(ST_BTN_REC) == 0 && has("NOTHING SAVED THERE"));
+    /* the dock full: a save to an empty slot is refused, said; the project stays unsaved */
+    others = 9u - 2u;                                        /* (slot 1's bank and slot 3's: all nine taken) */
+    sel_save(); sel_save();                                  /* (read again) */
+    CHECK(ST.page == ST_PROJECTS && ST.banks_free == 0u && !strcmp(at(181, 56), "FREE") && !strcmp(at(181, 78), "0"));
+    turn(ST_ENC_SELECT, 10);
+    CHECK(ST.pick == ST_SLOTS - 1u);
+    CHECK(md_edit_tempo(&E, (uint16_t)(bpm1 + 768u)) == MD_OK && frame() == 0);
+    CHECK(press(ST_BTN_SAVE) == 0 && frames(2) == 0 && has("THE DOCK IS FULL") && unsaved_mark() && !nlen[ST_SLOTS - 1u + ST_SLOT_BANK]);
+    others = 0;
+    /* erase: asked (SEL + REC again); slot 1 is never erased; the bank given back */
+    turn(ST_ENC_SELECT, -3);
+    CHECK(ST.pick == 2);
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
+    CHECK(press(ST_BTN_REC) == 0 && has("ERASE IT? SEL+REC AGAIN") && nlen[2u + ST_SLOT_BANK]);
+    CHECK(press(ST_BTN_REC) == 0 && has("ERASED") && !nlen[2u + ST_SLOT_BANK]);
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+    CHECK(frame() == 0 && ST.page == ST_PROJECTS && has("> 3 (EMPTY)"));   /* (SEL's release: no page change) */
+    turn(ST_ENC_SELECT, -2);
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
+    CHECK(press(ST_BTN_REC) == 0 && has("SLOT 1 STAYS"));
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+    /* erasing while the band plays: refused */
+    turn(ST_ENC_SELECT, 1);
+    CHECK(press(ST_BTN_SAVE) == 0 && frames(2) == 0 && nlen[1u + ST_SLOT_BANK]);
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(3) == 0 && snapnow().running);
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
+    (void)press(ST_BTN_REC); (void)press(ST_BTN_REC);
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+    CHECK(has("STOP TO ERASE") && nlen[1u + ST_SLOT_BANK]);
+    CHECK(press(ST_BTN_PLAY) == 0 && frames(3) == 0 && !snapnow().running);
+    /* a damaged one and one by a newer ORRERY: listed as such, not loaded */
+    nbank[1u + ST_SLOT_BANK][3000] ^= 1u;
+    memcpy(nbank[3u + ST_SLOT_BANK], nbank[1u + ST_SLOT_BANK], MD_PROJECT_BYTES);
+    nbank[3u + ST_SLOT_BANK][3000] ^= 1u;
+    nbank[3u + ST_SLOT_BANK][4] = 2;
+    memset(nbank[3u + ST_SLOT_BANK] + 12, 0, 4);
+    {
+        uint32_t c = md_project_crc(nbank[3u + ST_SLOT_BANK], MD_PROJECT_BYTES);
+        for (uint32_t i = 0; i < 4u; i++) nbank[3u + ST_SLOT_BANK][12 + i] = (uint8_t)(c >> (8u * i));
+    }
+    nlen[3u + ST_SLOT_BANK] = MD_PROJECT_BYTES;
+    sel_save(); sel_save();
+    CHECK(has("2 (DAMAGED)") && has("4 (NEWER ORRERY)"));
+    CHECK(press(ST_BTN_REC) == 0 && frames(3) == 0 && has("DAMAGED: KEPT"));
+    turn(ST_ENC_SELECT, 2);
+    CHECK(press(ST_BTN_REC) == 0 && frames(3) == 0 && has("SAVED BY A NEWER ORRERY") && ST.slot == 1);
+    /* review B1: a question is the slot's it was asked about; closing PROJECTS drops it */
+    turn(ST_ENC_SELECT, -10); turn(ST_ENC_SELECT, 1);        /* slot 2 (damaged, kept): saved over, the project's */
+    CHECK(ST.pick == 1 && press(ST_BTN_SAVE) == 0 && press(ST_BTN_SAVE) == 0 && frames(2) == 0 && ST.slot == 1);
+    turn(ST_ENC_SELECT, 2);                                  /* slot 4 */
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
+    CHECK(press(ST_BTN_REC) == 0 && has("ERASE IT?"));
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+    sel_save(); sel_save();                                  /* closed and opened: on slot 2, the project's */
+    CHECK(ST.page == ST_PROJECTS && ST.pick == 1 && !ST.load_ask);
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
+    CHECK(press(ST_BTN_REC) == 0 && has("ERASE IT?") && nlen[1u + ST_SLOT_BANK] && nlen[3u + ST_SLOT_BANK]);
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+    /* the same question, a slot moved and back: asked again (SELECT drops it) */
+    turn(ST_ENC_SELECT, 1); turn(ST_ENC_SELECT, -1);
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
+    CHECK(press(ST_BTN_REC) == 0 && has("ERASE IT?") && nlen[1u + ST_SLOT_BANK]);
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+    /* review B2: SEL held long on PROJECTS (pressed again, nothing else yet) is not LIVE: the chord then still erases
+     * (slot 2: the project's: unsaved now) */
+    (void)st_ui(&ST, ST_EV_BTN_DOWN, ST_BTN_SEL, 0);
+    now_ms += 1500u;
+    CHECK(frames(3) == 0 && ST.page == ST_PROJECTS && !unsaved_mark());
+    CHECK(press(ST_BTN_REC) == 0 && has("ERASED") && !nlen[1u + ST_SLOT_BANK] && !has("MACROS AS SAVED"));
+    (void)st_ui(&ST, ST_EV_BTN_UP, ST_BTN_SEL, 0);
+    CHECK(frame() == 0 && ST.page == ST_PROJECTS && unsaved_mark());   /* (the chord's release: still here) */
+    /* review B3: a name in another alphabet: its letter a space where it is edited, the rest kept */
+    CHECK(md_edit_name(&E, "OXYG\xc3\x88NE") == MD_OK);
+    turn(ST_ENC_KNOB1, -30); turn(ST_ENC_KNOB1, 4);
+    turn(ST_ENC_KNOB2, 1);
+    CHECK(!strcmp(proj()->name, "OXYGANE") && !has("NOT IN THIS ALPHABET"));
+    /* SEL + SAVE back to where it was opened from */
+    sel_save();
+    CHECK(ST.page == ST_LIVE);
+    /* a host with only the primary bank: one slot */
+    host.bank_load_n = 0; host.bank_save_n = 0; host.bank_free = 0;
+    sel_save();
+    turn(ST_ENC_SELECT, 3);
+    CHECK(ST.page == ST_PROJECTS && ST.pick == 0 && !has("2 (EMPTY)") && strcmp(at(181, 56), "FREE"));
+    sel_save();
+    host.bank_load_n = h_bank_load_n; host.bank_save_n = h_bank_save_n; host.bank_free = h_bank_free;
     return 0;
 }
 
@@ -1058,5 +1351,7 @@ int main(void)
     RUN(test_smk_controls);
     RUN(test_budget);
     RUN(test_storage);
+    RUN(test_projects);
+    RUN(test_macros);
     return 0;
 }

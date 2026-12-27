@@ -71,7 +71,9 @@ SHOTS = {
             + ",6700:e0:1,6750:e2:2,6800:e0:1,6850:e2:1,6900:e0:1,6950:e2:2" + press(PLAY, 7100),
     # STUDIO (a short HOME): LIVE, PLAY pressed there; the bass's sound with two knobs turned; the bass's steps with
     # two keys and the cursor moved, playing; MIX, playing; the lead's insert (the phaser)
-    "studio-live": setup(1) + press(HOME, 3600) + press(PLAY, 3800),
+    "studio-live": setup(1) + press(HOME, 3600) + press(PLAY, 3800) + ",4300:e5:4,4600:e2:-3",   # SPACE +20, INTENSITY -15
+    "studio-projects": setup(1) + press(HOME, 3600) + ",3800:3,3900:9,3950:9^,4000:3^" +   # named ECHO, saved in 1, 2 chosen
+                       ",4200:e3:5,4700:e2:1,5000:e3:3,5500:e2:1,5800:e3:8,6400:e2:1,6700:e3:15" + press(9, 7600) + ",8200:e0:1",
     "studio-sound": setup(1) + press(HOME, 3600) + press(ENV, 3800) + ",4000:e2:-6,4200:e3:4",
     "studio-steps": setup(1) + press(HOME, 3600) + press(SEQ, 3800) + press(14, 4000) + press(17, 4100) + ",4300:e0:2" + press(PLAY, 4400),
     "studio-mix": setup(1) + press(HOME, 3600) + press(FX, 3800) + press(PLAY, 4000),
@@ -84,7 +86,7 @@ SHOTS = {
 for name, keys in SHOTS.items():
     if only and name not in only: continue
     d = tmp / name; d.mkdir(parents=True, exist_ok=True)
-    ms = 2300 if name == "banner" else 9000 if name in ("steps", "song") else 5600 if name == "play" else 6500
+    ms = 2300 if name == "banner" else 9000 if name in ("steps", "song", "studio-projects") else 5600 if name == "play" else 6500
     r = subprocess.run(["/usr/bin/env", "python3", str(harbor / "tools" / "dock.py"), "emu", "--bin", str(image), "--ms", str(ms),
                         "--keys", PICK + keys, "--out", str(d)], capture_output=True, text=True, cwd=harbor)
     for f in ("panel.ppm", "panel.png"):

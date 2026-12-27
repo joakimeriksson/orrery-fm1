@@ -18,6 +18,9 @@
  *
  * Both are main-loop work: no allocation, no host calls, the stack a few words. */
 int md_project_encode(const md_project_t *p, const md_project_env_t *env, uint8_t out[MD_PROJECT_BYTES]);
+/* an image's name without decoding it (a list of saved projects): MD_OK and its name (NUL-terminated) when its frame,
+ * schema and CRC are right; MD_ERR_VERSION a newer schema; MD_ERR_FORMAT anything else (name empty) */
+int md_project_peek(const uint8_t *in, uint32_t length, char name[MD_PROJECT_NAME_BYTES]);
 int md_project_decode(const uint8_t *in, uint32_t length, const md_project_env_t *env, md_project_t *staging);
 /* IEEE CRC-32 (reflected 0xedb88320, initial and final XOR 0xffffffff) over n bytes; the codec's is over the whole
  * project with its CRC field zero. */

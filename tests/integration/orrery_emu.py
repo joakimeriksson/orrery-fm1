@@ -136,6 +136,30 @@ def main():
             print(f"  {'ok  ' if ok else 'FAIL'} {image_name} {case}: {why}")
             if not ok:
                 failures.append(f"{image_name} {case}")
+        # the macros in STUDIO (decision 017): the same start, a short HOME at 2.5 s (STUDIO opens on LIVE), SEL + keys
+        # 2, 3 and 5 (the lead, the strings and the box muted: the bass and the drums alone), then KNOB1 (INTENSITY)
+        # ten clicks down at 6.5 s (the drums at half, the bass at three quarters) and REC at 10 s (back as saved: 0);
+        # against the same run without them, in the same windows (the bars differ from one to the next)
+        base = (f"700:8,750:8^,900:e6:{idx},1100:8,1150:8^,1180:2,1200:2^,1220:e6:1,1400:7,1420:7^,"
+                "1500:12,1550:12^,2500:8,2650:8^,3000:3,3100:15,3150:15^,3200:16,3250:16^,3300:18,3350:18^,3500:3^")
+        tag = image_name.replace("_xip.bin", "")
+        s0, _ = run(a.harbor, image, base, 12500, ROOT / "build" / "integration" / (tag + "-macros-0"))
+        s1, log = run(a.harbor, image, base + ",6500:e2:-10,10000:13,10050:13^", 12500,
+                      ROOT / "build" / "integration" / (tag + "-macros"))
+        tail = log.split("---")[-1]
+        overruns = int(tail.split(" overruns")[0].split(",")[-1])
+        down0, down1 = (rms(x[0::2][int(7.5 * SR):int(9.9 * SR)]) for x in (s0, s1))
+        back0, back1 = (rms(x[0::2][int(10.6 * SR):int(12.4 * SR)]) for x in (s0, s1))
+        checks = [
+            ("macros studio", "studio:" not in log, "STUDIO opened (no refusal in the log)"),
+            ("macros intensity", down1 < 0.85 * down0, f"bass and drums RMS {down0:.0f}, with INTENSITY -50 {down1:.0f}"),
+            ("macros rec", abs(back1 - back0) < 0.05 * back0, f"after REC (as saved) {back1:.0f}, without the macros {back0:.0f}"),
+            ("macros overruns", overruns == 0, f"{overruns} overruns"),
+        ]
+        for case, ok, why in checks:
+            print(f"  {'ok  ' if ok else 'FAIL'} {image_name} {case}: {why}")
+            if not ok:
+                failures.append(f"{image_name} {case}")
         # a song in STUDIO: the same start, a short HOME at 2.5 s, ARP (SONG), REC twice (two sections, the second a
         # copy), KNOB1 (its bass B), PLAY to stop the band and PLAY again: the song from the second section, looping
         keys = (f"700:8,750:8^,900:e6:{idx},1100:8,1150:8^,1180:2,1200:2^,1220:e6:1,1400:7,1420:7^,"
@@ -161,7 +185,7 @@ def main():
             if not ok:
                 failures.append(f"{image_name} {case}")
         # saved, then a power cycle (M5-02): STUDIO on PULSE, ALGORITHM +30 on LIVE (150 BPM), SAVE; the next boot from
-        # that flash: STUDIO, SEL + SAVE (the saved project), PLAY at 3.2 s. The hat's period says which tempo plays:
+        # that flash: STUDIO, SEL + SAVE (PROJECTS), REC (the saved project), PLAY at 3.2 s. The hat's period says which tempo plays:
         # 200 ms at 150, 250 at 120 (the same boot without the load, from the same flash)
         start = f"700:8,750:8^,900:e6:{idx},1100:8,1150:8^,1180:2,1200:2^,1220:e6:1,1400:7,1420:7^,2000:8,2150:8^"
         base = ROOT / "build" / "integration" / (image_name.replace("_xip.bin", "") + "-storage")
@@ -173,7 +197,7 @@ def main():
         shutil.copy(flash, base / "flash-load.bin")
         shutil.copy(flash, base / "flash-plain.bin")
         play = ",3200:12,3250:12^"
-        s, log_loaded = run(a.harbor, image, start + ",2500:3,2600:9,2650:9^,2700:3^" + play, 8000, base / "load",
+        s, log_loaded = run(a.harbor, image, start + ",2500:3,2600:9,2650:9^,2700:3^,2800:13,2850:13^" + play, 8000, base / "load",
                             base / "flash-load.bin")
         plain, _ = run(a.harbor, image, start + play, 8000, base / "plain", base / "flash-plain.bin")
         left, other = s[0::2], plain[0::2]
@@ -185,12 +209,42 @@ def main():
         overruns = int(tail.split(" overruns")[0].split(",")[-1])
         checks = [
             ("save", "bank saved" in log_saved and "bank not saved" not in log_saved, "STUDIO's SAVE wrote the bank"),
-            ("load", "bank loaded" in log_loaded, "after the power cycle SEL + SAVE read it back"),
+            ("load", "bank loaded" in log_loaded, "after the power cycle PROJECTS and REC read it back"),
             ("no autoplay", quiet < playing / 3 and quiet < plain_quiet * 1.5 + 50,
              f"nothing starts until PLAY after the boot and the load: RMS {quiet:.0f} (without the load {plain_quiet:.0f}, playing {playing:.0f})"),
             ("tempo", got[0] > 0.4 and got[0] > got[1] + 0.1 and was[1] > was[0] + 0.1,
              f"the saved 150 BPM plays: hat at 200 ms {got[0]:.2f} / 250 ms {got[1]:.2f} (without the load {was[0]:.2f} / {was[1]:.2f})"),
             ("load overruns", overruns == 0, f"{overruns} overruns"),
+        ]
+        for case, ok, why in checks:
+            print(f"  {'ok  ' if ok else 'FAIL'} {image_name} {case}: {why}")
+            if not ok:
+                failures.append(f"{image_name} {case}")
+        # SAVE AS (M4-09): the same 150 BPM saved on PROJECTS into its last slot (SELECT well past it: the dock's
+        # numbered bank, not the first); after a power cycle the last slot loads it and plays 150, the first has
+        # nothing and the scene's 120 plays
+        projects = ",2500:3,2600:9,2650:9^,2700:3^,2800:e0:10"
+        slots = base.with_name(base.name + "-slots")
+        sflash = slots / "flash.bin"
+        if sflash.exists():
+            sflash.unlink()
+        _, log_saved = run(a.harbor, image, start + ",2300:e1:30" + projects + ",3000:9,3050:9^", 4500, slots / "save", sflash)
+        shutil.copy(sflash, slots / "flash-first.bin")
+        s, log_loaded = run(a.harbor, image, start + projects + ",2950:13,3000:13^" + play, 8000, slots / "load", sflash)
+        first, _ = run(a.harbor, image, start + ",2500:3,2600:9,2650:9^,2700:3^,2950:13,3000:13^" + play, 8000, slots / "first",
+                       slots / "flash-first.bin")
+        win = slice(int(4.5 * SR), int(7.8 * SR))
+        got = (periodicity(s[0::2][win], 0.2 * SR), periodicity(s[0::2][win], 0.25 * SR))
+        was = (periodicity(first[0::2][win], 0.2 * SR), periodicity(first[0::2][win], 0.25 * SR))
+        tail = log_loaded.split("---")[-1]
+        overruns = int(tail.split(" overruns")[0].split(",")[-1])
+        checks = [
+            ("save as", log_saved.count("bank saved") == 1, "PROJECTS' SAVE wrote one bank"),
+            ("slot tempo", got[0] > 0.4 and got[0] > got[1] + 0.1,
+             f"the last slot's 150 BPM plays after the power cycle: hat at 200 ms {got[0]:.2f} / 250 ms {got[1]:.2f}"),
+            ("first slot", was[1] > was[0] + 0.1,
+             f"the first slot was not written: the scene's 120 plays (hat 200 ms {was[0]:.2f} / 250 ms {was[1]:.2f})"),
+            ("slot overruns", overruns == 0, f"{overruns} overruns"),
         ]
         for case, ok, why in checks:
             print(f"  {'ok  ' if ok else 'FAIL'} {image_name} {case}: {why}")

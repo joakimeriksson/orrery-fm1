@@ -131,7 +131,7 @@ static int read_bases(md_session_t *s, uint32_t slot, const md_instrument_t *ins
 
 /* ---- init (main, before audio) ------------------------------------------------- */
 
-int md_session_init(md_session_t *s, const md_session_config_t *c)
+MD_COLD int md_session_init(md_session_t *s, const md_session_config_t *c)   /* (once) */
 {
     if (!s || !c || !c->bank) return MD_ERR_ARGUMENT;
     int status = md_seq_bank_validate(c->bank);
@@ -216,7 +216,7 @@ int md_session_capture(const md_session_t *s, const md_session_capture_t **out)
     return MD_OK;
 }
 
-int md_session_restore(md_session_t *s, const md_session_capture_t *to, const md_session_capture_t *now, uint32_t *cursor,
+MD_COLD int md_session_restore(md_session_t *s, const md_session_capture_t *to, const md_session_capture_t *now, uint32_t *cursor,
                        uint32_t *skipped)
 {
     enum { PARAMS = MD_SESSION_SLOTS * MD_SESSION_MAX_PARAMS, MIX = MD_TRACKS * MD_MIX_TRACK_PARAM_COUNT };

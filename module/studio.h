@@ -51,6 +51,9 @@ typedef struct {
     void (*led)(uint32_t id, uint32_t on);
     int (*bank_load)(void *p, uint32_t n);          /* the module's primary bank (NULL: a host without one) */
     int (*bank_save)(const void *p, uint32_t n);
+    int (*bank_load_n)(uint32_t idx, void *p, uint32_t n);   /* the dock's numbered banks (NULL: only the first) */
+    int (*bank_save_n)(uint32_t idx, const void *p, uint32_t n);
+    uint32_t (*bank_free)(void);
 } st_host_t;
 enum { ST_EV_BTN_DOWN = 1, ST_EV_BTN_UP, ST_EV_ENC, ST_EV_KEY_DOWN, ST_EV_KEY_UP };
 enum { ST_BTN_OCT_DOWN = 0, ST_BTN_OCT_UP = 1, ST_BTN_FX = 2, ST_BTN_SEL = 3, ST_BTN_ENV = 4, ST_BTN_LFO = 5,
@@ -63,7 +66,13 @@ enum { ST_ENC_SELECT = 0, ST_ENC_ALGORITHM = 1, ST_ENC_KNOB1 = 2, ST_ENC_KNOB2, 
 #define ST_LED_PAD(p) (0xA0u + (p))      /* an SMK-37's top-row pads, 0..7 (pads 9..16): 0 idle, 1 amber, 2 blue */
 #define ST_PADS 16u
 
-enum { ST_SOUND, ST_STEPS, ST_LIVE, ST_SONG, ST_MIX, ST_INSERTS, ST_RETURNS, ST_MASTER, ST_PAGES };
+enum { ST_SOUND, ST_STEPS, ST_LIVE, ST_SONG, ST_MIX, ST_INSERTS, ST_RETURNS, ST_MASTER, ST_PROJECTS, ST_PAGES };
+/* saved projects (M4-09, decision 018): slot 0 the primary bank, slot s the numbered bank s + ST_SLOT_BANK
+ * (PERFORM has 1 and 2); the dock has 9 banks for every module, so a save may find none */
+#define ST_SLOTS 6u
+#define ST_SLOT_BANK 2u
+enum { ST_SLOT_EMPTY, ST_SLOT_OK, ST_SLOT_NEWER, ST_SLOT_BAD };
+enum { ST_ASK_LOAD = 1, ST_ASK_OVERWRITE, ST_ASK_ERASE };
 enum { ST_ROW_NOTE, ST_ROW_CHORD, ST_ROW_FLAGS, ST_ROW_LOCK, ST_ROW_PATTERN, ST_ROW_EDIT, ST_ROW_REC, ST_STEP_ROWS };
 enum { ST_SONG_SECTION, ST_SONG_MUTES, ST_SONG_EDIT, ST_SONG_ROWS };
 enum { ST_KEY_NONE, ST_KEY_NOTE, ST_KEY_STEP, ST_KEY_MOD, ST_KEY_ENTRY };
@@ -113,6 +122,9 @@ typedef struct st_budget {
                                              * sound at a time as PERFORM plays it (set after st_budget_sink) */
     const char *why;
 } st_budget_t;
+/* the performance macros' rule (md_edit_sink_t.shape; decision 017): set it on the sink given to md_edit_init */
+int st_shape(void *c, const int8_t *macro, uint32_t track, uint16_t target, uint32_t processor,
+             const md_param_desc_t *d, int32_t *value);
 /* the budget of a project (its drum patterns as they are: kept), wrapping a sink; give it to md_edit_init */
 md_edit_sink_t st_budget_sink(st_budget_t *b, md_edit_sink_t inner, const md_project_t *start);
 
@@ -137,6 +149,13 @@ typedef struct {
     uint8_t save_wait, save_now, load_now, load_ask;   /* SAVE: waiting for a stop; this frame said SAVING / LOADING
                                              * and the next does it; SEL + SAVE asked over unsaved changes */
     uint32_t saved_rev, load_ask_t;         /* the editor's revision when saved, loaded or made */
+    uint8_t slot, pick, io_slot, name_at;   /* the slot the project is from; PROJECTS' choice; the save's or load's;
+                                             * the name's letter that KNOB2 sets */
+    uint8_t projects_back, projects_row;    /* the page PROJECTS was opened from, and its row */
+    uint8_t ask_slot;                       /* the slot a question (load_ask) was asked about */
+    uint8_t slot_state[ST_SLOTS], banks_free;   /* as PROJECTS last read them; the dock's banks a save could take */
+    char slot_name[ST_SLOTS][MD_PROJECT_NAME_BYTES];
+    int8_t macro_saved[MD_MACROS];          /* the macros then: REC on LIVE goes back to them */
     uint16_t live_drums;                    /* the drum sounds live keys struck this bar */
     uint32_t live_bar;
     /* the screen: what this frame draws, what is there */
