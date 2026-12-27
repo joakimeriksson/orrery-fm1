@@ -206,11 +206,11 @@ static int the_lead_opens(void)
                 if (h * f0 > 3000.0) { double a = level_at(y, 16384, h * f0); high += a * a; }
             high = 10.0 * log10(high + 1e-9);
             if (!p) { first = high; low = base; }
-            else CHECK(high > before && fabs(base - low) < 4.0);
+            else CHECK(high > before && base > low - 4.0);
             before = high;
         }
         printf("  note %u: %+.1f dB above 3 kHz from rest to a lean\n", note, before - first);
-        CHECK(before - first > 25.0);
+        CHECK(before - first > 35.0);
     }
     return 0;
 }
@@ -274,6 +274,35 @@ static int hands_and_the_curve(void)
     CHECK(!holder(&state, 3)->hand && !holder(&state, 3)->pressure);
     CHECK(send(&inst, press(2, 99)) == MD_OK && !holder(&state, 3)->pressure);   /* a stale token presses nothing */
     CHECK(send(&inst, press(3, 128)) == MD_ERR_RANGE);
+    return 0;
+}
+/* SMOOTH: a lean that comes in steps of 20 ms moves the filter without them, and arrives; without it, it jumps */
+static int the_steps_are_gone(void)
+{
+    int32_t jump[2] = {0};
+    for (int32_t smooth = 0; smooth < 2; smooth++) {
+        CHECK(!fresh(&inst, &state, MD_CS80_BLADE_LEAD));
+        CHECK(send(&inst, value(MD_CS80_SMOOTH, smooth)) == MD_OK && send(&inst, on(1, 57, 90)) == MD_OK);
+        int32_t last = 0;
+        for (int32_t b = 0; b < 160; b++) {
+            if (b % 4 == 0) CHECK(send(&inst, press(1, b < 120 ? b : 120)) == MD_OK);
+            run(&inst, 1);
+            int32_t now = holder(&state, 1)->at_eff, d = now - last;
+            CHECK(d >= 0);
+            if (b > 40 && b < 120 && d > jump[smooth]) jump[smooth] = d;
+            last = now;
+        }
+        CHECK(last == 120 * 258);
+    }
+    printf("  the largest move in a block: %d in steps, %d smooth (even: 258)\n", jump[0], jump[1]);
+    CHECK(jump[0] == 4 * 258 && jump[1] < 330);
+    for (int32_t b = 0; b < 40; b++) {           /* and a knob's turn */
+        if (!b) CHECK(send(&inst, value(MD_CS80_BRILLIANCE, 100)) == MD_OK);
+        int32_t was = state.brill_now;
+        run(&inst, 1);
+        CHECK(state.brill_now - was <= 9 * 256 + 1);
+    }
+    CHECK(state.brill_now == 100 * 256);
     return 0;
 }
 /* events between a block's edges, and the frames asked for in any spans: the same samples */
@@ -392,6 +421,7 @@ int main(void)
     RUN(the_lead_opens);
     RUN(one_key_is_pressed);
     RUN(hands_and_the_curve);
+    RUN(the_steps_are_gone);
     RUN(spans);
     RUN(voices_and_silence);
     RUN(ribbon_and_glide);

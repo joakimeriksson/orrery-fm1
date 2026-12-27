@@ -20,12 +20,12 @@ def main():
     parser.add_argument("dock", type=Path)
     parser.add_argument("out", type=Path)
     args = parser.parse_args()
-    # Open ARGO, turn K3 back from NIGHT RAIN (one detent lost opening
+    # Open ARGO, turn K3 back round the end of the list to NIGHT FALL (one detent lost opening
     # the module), start the backing with no lower keys held. Leave the
     # first four seconds clear so a lead or a pad cannot mask a silent bed.
     gestures = [
         "900:patch", "1000:patch^", "1400:e1:2", "1900:scale", "2000:scale^",
-        "2600:e2:-2", "3100:seqplay", "3200:seqplay^",
+        "2600:e2:-6", "3100:seqplay", "3200:seqplay^",
         "7200:k28@89", "7870:a21:470", "8250:a21:365",
         "8600:seqrec", "8700:seqrec^", "9900:a21:500", "10400:a21:629",
         "12500:k28^", "12700:k28@88", "13700:k28^",

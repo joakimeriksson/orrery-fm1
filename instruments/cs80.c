@@ -44,13 +44,23 @@ static const md_param_desc_t params[]={
     {.id=MD_CS80_TOUCH_BRILL,.flags=MD_PARAM_AUTOMATABLE,.name="AT BRILL",.min=0,.max=127,.initial=0,.unit=MD_UNIT_INTEGER},
     {.id=MD_CS80_BODY,.flags=MD_PARAM_AUTOMATABLE,.name="BODY",.min=0,.max=127,.initial=0,.unit=MD_UNIT_INTEGER},
     {.id=MD_CS80_RIBBON,.flags=MD_PARAM_AUTOMATABLE,.name="RIBBON",.min=-MD_CS80_RIBBON_MAX,.max=MD_CS80_RIBBON_MAX,
-     .initial=0,.unit=MD_UNIT_INTEGER}
+     .initial=0,.unit=MD_UNIT_INTEGER},
+    {.id=MD_CS80_SMOOTH,.flags=MD_PARAM_ENUM,.name="SMOOTH",.min=0,.max=1,.initial=0,.unit=MD_UNIT_BOOLEAN,
+     .labels=OFF_ON,.label_count=2}
 };
 #define PARAMS (sizeof params/sizeof params[0])
-_Static_assert(PARAMS==MD_CS80_RIBBON && MD_CS80_SETTINGS_BYTES==MD_CS80_BODY,"the wire is the parameters before the ribbon");
+_Static_assert(PARAMS==MD_CS80_SMOOTH && MD_CS80_SETTINGS_BYTES==MD_CS80_BODY,"the wire is the parameters before the ribbon");
 const char *md_cs80_name(uint32_t sound){return sound<MD_CS80_SOUNDS ? NAMES[sound] : "";}
 
 /* ---- settings */
+/* TONE at CS-1's 100: the fixed roll-off, 2.4 kHz. Ours may lift it, and so does OPEN: it would hide what opens */
+static void tone_set(md_cs80_state_t *s)
+{
+    int32_t air=s->sound<MD_CS80_CS1_SOUNDS ? 0 : CS80_OWN[s->sound-MD_CS80_CS1_SOUNDS].air,lift=(int32_t)s->touch_brill*200/127;
+    svf_t c;
+    svf_coef(&c,135*16-600+(air>lift ? air : lift),4551);
+    s->tone.a1=c.a1;s->tone.a2=c.a2;s->tone.a3=c.a3;s->tone.k=c.k;
+}
 static void sound_load(md_cs80_state_t *s,uint32_t sound)
 {
     const cs80_own_t *own=sound<MD_CS80_CS1_SOUNDS ? 0 : &CS80_OWN[sound-MD_CS80_CS1_SOUNDS];
@@ -59,9 +69,8 @@ static void sound_load(md_cs80_state_t *s,uint32_t sound)
     s->body=own ? own->body : 0;
     s->reach=own ? own->reach : 0;
     s->sound=(uint8_t)sound;
-    svf_t c;                                     /* TONE at CS-1's 100: the fixed roll-off, 2.4 kHz; ours may lift it */
-    svf_coef(&c,135*16-600+(own ? own->air : 0),4551);
-    s->tone.a1=c.a1;s->tone.a2=c.a2;s->tone.a3=c.a3;s->tone.k=c.k;
+    s->brill_now=s->patch.brill*256;s->reso_now=s->patch.reso*256;
+    tone_set(s);
 }
 static void voices_set(md_cs80_state_t *s,uint32_t n)
 {
@@ -80,8 +89,9 @@ static void param_set(md_cs80_state_t *s,uint32_t id,int32_t v)
     case MD_CS80_VOICE_COUNT:voices_set(s,(uint32_t)v);break;
     case MD_CS80_TOUCH:s->touch=(uint8_t)v;break;
     case MD_CS80_VIBRATO:s->patch.at_vco=(uint8_t)v;break;
-    case MD_CS80_TOUCH_BRILL:s->touch_brill=(uint8_t)v;break;
+    case MD_CS80_TOUCH_BRILL:s->touch_brill=(uint8_t)v;tone_set(s);break;
     case MD_CS80_BODY:s->body=(uint8_t)v;break;
+    case MD_CS80_SMOOTH:s->smooth=(uint8_t)v;break;
     default:s->ribbon256=v;break;
     }
 }
@@ -101,6 +111,7 @@ static int get_param(const void *state,md_param_id_t id,int32_t *value)
     case MD_CS80_VIBRATO:*value=s->patch.at_vco;return MD_OK;
     case MD_CS80_TOUCH_BRILL:*value=s->touch_brill;return MD_OK;
     case MD_CS80_BODY:*value=s->body;return MD_OK;
+    case MD_CS80_SMOOTH:*value=s->smooth;return MD_OK;
     case MD_CS80_RIBBON:*value=s->ribbon256;return MD_OK;
     default:return MD_ERR_NOT_FOUND;
     }
@@ -131,10 +142,11 @@ static void reset(void *state)                   /* silence; the controls stay *
     md_cs80_state_t *s=state;
     md_cs80_state_t *const z=s;
     md_cs80_patch_t patch=s->patch;
-    uint8_t sound=s->sound,level=s->level,automatic=s->automatic,voices=s->voices,touch=s->touch,brill=s->touch_brill,body=s->body,reach=s->reach;
+    uint8_t sound=s->sound,level=s->level,automatic=s->automatic,voices=s->voices,touch=s->touch,brill=s->touch_brill,body=s->body,reach=s->reach,smooth=s->smooth;
     md_cs80_filter_t tone=s->tone;
     memset(z,0,sizeof *z);
-    s->patch=patch;s->sound=sound;s->level=level;s->automatic=automatic;s->voices=voices;s->touch=touch;s->touch_brill=brill;s->body=body;s->reach=reach;
+    s->patch=patch;s->sound=sound;s->level=level;s->automatic=automatic;s->voices=voices;s->touch=touch;s->touch_brill=brill;s->body=body;s->reach=reach;s->smooth=smooth;
+    s->brill_now=patch.brill*256;s->reso_now=patch.reso*256;
     s->tone=tone;s->tone.s1=s->tone.s2=0;
     s->noise=0x12345678u;s->last256=60*256;
 }
@@ -162,7 +174,7 @@ static void note_on(md_cs80_state_t *s,md_note_token_t token,uint32_t note,uint3
     md_cs80_voice_t *w=&s->voice[pick];
     w->from256=w->seen ? (int32_t)w->note*256 : s->last256;   /* each voice glides from its own last note, as the cards do */
     w->token=token;w->note=(uint8_t)note;w->velocity=(uint8_t)velocity;
-    w->age=++s->ages;w->pressure=0;w->hand=0;w->gate=1;w->start=1;
+    w->age=++s->ages;w->pressure=0;w->hand=0;w->ease[0]=w->ease[1]=0;w->gate=1;w->start=1;
     if(!w->rng)w->rng=0x9E3779B9u*(pick+1u);
     s->last256=(int32_t)note*256;
     s->ring_start=1;
@@ -212,11 +224,18 @@ static int32_t lfo_shape(uint32_t ph,uint32_t wave)
     case 4:return ph<0x80000000u ? 32767 : -32767;
     }
 }
+static void knob_glide(int32_t *now,uint32_t knob,uint32_t smooth)
+{
+    int32_t to=(int32_t)knob*256,d=to-*now;
+    *now=smooth && (d>=4 || d<=-4) ? *now+d/4 : to;
+}
 static void block_start(md_cs80_state_t *s)      /* what all the voices share */
 {
     const md_cs80_patch_t *p=&s->patch;
     int32_t most=0;
     s->ribbon_now+=(s->ribbon256-s->ribbon_now)>>2;
+    knob_glide(&s->brill_now,s->patch.brill,s->smooth);
+    knob_glide(&s->reso_now,s->patch.reso,s->smooth);
     for(uint32_t i=0;i<MD_CS80_VOICES;i++)
         if(s->voice[i].active && (s->voice[i].at_eff>>8)>most)most=s->voice[i].at_eff>>8;
     uint32_t speed=p->lfo_spd+((127u-p->lfo_spd)*(uint32_t)most*p->at_spd>>14);
@@ -255,6 +274,16 @@ static void touch_step(md_cs80_state_t *s,md_cs80_voice_t *w)
     int32_t hand=w->pressure>s->channel_pressure ? w->pressure : s->channel_pressure;
     hand=hand*258*(int32_t)s->touch/100;
     if(hand>127*258)hand=127*258;
+    if(s->smooth){                               /* a key's pressure comes a hundred times a second, a MIDI one in 128 steps:
+                                                  * heard as a staircase in the filter. Two lags of four blocks round it off */
+        int32_t to=hand*256;
+        for(uint32_t i=0;i<2u;i++){
+            int32_t d=to-w->ease[i];
+            w->ease[i]=d<1024 && d>-1024 ? to : w->ease[i]+d/4;
+            to=w->ease[i];
+        }
+        hand=to>>8;
+    }
     cur>>=9;
     w->at_eff=cur>hand ? cur : hand;
 }
@@ -293,7 +322,7 @@ static void voice_step(md_cs80_state_t *s,md_cs80_voice_t *w)
     int32_t kb=((int32_t)p->kb_bl-64)*low+((int32_t)p->kb_bh-64)*high;
     kb=kb<0 ? -((-kb*10923)>>16) : (kb*10923)>>16;
     int32_t kb_level=clamp(32767+(((int32_t)p->kb_ll-64)*low+((int32_t)p->kb_lh-64)*high)*14,0,32767);
-    int32_t cut=((int32_t)p->brill-64)*12+((int32_t)w->note-60)*16+kb;
+    int32_t cut=((s->brill_now-64*256)*12>>8)+((int32_t)w->note-60)*16+kb;
     for(uint32_t c=0;c<2u;c++){
         md_cs80_chan_t *q=&w->c[c];const md_cs80_chan_patch_t *h=&p->ch[c];
         int32_t lever=c ? (p->mix<64u ? p->mix*2 : 127) : (p->mix>64u ? (127-p->mix)*2 : 127);
@@ -351,9 +380,13 @@ static void filter_set(md_cs80_filter_t *f,int32_t cut,int32_t k)
 static void voice_tick(md_cs80_state_t *s,md_cs80_voice_t *w,uint32_t t)
 {
     const md_cs80_patch_t *p=&s->patch;
-    int32_t lfo=s->lfo[t],at=w->at_from+(((w->at_to-w->at_from)*(int32_t)(t+1u))>>3),reso=(int32_t)p->reso-64;
+    int32_t lfo=s->lfo[t],at=w->at_from+(((w->at_to-w->at_from)*(int32_t)(t+1u))>>3),reso=(s->reso_now>>8)-64;
     int32_t vco=clamp((int32_t)p->lfo_vco+(mulq15(at,p->at_vco*258)>>8),0,127);   /* pressure brings vibrato */
     int32_t vcf=clamp((int32_t)p->lfo_vcf+(mulq15(at,p->at_vcf*258)>>8),0,127);
+    /* OPEN moves the low-pass beyond what the sound does: a resting finger closes it by up to four octaves, a full
+     * lean opens it by up to one. (The
+     * high-pass stays: the note keeps its low end.) */
+    int32_t wide=(((at*(60*16))>>15)-48*16)*(int32_t)s->touch_brill/127;
     int32_t wave_pitch=(lfo*((vco*vco*16645)>>23))>>11,wave_cut=(lfo*((vcf*vcf*24967)>>20))>>15;
     for(uint32_t c=0;c<2u;c++){
         md_cs80_chan_t *q=&w->c[c];const md_cs80_chan_patch_t *h=&p->ch[c];
@@ -362,16 +395,15 @@ static void voice_tick(md_cs80_state_t *s,md_cs80_voice_t *w,uint32_t t)
         if(q->mute)continue;
         q->amp_from=q->amp;
         if(!q->vstage && !q->amp)continue;
-        int32_t amp=mulq15(mulq15(mulq15(q->venv>>9,q->velocity),32767-mulq15(h->at_level*129,32767-at)),q->level);
+        int32_t amp=mulq15(mulq15(mulq15(q->venv>>9,q->velocity),32767-mulq15(h->at_level*(s->reach ? 190 : 129),32767-at)),q->level);
         if(p->lfo_vca)amp=mulq15(amp,32767-mulq15(p->lfo_vca*258,(32767-lfo)>>1));
         q->amp=q->vstage ? amp : 0;
         q->on=1;
         q->inc=pitch_inc256(q->pitch256+wave_pitch);
         q->width=0x80000000u+(uint32_t)clamp(h->pw*7598415+mulq15(s->pwm[c][t],h->pwm)*7598415,-966367641,966367641);
-        int32_t open=(int32_t)h->at_brill+s->touch_brill;
-        int32_t cut=(q->fenv>>8)+q->cut16+wave_cut,lift=(mulq15(at,(open>127 ? 127 : open)*258)*(576+16*s->reach))>>15;
+        int32_t cut=(q->fenv>>8)+q->cut16+wave_cut,lift=(mulq15(at,h->at_brill*258)*(576+16*s->reach))>>15;
         filter_set(&q->hp,128+h->hp_cut*15+cut+(s->body ? lift*(127-s->body)/127 : lift),SVF_K(clamp(h->hp_res+reso,0,127)));
-        filter_set(&q->lp,256+h->lp_cut*15+cut+lift,SVF_K(clamp(h->lp_res+reso,0,127)));
+        filter_set(&q->lp,256+h->lp_cut*15+cut+lift+wide,SVF_K(clamp(h->lp_res+reso,0,127)));
     }
     w->active=(w->c[0].vstage|w->c[1].vstage)!=0;
 }

@@ -3,7 +3,9 @@
 """ARGO itself on this computer, without the emulator: argo_native.c drives its ui(), midi() and render() under
 the sanitizers. Needs a checkout of fm1-dock for hb_module.h: --dock DIR (default ../fm1-dock beside the repo's)."""
 import argparse
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,7 +17,15 @@ out.parent.mkdir(exist_ok=True)
 sources = ['tests/integration/argo_native.c', 'instruments/cs80.c', 'instruments/ensemble.c', 'instruments/electronic_fx.c',
            'engines/ens_engine.c', 'core/instrument.c', 'core/effect.c', 'effects/reverb.c', 'effects/echo.c']
 subprocess.run(['cc', '-std=c11', '-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
-                '-idirafter', dock / 'firmware/dock', '-I.', '-Iengines', '-idirafter', 'module', *sources, '-o', out],
+                '-idirafter', dock / 'firmware/dock', '-I.', '-Iengines', '-Itests/integration', '-idirafter', 'module', *sources, '-o', out],
                cwd=ROOT, check=True)
-subprocess.run([out], cwd=ROOT, check=True)
+import argo_songs  # noqa: E402
+odd = ROOT / 'build/argo/test'
+argo_songs.make(odd)
+argo_songs.refusals()
+pieces = {'ARGO_ODD': str(odd)}
+for var, name in (('ARGO_PIECE', 'silver-sky'), ('ARGO_SONG', 'slow-harbour')):
+    pieces[var] = str(ROOT / f'build/argo/pieces/{name}.argo')
+    subprocess.run([sys.executable, 'tools/argo_piece.py', f'argo/pieces/{name}.json', pieces[var]], cwd=ROOT, check=True)
+subprocess.run([out], cwd=ROOT, check=True, env={**os.environ, **pieces})
 print('PASS')

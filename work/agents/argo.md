@@ -83,6 +83,113 @@ A real FM-1 or SMK-37: load, how the pressure feels, listening. fm1-emu's pressu
   on the lower pads, KNOB BANK switches). The routing mask is sixteen bits.
 - Checks: `tests/integration/argo_native.py` (ARGO natively under the sanitizers), `argo_emu.py --dock DIR`,
   `argo_smk.py DOCK OUT` after a `--board smk37` build, `tests/native/{cs80,smk_ribbon}_test.c`.
-- Merged origin/main with STUDIO; ARGO does not use STUDIO's project, recorder or song yet. Edits to a scene are lost
-  when another is chosen. Next: keep every scene's edits (bank, SAVE), then a STEPS page for bass, drums and snare.
+- Merged origin/main with STUDIO; ARGO does not use STUDIO's project, recorder or song.
 - `orrery_emu.py` reads the slot table at 0x30000; fm1-dock 999d5fa has it at 0x14000: run with that until it is fixed.
+
+## 2026-12-24: every scene keeps its changes (branch argo-scene-memory)
+
+- `argo/memory.h`: a scene as the player has it is a `take_t` (the pages' values, the lead's sound and the values moved from
+  what the sound sets). Choosing another scene keeps it in RAM; the one that plays goes to the settings record by itself after
+  two seconds; SAVE writes all to ARGO's bank 1 (382 B). `ARGO *`: something is not saved. SEL held + SAVE: this scene as saved,
+  again: as it was made. TOUCH, VOICES and the automatic after-touch are the player's, in no scene.
+- New values go at the end of `take_t`: an older bank then loads, the new ones as the scene was made. The record's magic
+  is new (0xA605): the older record is not read.
+- LEVEL and OPEN used to stay from the scene before (NIGHT FALL's 98 did); they are each scene's own now.
+- Checked: `argo_native.py` (memory_test: restart, failed save, shorter and damaged bank), fm1-emu with `--flash` over a restart.
+- Next: a STEPS page for the bass, drums and snare, with undo.
+
+## 2026-12-24: STEPS, CHORDS, scenes that play by themselves, HER SONG (branch argo-scene-memory)
+
+- `argo/loop.h`: PLAY goes round a scene's chords (`ch` in scenes.h, ours) on play_scene()'s sixteenths; HOLD is SEL + PLAY now.
+  `argo/edit.h`: STEPS and CHORDS pages (ARP), eight undos (SEL + REC), clear (SEL + ARP). `argo/MANUAL.md` has the panel.
+- `take_t` ends with `pat_t p`, the scene's lines and chords: 170 B a scene, the bank 2048 B, the record 176 B (magic 0xA606).
+  A bank from before (34 B a scene) loads. The audio plays `live`, a copy.
+- Scene 11 HER SONG and the sound HER VOICE (73): Rachel's Song's mood (a wordless voice, a glassy ripple). NIGHT FALL is two
+  clicks back from NIGHT RAIN now. TEARS and LAST FLIGHT are the rain farewell and the end credits.
+- Joakim asked for "the same backing as in the movie": the sounds, instruments and shape are ours to match; the film's chords and
+  tunes stay out of this public repo. A player can write any chords in on CHORDS, on their own unit.
+- Checked: argo_native.py (edit_test: every scene's loop, editing, undo, restart, 6000 random turns with the screen), all
+  scenes played by hand identical to a0173c2 with the same clock. NIGHT FALL is not editable.
+- LEAD CH (EDIT twice, SETUP): a MIDI channel whose every note is the lead's (`AT_LEAD` places, so the same note can be a chord's
+  too); the player's, not a scene's (`kept.lead_ch`, in the bits beside `automatic`: the record's size and magic are as they
+  were). Not channel 1 on an SMK-37: its outer keys come on it. Checked: `channel_test` in argo_native.c, once in fm1-emu.
+- 2026-12-24, "why is the lead not opening with AT": the automatic curve opened every MIDI note within 2 dB of a full lean, and
+  channel pressure or MPE never stopped it, so a lean was not heard. Now a channel that has sent any pressure (`feels`) gets no
+  curve; the first note after power-on still has it until its first pressure. The sounds differ much too: BLADE LEAD gains some
+  25 dB above 3 kHz, CS-1's BLADE BRASS 1 to 6: CS-1 has a fixed roll-off at 2.4 kHz that only our own sounds lift (`air`), so OPEN adds nothing to it.
+
+## The lean opens further (2026-12-25)
+- BLADE LEAD rests about ten semitones darker and quieter (`reach` 14; a sound with reach goes below CS-1's -6 dB); the full lean is as
+  it was fitted. The second voice comes with pressure: two equal ones beat, and a dark note went away at each beat.
+- OPEN (TOUCH_BRILL) now closes the low-pass at rest (up to 48 semitones) and opens it (up to 12), and lifts the tone roll-off. At 0
+  every CS-1 sound is still CS-1's sample for sample. `lead_open()` in argo.c: what each lead starts with.
+- Emulator, above 1.5 kHz, rest to lean: BLADE LEAD 11/9/15 dB before, 25/18/32 now (A4, D5, E4); VICTORY 4/3/5, now 18/10/21.
+- argo_emu.py's "beside" compares with `rest`: `top_off` caught the two voices at another moment of their beat.
+- SMOOTH (parameter 13, not saved; ARGO turns it on for the lead and the drone): two lags of four blocks on the hands' pressure, one on
+  BRILL and RESO. Off, every CS-1 sound is still exact. The cutoff's distance from a smooth line: 0.30 -> 0.04 semitones (a message
+  each 10 ms, a lean of 0.4 s), 35 ms later. The FM-1's own keys report 100 times a second.
+
+## The night behind the lead (2026-12-25)
+- argo/night.h: ARGO's own rain, thunder and glass; ORRERY's effects box only plays the wind now. Glass and its cascades go with SLIDES.
+- NIGHT RAIN's bands were fitted to the theme's own background (1:14 to 2:30): the deep bed +10 dB, strings darker (`dark` in scenes.h),
+  nothing over 6 kHz but the cymbal. RUMBLE is twice as loud for the same number. TEARS, LONG NIGHT, NIGHT FALL, HER SONG follow by ear of
+  the numbers only: we have no record of those.
+- NIGHT CITY (scene 12, `start` 2): the titles' order of things with our own chords: deep tones (night_breath, on the second core), strings, a bar's
+  surge, the hit, all of it. night.h's moves (peel, rise, swoop, cascade) are the shapes measured at 2:10, 2:58, 3:18 and 3:02.
+- The great drum (city_vast_t): two more players late and detuned left and right, a skin an octave under, two room taps (61, 83 ms) with feedback;
+  strings and bass duck up to 6 dB; city_round() on the drums' sum. The big hit's note is kept in 87..127 Hz (the record's is about 110).
+- LAST FLIGHT (`drive`): eighths on the root as the bass, dark (line_open 860), kettledrums tuned above it (kettle_hz), a roll and a cymbal each
+  round. Balanced so that bass and drums measure alike (-15.4 / -15.3 dB). No recording of End Titles measured yet.
+
+2026-12-25, VICTORY's first round: STAGE PIANO is sound 74 (ours, two layers, no pressure); `layer` names the CS-80
+sound FAT brings under the string machine (VICTORY: CS BRASS 2, one channel a note: SOFT BRASS, two, took the worst block to
+62 %); `drive` 2 has the line in QUIET too. The snare was -46 dB alone, now about -31. No recording of Titles was at hand.
+
+2026-12-25, LAST FLIGHT's backing after a listener's microphone recording of the credits (98 s, mono, nothing usable under 60 Hz; not
+in the repository, none of its notes used). Measured there: 113.1 BPM; a bass in sixteenths, 86 to 226 Hz, that climbs; a tick on
+every sixteenth, hardest on two and four; a one-bar roll each fourth bar, +5.6 dB at 250 to 800 Hz; long falls after some of the rolls.
+Ours: `drive` 1 has all four (tick_step, roll_step, city_tic_add's tick and roar); the roll is +1.4 dB there, the ticks softer.
+
+2026-12-25, a round through all scenes: VICTORY is now called CHARIOTS (same number). LONG MARCH, STAR FIELD, CONQUEST, QUIET SEA and TEARS
+begin QUIET and grow (5 to 12 dB); `drive` 3 with `bright` and `loud` is a figure that opens. Levels were set on each part alone:
+drums down, LONG MARCH's snare up from -38 to -26 dB, LONG NIGHT's bass under its strings. LONG MARCH leads with UNKNOWN MAN.
+PHASE STRINGS as STAR FIELD's layer took the worst block to 62 %: not used. NIGHT RAIN, NIGHT CITY, NIGHT FALL as they were.
+
+2026-12-25: first time on a real FM-1 (fm1-dock 98f7856, module crc 39a8bda3): runs, two cores, 0 overruns, worst 32 % with no busy scene played yet.
+
+## The mixer, PLAY-ALONG and songs (A0-09, 2026-12-27)
+
+Branch `claude/argo-integrated-playalong`, from 4727cbd. Panel: argo/MANUAL.md. STAGE (PR #27) is not in it and still stands alone.
+
+- **UPLOAD** (4727cbd): a piece, "ARG1", 178 bytes (argo/upload.h, tools/argo_piece.py). First received on a real SMK-37 on 2026-12-27.
+- **The fault that was there:** LAST FLIGHT has two basses and BASS moved neither right. BASS 0: line 0, held 0. 25: line 31594917, held
+  75744. 100: line 32076233, held 819639 (power): the line was on or off. Now SEQ and HELD each go 0, 1/16, 1.
+- **argo/mixer.h**: `take_t.mix`, six levels more; fades a block long, untouched at full, so that a scene is bit for bit what it was: 84 checksums
+  over 14 scenes, 75 s each, none differs. The master is before both effects, so tails ring out and the lead goes past it.
+- **argo/song.h** (audio, the file's description and check), **song_ui.h** (panel), **deck.h** (16 ringing partials, a sweep, a reed). Two slots: a file comes
+  into the one that does not play, is checked whole, and the audio changes over between blocks. The clock is in samples, the rest of
+  a sixteenth carried: two hours of a repeat at 57, 113 and 177 BPM end on the sample they should.
+- **Kept**: the song is behind the scenes in ARGO's bank: 2660 + up to 5400 of 8176 bytes. All nine of the SMK-37's banks are taken, so it could not
+  have one of its own. Banks and records from before load with the balance they had. An older ARGO refuses the new bank.
+- **A long private arrangement** (not in the repository; 717 sixteenths, 656 bass notes, 492 partials) is 4676 bytes: it fits, all events counted. Against its
+  Mac version, by eight bands and four sections, 2.3 dB apart on average; the bass is 5 to 8 dB heavier under 120 Hz in its first section, the
+  strings 3 to 4 dB darker over 2 kHz. Bells are single partials without the Mac's room; sweeps are drawn at one point each 46 ms or so.
+
+| Measured in fm1-emu, worst block | |
+| --- | --- |
+| HARBOUR, whole, three-note lead with after-touch (FM-1, 240 MHz) | 56.1 %, second core 47.8 % |
+| the private one, its lead section round and round, the same lead (SMK-37, 360 MHz; timing build) | 37.4 %, second core 18.0 % |
+| overruns, all runs | 0 |
+
+Code 113796 B, module RAM 140988 B of 272 KiB, RAM code 13052 of 16324 B, the file 129984 B: 17.2 KB more than the ARGO before it, so look for room in
+the unit's flash before deleting the old one. By what ORRERY and ARGO took on hardware (1.3 to 1.5 times the 240 MHz figure), expect 73 to 84 %: an
+estimate. **Not on hardware yet**: none of the mixer, SONG or its transfer over USB.
+
+A review of the first version (ce19f80) found seven faults, each with a test now (argo_song.h's song_odd_test, argo_songs.py): the count was
+off the beat in a song or section that does not start on one, and bar numbers were not the music's; SEL + SAVE on a song not saved gave
+other levels, and emptied a piece not saved; a section that starts inside a held note of the line had no bass; STEPS and CHORDS stayed open in SONG;
+argo_piece.py dropped unknown names and cut texts; a song of 178 bytes was taken for a piece; a repeat looked back through the whole song
+in one block (what sounds at each section's start is now found once, when the song arrives).
+
+Checks: tests/integration/argo_native.py (argo_mix.h, argo_song.h; ASan and UBSan), argo_emu.py, argo_smk.py, argo_play_along.py, argo_song_emu.py (a transfer over MIDI, damaged
+ones, SAVE, a power cycle; FM-1 image, for the SMK-37 has no MIDI jack).
