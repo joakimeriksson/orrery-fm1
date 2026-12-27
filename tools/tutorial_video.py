@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """A tutorial film of ORRERY, played by a script in fm1-emu: the whole panel with its sound and a line of text under
 it. Three films: a 45-second upright one of scene 3 from its strings alone to its filter closing (--film short,
-with --view 3d), and two tutorials: a factory backing and then a backing written from the empty scene (--film backing), or an ambient
+with --view 3d; --wide lays it down, 1920x1080), and two tutorials: a factory backing and then a backing written from the empty scene (--film backing), or an ambient
 scene shaped and played over, with a dedication to the sound of 1976 (--film ambient). No record or artist is named
 in a film's text, as on the device.
 
@@ -25,9 +25,10 @@ ap.add_argument("--until", type=int, help="stop the film here (ms): a short take
 ap.add_argument("--film", choices=("backing", "ambient", "short"), default="backing",
                 help="backing: a factory backing, then one written from the empty scene; ambient: scene 3's background shaped and played over")
 ap.add_argument("--view", choices=("flat", "3d"), default="flat", help="the emulator's flat panel, or its 3D model of the FM-1")
+ap.add_argument("--wide", action="store_true", help="--film short lying down, 1920x1080: the same 45 seconds as an ordinary video")
 ap.add_argument("--emu", type=Path, default=Path.home() / "work" / "fm1-emu", help="an fm1-emu checkout (--view 3d: its web/panel3d.js and fm1.glb)")
 a = ap.parse_args()
-a.out = a.out or ROOT / "build" / "tutorial" / (("orrery-short" if a.film == "short" else "orrery-tutorial" + ("-ambient" if a.film == "ambient" else "") + ("-3d" if a.view == "3d" else "")) + ".mp4")
+a.out = a.out or ROOT / "build" / "tutorial" / (("orrery-short" + ("-wide" if a.wide else "") if a.film == "short" else "orrery-tutorial" + ("-ambient" if a.film == "ambient" else "") + ("-3d" if a.view == "3d" else "")) + ".mp4")
 harbor = a.harbor.resolve()
 sys.path.insert(0, str(harbor / "tools"))
 import hbmod  # noqa: E402
@@ -217,7 +218,9 @@ else:
     press(130200, PLAY)
     TOTAL = a.until or 134500
 
-if a.film != "short": START = 0
+if a.film != "short":
+    if a.wide: raise SystemExit("--wide is --film short lying down")
+    START = 0
 ev = sorted(e for e in ev if e[0] < TOTAL)
 keys = ",".join(f"{ms}:{what}" for ms, what in ev)
 
@@ -226,8 +229,8 @@ def stamp(s): return f"{int(s // 3600)}:{int(s // 60 % 60):02d}:{s % 60:05.2f}"
 
 
 a.out.parent.mkdir(parents=True, exist_ok=True)
-SIZE = (1080, 1920) if a.film == "short" else (1280, 960) if a.view == "flat" else (1920, 1380)   # the picture with the text's band under it
-PANEL_Y = 560 if a.film == "short" else 0                       # where the panel sits in it
+SIZE = (1920, 1080) if a.wide else (1080, 1920) if a.film == "short" else (1280, 960) if a.view == "flat" else (1920, 1380)   # the picture with the text's band under it
+PANEL_W, PANEL_X, PANEL_Y = (1340, 290, 128) if a.wide else (SIZE[0], 0, 560 if a.film == "short" else 0)   # the panel in it: how wide, and where
 BACK = ("#101114", "#101114") if a.film == "short" else ("#2a2c30", "#0b0b0d")
 
 
@@ -236,7 +239,14 @@ def subtitles(wd):
     big = SIZE[0] / 1280
     head = "Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV\n"
     said = [(s_, e, line) for s_, e, line in text if s_ * 1000 < TOTAL - START]
-    if a.film == "short":
+    if a.wide:                                                  # the name and its line over the panel, the text under it
+        end = (TOTAL - START) / 1000
+        styles = ("Style: name,Helvetica Neue,84,&H003C96FF,&H00000000,&H00000000,1,1,0,0,7,70,70,34\n"
+                  "Style: under,Helvetica Neue,40,&H0082CDEB,&H00000000,&H00000000,0,1,0,0,9,70,70,62\n"
+                  "Style: line,Helvetica Neue,46,&H00FFFFFF,&H00000000,&H00000000,0,1,0,0,2,60,60,30\n")
+        events = (f"Dialogue: 0,{stamp(0)},{stamp(end)},name,ORRERY 2.0\n"
+                  f"Dialogue: 0,{stamp(0)},{stamp(end)},under,the sound of 1976, fifty years on\n")
+    elif a.film == "short":
         end = (TOTAL - START) / 1000
         styles = ("Style: name,Helvetica Neue,150,&H003C96FF,&H00000000,&H00000000,1,1,0,0,8,40,40,170\n"
                   "Style: under,Helvetica Neue,52,&H0082CDEB,&H00000000,&H00000000,0,1,0,0,8,40,40,350\n"
@@ -360,7 +370,7 @@ def model(wd, silent):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     ass = subtitles(wd)
     enc_p = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", "31.25", "-i", "-",
-                              "-vf", f"fps=30,scale={SIZE[0]}:-2,pad={SIZE[0]}:{SIZE[1]}:0:{PANEL_Y}:color={BACK[1] if PANEL_Y else 'black'},subtitles={ass.name}", "-c:v", "libx264",
+                              "-vf", f"fps=30,scale={PANEL_W}:-2,pad={SIZE[0]}:{SIZE[1]}:{PANEL_X}:{PANEL_Y}:color={BACK[1] if PANEL_Y else 'black'},subtitles={ass.name}", "-c:v", "libx264",
                               "-pix_fmt", "yuv420p", "-crf", "20", str(silent)], cwd=wd, stdin=subprocess.PIPE)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True, args=["--use-angle=metal", "--enable-webgl", "--ignore-gpu-blocklist"])
