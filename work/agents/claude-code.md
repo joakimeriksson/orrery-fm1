@@ -901,3 +901,8 @@ six largest main-loop functions, -Os on band.c and song.c: ORRERY 275,600 B. Nex
 - Later 2026-12-23: M5-02, M5-03 (decision 014: backup via fm1-dock's bank-get/bank-put + tools/project.py) and
   M5-04 (tests/integration/storage_faults.py) accepted. M5 complete. Open for the owner: M6-01 scope (decision 004),
   M5-03 option B, the two decision-007 questions, committing. M4-06 needs flash the emulator image lacks (~2.4 KiB).
+- 2026-12-23, after PR #22 (merged 0770d72): M4-07 added to the tracker at the owner's request (STUDIO on the SMK-37),
+  built on branch smk-studio in this worktree, submitted for review. Decision 015, evidence smk37-studio.md,
+  tests/integration/smk_emu.py (needs the SMK-37 package: `./build.sh --board smk37 --only --modules ORRERY/module`
+  in an fm1-dock checkout; fm1-dock main has the pad lights, exported to a scratch folder with git archive since
+  fm1-harbor-c1 is another branch). The FM-1 emulator image now has 888 B before HX: M4-06 needs room first.

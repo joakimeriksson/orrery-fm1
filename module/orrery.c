@@ -2759,7 +2759,9 @@ static void algo(int32_t d)                     /* ALGORITHM on the page */
  * stops the band and sends the setup again: PERFORM is as it was. */
 _Static_assert(ST_BTN_REC == HB_BTN_REC && ST_BTN_HOME == HB_BTN_HOME && ST_BTN_OCT_DOWN == HB_BTN_OCT_DOWN &&
                ST_ENC_SELECT == HB_ENC_SELECT && ST_ENC_ALGORITHM == HB_ENC_ALGORITHM && ST_ENC_KNOB1 == HB_ENC_KNOB1 &&
-               ST_ENC_KNOB4 == HB_ENC_KNOB4 && ST_ENC_PRESETS == HB_ENC_PRESETS && ST_LED_KEY(0) == HB_LED_KEY(0),
+               ST_ENC_KNOB4 == HB_ENC_KNOB4 && ST_ENC_PRESETS == HB_ENC_PRESETS && ST_LED_KEY(0) == HB_LED_KEY(0) &&
+               ST_BTN_KNOB_BANK == HB_BTN_KNOB_BANK && ST_BTN_FADER_BANK == HB_BTN_FADER_BANK && ST_BTN_LEFT == HB_BTN_LEFT &&
+               ST_BTN_RIGHT == HB_BTN_RIGHT && ST_LED_XBTN(14) == HB_LED_XBTN(14),
                "the studio numbers the panel as the dock does");
 #define STUDIO_HOME_MS 1200u                     /* a short HOME (the host's list opens at 1.5 s) */
 static const md_instrument_desc_t *const studio_items[] = {&MD_ARP2600, &MD_SYNTHEX, &MD_HARMONIC, &MD_EMINENT, &MD_ENSEMBLE,
@@ -2861,7 +2863,13 @@ static void studio_wait(void)
         }
         if (!status) status = md_edit_adopt(&studio_ed);
         if (status) { H->log_u32("orrery: studio: the project of what plays is refused", (uint32_t)status); studio_mode = STU_OFF; drawn_page = ~0u; return; }
-        st_config_t c = {&studio_host, &S, &studio_ed, &studio_rec, &studio_env, studio_choices, studio_slots, smk, &studio_budget};
+#ifdef HB_LED_PAD
+        _Static_assert(ST_LED_PAD(7) == HB_LED_PAD(7), "the pads numbered as the dock does");
+        uint8_t lamps = smk ? 3u : 0u;               /* an SMK-37: its own buttons' lamps and the top-row pads' */
+#else
+        uint8_t lamps = smk ? 1u : 0u;
+#endif
+        st_config_t c = {&studio_host, &S, &studio_ed, &studio_rec, &studio_env, studio_choices, studio_slots, smk, &studio_budget, lamps};
         memset(&studio_rec, 0, sizeof studio_rec);
         studio_rec.chord_gate_max = 100;                       /* a recorded chord ends where the next begins */
         st_init(&studio, &c);
@@ -2870,6 +2878,7 @@ static void studio_wait(void)
     }
     st_enter(&studio);
     studio_mode = STU_ON;
+    H->log("orrery: STUDIO open");
 }
 /* Leaving: the band stopped, then the session brought back to studio_entry in steps the main loop runs (the
  * command ring takes a few dozen a frame): a capture of now; an instrument STUDIO bound in place of the track's gets
@@ -2953,7 +2962,7 @@ static int studio_ui(uint32_t ev, int32_t arg)  /* 1: STUDIO took the event */
     if (studio_mode == STU_ON) {
         uint32_t k = kind == HB_EV_BTN_DOWN ? ST_EV_BTN_DOWN : kind == HB_EV_BTN_UP ? ST_EV_BTN_UP : kind == HB_EV_ENC ? ST_EV_ENC :
                      kind == HB_EV_KEY_DOWN ? ST_EV_KEY_DOWN : kind == HB_EV_KEY_UP ? ST_EV_KEY_UP : 0u;
-        if ((k == ST_EV_BTN_DOWN || k == ST_EV_BTN_UP) && id > HB_BTN_REC) return 1;   /* (an SMK-37's own buttons) */
+        if ((k == ST_EV_BTN_DOWN || k == ST_EV_BTN_UP) && id > HB_BTN_RIGHT) return 1;
         if (k && st_ui(&studio, k, id, arg)) studio_leave();
         return 1;
     }
@@ -3144,13 +3153,13 @@ MD_COLD static void midi(uint32_t st, uint32_t d1, uint32_t d2)
     uint32_t ch = st & 15u;
     md_source_id_t source = (md_source_id_t)(MD_SOURCE_MIDI_BASE + ch);
     d1 &= 127u;
-    if (studio_mode) {                           /* STUDIO: notes play its live track (pad 43: PLAY); the rest waits */
-        uint32_t on = (st & 0xF0u) == 0x90u && d2, off = (st & 0xF0u) == 0x80u || ((st & 0xF0u) == 0x90u && !d2);
-        if (studio_mode != STU_ON || !(on || off)) return;
-        if (ch == 9u && d1 >= 36u && d1 <= 51u) {
-            if (d1 == 43u && on) { (void)st_ui(&studio, ST_EV_BTN_DOWN, ST_BTN_PLAY, 0); (void)st_ui(&studio, ST_EV_BTN_UP, ST_BTN_PLAY, 0); }
-            return;
-        }
+    if (studio_mode) {                           /* STUDIO: notes play its live track, an SMK-37's pads and faders
+                                                  * are its (studio.h); the rest waits */
+        uint32_t type = st & 0xF0u, on = type == 0x90u && d2, off = type == 0x80u || (type == 0x90u && !d2);
+        if (studio_mode != STU_ON) return;
+        if (type == 0xB0u && d1 >= 70u && d1 <= 73u) { st_fader(&studio, d1 - 70u, d2); return; }
+        if (!(on || off)) return;
+        if (ch == 9u && d1 >= 36u && d1 <= 51u) { st_pad(&studio, d1 - 36u, on ? (uint8_t)d2 : 0u); return; }
         st_midi_note(&studio, (uint8_t)d1, on ? (uint8_t)d2 : 0u);
         return;
     }

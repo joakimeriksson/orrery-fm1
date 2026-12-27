@@ -349,6 +349,16 @@ Twenty sounds a part for the lead and bass (SOFT LEAD, the ten factory patches, 
 
 Acceptance: Every sound loads, plays and is measured inside the audio budget; no player-visible name is an artist or record title; every editable parameter has a documented panel path; edits while playing never click or strand notes; undo restores the exact sound; a project round trip preserves an edited sound byte for byte.
 
+### M4-07 — STUDIO on the SMK-37
+
+Suggested lane: A. Depends on: M4-05, M5-02. Resources: panel, ui-tests, module-integration, smk37-studio.
+
+Paths: `module/studio.*`, `module/orrery.c`, `tests/native/studio_test.c`, `tests/integration/smk_emu.py`, `MANUAL.md`.
+
+STUDIO uses what an SMK-37 has beyond an FM-1. The sixteen pads are the steps on STEPS and the sections on SONG; on the other pages the bottom row mutes the five tracks, brings everyone back, undoes and plays, and the top row launches the edited track's four patterns, solos it, moves to the track before or after and opens its steps; in step entry or a pass the pads and faders wait. The top row's lights show what the Dock can show (eight pads, two colours). The four faders are the levels of the strings, the bass, the drums and the effects box; `<` and `>` turn SELECT one step; KNOB BANK opens LIVE and goes back. An SMK-37 case in the emulator check boots the SMK-37 package with ORRERY.
+
+Acceptance: every SMK-37 control has a documented STUDIO meaning; native tests drive each; the SMK-37 package with ORRERY boots in fm1-emu, opens STUDIO with PATCH, writes steps from the pads, sets a level from a fader and plays with no overruns; the FM-1's checks still pass; nothing is claimed for the real keyboard until it is tried.
+
 ### M5-01 — Implement the exact project codec
 
 Suggested lane: A. Depends on: M4-01, M3-03, M2-04, M4-03, M4-04. Resources: project-codec.

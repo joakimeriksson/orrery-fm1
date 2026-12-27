@@ -31,6 +31,13 @@
  *   SAVE               the project into ORRERY's bank (stopped; running: STOP TO SAVE, saved once it stops); SEL held +
  *                      SAVE: the saved project back (stopped; unsaved changes: SEL + SAVE again). A * by the tempo:
  *                      changed since it was made, saved or loaded
+ * An SMK-37 (M4-07; MANUAL.md, STUDIO on an SMK-37): its sixteen pads (st_pad) are the steps on STEPS (bottom row 1..8,
+ * top row 9..16 of the sixteen shown) and the sections on SONG; elsewhere pads 1..5 mute the five tracks, 6 everyone
+ * back, 7 undo, 8 PLAY, 9..12 the edited track's patterns A..D from the next bar line, 13 its solo, 14 / 15 the track
+ * before / after, 16 its steps. In step entry or a pass the pads and faders wait (the keys are its notes, and an edit
+ * would join its undo). The Dock lights the top row only: the steps, sections or patterns there. Its four faders
+ * (st_fader) are the levels of the strings, the bass, the drums and the effects box, as in PERFORM, a move one undo
+ * (a fader still for 0.6 s, or another fader: a new move); < and > turn SELECT a step; KNOB BANK opens LIVE and back.
  * A key's release goes to what its press did (a note, a step, a modifier), whatever changed in between. */
 
 /* The host as the studio uses it (the module passes the dock's functions), and the panel's controls, numbered as
@@ -46,9 +53,13 @@ typedef struct {
 enum { ST_EV_BTN_DOWN = 1, ST_EV_BTN_UP, ST_EV_ENC, ST_EV_KEY_DOWN, ST_EV_KEY_UP };
 enum { ST_BTN_OCT_DOWN = 0, ST_BTN_OCT_UP = 1, ST_BTN_FX = 2, ST_BTN_SEL = 3, ST_BTN_ENV = 4, ST_BTN_LFO = 5,
        ST_BTN_EDIT = 6, ST_BTN_GLO = 7, ST_BTN_HOME = 8, ST_BTN_SAVE = 9, ST_BTN_ARP = 10, ST_BTN_SEQ = 11,
-       ST_BTN_PLAY = 12, ST_BTN_REC = 13 };
+       ST_BTN_PLAY = 12, ST_BTN_REC = 13, ST_BTN_KNOB_BANK = 14, ST_BTN_FADER_BANK = 15, ST_BTN_LEFT = 16,
+       ST_BTN_RIGHT = 17 };   /* 14..17: an SMK-37's own */
 enum { ST_ENC_SELECT = 0, ST_ENC_ALGORITHM = 1, ST_ENC_KNOB1 = 2, ST_ENC_KNOB2, ST_ENC_KNOB3, ST_ENC_KNOB4, ST_ENC_PRESETS = 6 };
 #define ST_LED_KEY(k) (14u + (k))
+#define ST_LED_XBTN(id) (0x80u | (id))   /* an SMK-37's own buttons' lamps */
+#define ST_LED_PAD(p) (0xA0u + (p))      /* an SMK-37's top-row pads, 0..7 (pads 9..16): 0 idle, 1 amber, 2 blue */
+#define ST_PADS 16u
 
 enum { ST_SOUND, ST_STEPS, ST_LIVE, ST_SONG, ST_MIX, ST_INSERTS, ST_RETURNS, ST_MASTER, ST_PAGES };
 enum { ST_ROW_NOTE, ST_ROW_CHORD, ST_ROW_FLAGS, ST_ROW_LOCK, ST_ROW_PATTERN, ST_ROW_EDIT, ST_ROW_REC, ST_STEP_ROWS };
@@ -76,6 +87,7 @@ typedef struct {
     uint8_t lcd_idle_running;               /* an SMK-37: no painting while the band plays (its host loop waits on the
                                              * LCD's transfers with the input), the screen again when it stops */
     struct st_budget *budget;               /* the audio budget its edits and live keys keep to (NULL: none) */
+    uint8_t smk;                            /* an SMK-37: 1 its own buttons' lamps, 3 the top-row pads' lights too */
 } st_config_t;
 
 /* The audio budget (work/evidence/audio-budget.md, its supported set; decision 011): STUDIO reaches nothing the
@@ -124,6 +136,7 @@ typedef struct {
     st_item_t item[ST_ITEMS], shown[ST_ITEMS];
     uint32_t items, shown_items, cleared;
     uint8_t led_sent[64];
+    uint8_t pad_sent[8], xbtn_sent[4];      /* an SMK-37's top-row pads and own buttons, as sent */
 } st_t;
 
 /* The sounds the module last gave each processor whole (staged, or encoded before audio started): a payload whose
@@ -151,6 +164,9 @@ void st_enter(st_t *st);                    /* shown again: everything repainted
 int st_ui(st_t *st, uint32_t kind, uint32_t id, int32_t arg);
 /* MAIN: a note from MIDI (channel ignored): the live track plays it, and step entry takes it */
 void st_midi_note(st_t *st, uint8_t key, uint8_t velocity);
+/* MAIN. An SMK-37's pad 0..15 (notes 36..51 on channel 10; velocity 0: its release) and fader 0..3 (CC 70..73, 0..127) */
+void st_pad(st_t *st, uint32_t pad, uint8_t velocity);
+void st_fader(st_t *st, uint32_t fader, uint32_t value);
 /* MAIN: the main loop's turn: the pump, the clock, the hold of SEL, the screen and the lights */
 void st_draw(st_t *st, uint32_t full);
 /* MAIN: leaving: live notes off, step entry and recording stopped */
