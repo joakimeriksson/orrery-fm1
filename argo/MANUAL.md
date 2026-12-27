@@ -18,7 +18,7 @@ A CS-80 to lead with, over a backing that follows your chords or plays its own.
 | **SAVE** | stores all scenes. `ARGO *`: something is not stored |
 | **SEL** + **SAVE** | this scene as you saved it; again: as it was made |
 
-Pages: **EDIT** PLAY (again: SETUP), **LFO** TOUCH (again: automatic after-touch), **FX** ROOM, **ENV** BACK, **GLO** SKY, **SEL** CITY,
+Pages: **EDIT** PLAY (again: PATCH, SETUP), **LFO** TOUCH (again: automatic after-touch), **FX** ROOM, **ENV** BACK, **GLO** SKY, **SEL** CITY,
 **ARP** BEAT, STEPS, CHORDS (in SONG: BEAT, SONG). The mixer: **FADER BANK** on the SMK-37, **GLO** past SKY on the FM-1.
 
 ## How far a lean opens the lead (LFO: TOUCH)
@@ -63,7 +63,56 @@ The kettledrum is several players in a stone room: the strings and the bass give
 everything surges, and after some 47 seconds the big hit lands. Then the whole keyboard is yours, on top of the night. SEQ goes on to the
 next part when you want it instead. REC is the big hit, at any time.
 
-## Two keyboards (EDIT twice: SETUP)
+## PATCH (EDIT twice): the CS-80's whole panel
+
+Every scene has four CS-80 sounds, and each can be turned into one of your own: **LEAD**, **SEQ** (the sequenced bass), **HELD** (the held bass)
+and **STR** (the CS-80's strings). ARGO starts on PLAY, so one press of EDIT (**PARA** on the SMK-37) opens the page.
+
+| Control | SMK-37 | |
+| --- | --- | --- |
+| **ALGORITHM** | K3 | the part |
+| **PRESETS** | K4 | the sound it starts from |
+| **SELECT** | K2 | the row: the marks under the picture |
+| **KNOB1 to 4** | K5 to K8 | the row's four values |
+| | **<** **>** | the same row of the other layer, I or II |
+| **REC** | SEQ REC | the sound as it was when you opened the page; again: yours |
+| **SEL** + **REC** | SCALE + SEQ REC | undo, up to eight steps |
+| **SEL** + **ARP** | SCALE + ARP | the sound as it was made |
+
+The keys play the part you are editing; off the page they are the lead again. `*` after the name: it is changed. The scene keeps
+the sounds and **SAVE** stores them; until then they are gone at power-off. Pick another sound for a part and it plays as it was made;
+go back to the first and your changes are there.
+
+| Rows | |
+| --- | --- |
+| I and II: OSC | FEET 16' to 2', WAVE (saw, pulse, both), WIDTH, PWM |
+| SOURCE | PWM SPD, NOISE, SINE (past the filters), LEVEL |
+| FILTERS | HP and LP, each with its resonance |
+| FILTER ENV, FILTER END | where the filter starts and peaks, attack, decay, release; VCF LEV: how much of the filtered sound |
+| LEVEL ENV | attack, decay, sustain, release |
+| TOUCH | brightness and level by velocity (VEL) and by after-touch (AT) |
+| LAYERS | MIX between I and II, DETUNE, BRILL, RESO |
+| OUTPUT | VOLUME, DRIFT, GLIDE, GLISS |
+| LFO, LFO + TOUCH | speed, shape, pitch, filter, tremolo; after-touch on its speed, vibrato and filter |
+| KEYBOARD | brightness and level of the low and the high keys |
+| RING MOD, RING, CHORUS | the ring modulator and its envelope; chorus, tremolo or flanger |
+| BODY | BODY, REACH, AIR (what a lean brings), BEND |
+| AUTO TOUCH | WAIT, RISE, TO, FALL: the automatic after-touch, where it is on |
+
+- The page says so when a part is not heard in the scene: NO BASS LINE HERE, NO HELD BASS HERE, or ENV: RAISE FAT (the CS-80's strings are the
+  layer FAT brings in under a string machine). The string machines themselves, GLASS SHIMMER among them, are as they were, on BACK.
+- BRILL, RESO, GLIDE, vibrato and BODY of the lead are the same values as on PLAY and TOUCH.
+- **FULL: NOT SAVED**: the edited sounds and a long song together are more than ARGO's space. Nothing was written: what you saved before is safe.
+  Put some sounds back (SEL + ARP), or send a shorter song.
+- An ARGO without PATCH reads your scenes from such a bank, but not the edited sounds, nor the song if both are there.
+
+### WAVE BASS
+
+One click past the last sound of the sequenced bass, here on SEQ or on STEPS KNOB3: ARGO STAGE's bright, plucked bass. Its one row is BRIGHT, LENGTH,
+SPREAD (the two copies' detuning) and PUNCH (the pitch falling into place). It opens fully in FULL. It always dies away by
+itself, so HOLD steps do not lengthen it: turn LENGTH up.
+
+## Two keyboards (EDIT, past PATCH: SETUP)
 
 **KNOB1 LEAD CH**: the MIDI channel that always plays the lead, on all of its keys, whatever SPLIT says. OFF (as it comes):
 every key goes by SPLIT. The bottom line shows the channel of the last MIDI key played, so play the keyboard and set that
@@ -112,6 +161,19 @@ A rehearsal, on the SMK-37:
 
 On the FM-1 the same are on **ARP** twice: PART, REPEAT, TEMPO, BACKING. TEMPO slows a song down to learn it.
 
+A song, or a piece for UPLOAD, can bring its own sounds, with the names and values of the PATCH page. WAVE BASS is chosen as any bass:
+
+    "bass": "WAVE BASS",
+    "patches": {
+      "lead":    {"I": {"FEET": "4'", "LP": 90}, "II": {"WAVE": "PULSE"}, "DETUNE": 6, "BRILL": -8},
+      "seq":     {"BRIGHT": 10, "PUNCH": 90},
+      "held":    {"I": {"NOISE": 9}, "CHORUS": "FLANGE"},
+      "strings": {"from": "CS STRING 1", "II": {"ATTACK": 80}}
+    }
+
+`I` and `II` are the layers. "from" is the sound to start from, for held and strings; lead and seq start from the song's own. `argo_piece.py` refuses a
+name or a value that does not exist. Songs from before play as they did; an ARGO without PATCH refuses one that has sounds.
+
 - ARGO keeps one song, of 5400 bytes at most. The next one takes its place. Until **SAVE** it is gone at power-off.
 - **SEL** + **SAVE** before the first SAVE brings a song, or a piece in UPLOAD, back as it came.
 - A file that breaks off or is damaged changes nothing: the song you have plays on.
@@ -125,7 +187,7 @@ Two bars of sixteenths, one bar on the screen. **SELECT** moves the cursor, the 
 | --- | --- |
 | KNOB1 LINE | BASS, DRUM or SNARE |
 | KNOB2 STEP | what is on the step. BASS: REST, HOLD (the note before goes on), ROOT, FIFTH, 7TH, OCT, 9TH, or NOTE 1 to 8, the chord's own notes from the lowest up. DRUM: HARD, SOFT, LOW (the fifth below), LOW S (soft), ROLL, BIG (the big beat). SNARE: HARD, SOFT, ROLL, CRASH, CR S |
-| KNOB3 SOUND | the bass line's sound |
+| KNOB3 SOUND | the bass line's sound; the last is WAVE, the WAVE BASS |
 | KNOB4 LEVEL | the line's level |
 | **REC** | the first sixteen keys are the steps: press one to write or clear it. **OCT** chooses the bar. Again: the keys play |
 

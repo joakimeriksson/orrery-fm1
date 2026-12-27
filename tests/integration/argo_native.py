@@ -14,7 +14,7 @@ ap.add_argument('--dock', type=Path, default=ROOT.parent / 'fm1-dock')
 dock = ap.parse_args().dock
 out = ROOT / 'build/argo_native'
 out.parent.mkdir(exist_ok=True)
-sources = ['tests/integration/argo_native.c', 'instruments/cs80.c', 'instruments/ensemble.c', 'instruments/electronic_fx.c',
+sources = ['tests/integration/argo_native.c', 'instruments/cs80.c', 'instruments/wave_bass.c', 'instruments/ensemble.c', 'instruments/electronic_fx.c',
            'engines/ens_engine.c', 'core/instrument.c', 'core/effect.c', 'effects/reverb.c', 'effects/echo.c']
 subprocess.run(['cc', '-std=c11', '-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
                 '-idirafter', dock / 'firmware/dock', '-I.', '-Iengines', '-Itests/integration', '-idirafter', 'module', *sources, '-o', out],

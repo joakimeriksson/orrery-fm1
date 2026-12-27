@@ -193,3 +193,29 @@ in one block (what sounds at each section's start is now found once, when the so
 
 Checks: tests/integration/argo_native.py (argo_mix.h, argo_song.h; ASan and UBSan), argo_emu.py, argo_smk.py, argo_play_along.py, argo_song_emu.py (a transfer over MIDI, damaged
 ones, SAVE, a power cycle; FM-1 image, for the SMK-37 has no MIDI jack).
+
+## PATCH and the wave bass (2026-12-27, branch claude/argo-patch-editor)
+
+- **argo/patch.h**: the table of fields (the panel, a song's names and the checks all come from it) and a sound's compact form: its base and what differs from it.
+  **patch_send.h**: a part's sound to its instrument: staged whole by the main loop, taken by `stage_take` between two blocks. **patch_ui.h**: the page, after
+  STUDIO's: rows on SELECT, compare on REC, undo. `md_cs80_sound_set` is the engine's one addition; sounds not edited are bit for bit as before.
+- **Kept** behind the song in the bank ("ACP1"), scene by scene; four parts with one edit each are 34 bytes. A song's own sounds stay in the song. If all does not fit in
+  8176 bytes, SAVE says so and writes nothing.
+- **instruments/wave_bass.c**: STAGE's bass (PR #27, d76c363). There its tables were placeholders; `tools/gen_wave_bass.py` makes the real ones from a list of partials and two
+  envelopes: nothing recorded, no notes, no equalizer. A table for each octave and reading between points: without them a high note had partials folded
+  back at -32 dB, now under -35 dB, the test's limit. K_LOW 120, so that new CS-80 sounds can still be added.
+  Against STAGE's own loop with its tables: 4.5 to 4.8 dB lower in every band to 8 kHz for keys 41 to 60 (its level, not its colour); STAGE also has noise over 16 kHz that is gone here.
+  In the scenes, instead of the bass they have: -1.5 to +1.0 dB (LONG MARCH, STAR FIELD, QUIET SEA, LAST FLIGHT); HER SONG's music box is 12.7 dB softer.
+- `take_ok`, `ui` and `init` are built for size (PATCH_FN): the compiler had unrolled `take_ok` to 12.5 KB.
+
+| Measured in fm1-emu, worst block | |
+| --- | --- |
+| HARBOUR, FM-1, 240 MHz | 56.1 %, second core 47.8 % (as before) |
+| the same with noise, sine, both waves, ring and flanger on all four parts | 65.3 %, second core 57.1 % |
+| editing under a held key, then LAST FLIGHT in FULL with the wave bass (SMK-37, 360 MHz) | 36.7 %, second core 31.5 % |
+| overruns, all runs | 0 |
+
+Module file 143956 B (14 KB more, 16 KB of it tables less what was saved), module RAM 158224 B of 272 KiB, RAM code 13332 of 16324 B. By the 1.3 to 1.5 of
+before, expect up to 98 % on hardware for that heaviest song: an estimate. **Not on hardware.**
+
+Checks: argo_native.py (argo_patch.h), tests/native/wave_bass_test.c, argo_patch_emu.py (SMK-37: the page, SAVE, a power cycle), and those above.

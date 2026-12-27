@@ -48,6 +48,7 @@ typedef struct {                        /* CS-1's patch_t, byte for byte */
     uint8_t rv_mix, rv_size, rv_damp, rv_shim, rv_shift, mix, vintage, dly_sync, lfo_sync, kb_bl, kb_bh, kb_ll, kb_lh;
     uint8_t dly_tape, ph_rate, ph_depth, ph_fb, ph_mix, unison, drive, eq_lo, eq_hi, drive_lv;
 } md_cs80_patch_t;
+typedef struct { md_cs80_patch_t patch; uint8_t body, reach; int16_t air; } md_cs80_sound_t;   /* a whole sound: the panel, BODY, and two that cs80_own.h explains */
 typedef struct { int32_t a1, a2, a3, k, key, s1, s2; } md_cs80_filter_t;   /* key: what the coefficients were made for */
 typedef struct {
     uint32_t phase, inc, width;
@@ -69,6 +70,7 @@ typedef struct {
 typedef struct {
     md_cs80_patch_t patch;
     uint8_t sound, level, automatic, voices, touch, touch_brill, body, reach, smooth, channel_pressure, ring_start, ring_stage;
+    int16_t air;
     uint32_t at, ages, noise, lfo_phase, pwm_phase[2], ring_phase, chorus_phase, chorus_w;
     int32_t brill_now, reso_now;        /* those two as they sound, 1/256 */
     int32_t bend256, ribbon256, ribbon_now, last256, lfo_random, ring_env, ring_inc, chorus_fb;
@@ -80,4 +82,8 @@ typedef struct {
 } md_cs80_state_t;
 extern const md_instrument_desc_t MD_CS80;
 const char *md_cs80_name(uint32_t sound);
+void md_cs80_sound(uint32_t sound, md_cs80_sound_t *to);        /* one of its sounds, to start from */
+/* A sound of the player's, in place of the picked one's panel until SOUND is set again: what sounds goes on in it. Audio
+ * context, between two renders. Every value is one CS-1's panel can have (feet 0..5, wave 0..2, LFO 0..5, chorus 0..3, reach 0..24, the rest 0..127). */
+void md_cs80_sound_set(md_cs80_state_t *s, const md_cs80_sound_t *from);
 #endif

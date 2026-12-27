@@ -37,6 +37,15 @@ def make(out):
     else:
         raise AssertionError("no song of a piece's size")
 
+    # sounds of its own, for each part; the same for a piece; and a song that leaves no room for the player's
+    own = {"lead": {"I": {"FEET": "4'", "LP": 90}, "II": {"WAVE": "PULSE"}, "PITCH": 12, "DETUNE": 6, "BRILL": -8}, "seq": {"BRIGHT": 10, "PUNCH": 90},
+           "held": {"I": {"NOISE": 9}, "CHORUS": "FLANGE", "GLISS": "ON"}, "strings": {"from": "CS STRING 1", "II": {"ATTACK": 80}, "AIR": 3}}
+    (out / "patched.argo").write_bytes(argo_piece.song(dict(harbour, bass="WAVE BASS", patches=own)))
+    sky = json.loads((ROOT / "argo/pieces/silver-sky.json").read_text())
+    (out / "patched-piece.argo").write_bytes(argo_piece.pack(dict(sky, patches={"seq": {"II": {"HP": 30}}, "strings": own["strings"]})))
+    room = argo_piece.SONG_MAX - len(argo_piece.song(harbour))
+    (out / "full.argo").write_bytes(argo_piece.song(dict(harbour, drums=harbour.get("drums", []) + [[170 + i % 100, 36, 40] for i in range((room - 1) // 4)])))
+
 
 def refusals():
     """Nothing that is written in a song may be left out without a word."""
@@ -53,7 +62,10 @@ def refusals():
              "a long section": put("sections", value=[["OPENINGS!", 0]]), "a mixer part's name": put("mix", "BELL", value=80),
              "a track's name": put("tracks", "drums", value=["back"]), "a shape's name": put("shape", "bass", value=1),
              "a table's name": put("chrods", value=[]), "a level's name": put("levels", "strings", value=1),
-             "a loudness over 1": put("bells", value=[[4, [[74, 1.5, .1, 70]]]]), "six keys": put("chords", value=[[4, [40, 45, 50, 55, 60, 65]]])}
+             "a loudness over 1": put("bells", value=[[4, [[74, 1.5, .1, 70]]]]), "six keys": put("chords", value=[[4, [40, 45, 50, 55, 60, 65]]]),
+             **{f"patches {i}": put("patches", value=p) for i, p in enumerate((
+                 {"bass": {}}, {"lead": {"LPF": 3}}, {"lead": {"LP": 3}}, {"lead": {"I": {"BRILL": 3}}}, {"lead": {"I": {"LP": 128}}}, {"lead": {"DETUNE": 64}},
+                 {"lead": {"I": {"WAVE": 1}}}, {"lead": {"from": "BRASS 1"}}, {"strings": {"I": {"LP": 4}}}, {"seq": {"BRIGHT": 3}}))}}
     missed = []
     for what, d in wrong.items():
         try:

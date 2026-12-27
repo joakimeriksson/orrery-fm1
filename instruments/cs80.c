@@ -56,21 +56,30 @@ const char *md_cs80_name(uint32_t sound){return sound<MD_CS80_SOUNDS ? NAMES[sou
 /* TONE at CS-1's 100: the fixed roll-off, 2.4 kHz. Ours may lift it, and so does OPEN: it would hide what opens */
 static void tone_set(md_cs80_state_t *s)
 {
-    int32_t air=s->sound<MD_CS80_CS1_SOUNDS ? 0 : CS80_OWN[s->sound-MD_CS80_CS1_SOUNDS].air,lift=(int32_t)s->touch_brill*200/127;
+    int32_t air=s->air,lift=(int32_t)s->touch_brill*200/127;
     svf_t c;
     svf_coef(&c,135*16-600+(air>lift ? air : lift),4551);
     s->tone.a1=c.a1;s->tone.a2=c.a2;s->tone.a3=c.a3;s->tone.k=c.k;
 }
+void md_cs80_sound(uint32_t sound,md_cs80_sound_t *to)
+{
+    if(sound>=MD_CS80_SOUNDS)sound=0;
+    if(sound>=MD_CS80_CS1_SOUNDS){*to=CS80_OWN[sound-MD_CS80_CS1_SOUNDS];return;}
+    memcpy(&to->patch,CS80_SOUNDS[sound],sizeof to->patch);
+    to->body=to->reach=0;to->air=0;
+}
+void md_cs80_sound_set(md_cs80_state_t *s,const md_cs80_sound_t *from)
+{
+    s->patch=from->patch;s->body=from->body;s->reach=from->reach;s->air=from->air;
+    tone_set(s);
+}
 static void sound_load(md_cs80_state_t *s,uint32_t sound)
 {
-    const cs80_own_t *own=sound<MD_CS80_CS1_SOUNDS ? 0 : &CS80_OWN[sound-MD_CS80_CS1_SOUNDS];
-    if(own)s->patch=own->patch;
-    else memcpy(&s->patch,CS80_SOUNDS[sound],sizeof s->patch);
-    s->body=own ? own->body : 0;
-    s->reach=own ? own->reach : 0;
+    md_cs80_sound_t t;
+    md_cs80_sound(sound,&t);
     s->sound=(uint8_t)sound;
-    s->brill_now=s->patch.brill*256;s->reso_now=s->patch.reso*256;
-    tone_set(s);
+    s->brill_now=t.patch.brill*256;s->reso_now=t.patch.reso*256;
+    md_cs80_sound_set(s,&t);
 }
 static void voices_set(md_cs80_state_t *s,uint32_t n)
 {
@@ -144,8 +153,9 @@ static void reset(void *state)                   /* silence; the controls stay *
     md_cs80_patch_t patch=s->patch;
     uint8_t sound=s->sound,level=s->level,automatic=s->automatic,voices=s->voices,touch=s->touch,brill=s->touch_brill,body=s->body,reach=s->reach,smooth=s->smooth;
     md_cs80_filter_t tone=s->tone;
+    int16_t air=s->air;
     memset(z,0,sizeof *z);
-    s->patch=patch;s->sound=sound;s->level=level;s->automatic=automatic;s->voices=voices;s->touch=touch;s->touch_brill=brill;s->body=body;s->reach=reach;s->smooth=smooth;
+    s->patch=patch;s->sound=sound;s->level=level;s->automatic=automatic;s->voices=voices;s->touch=touch;s->touch_brill=brill;s->body=body;s->reach=reach;s->smooth=smooth;s->air=air;
     s->brill_now=patch.brill*256;s->reso_now=patch.reso*256;
     s->tone=tone;s->tone.s1=s->tone.s2=0;
     s->noise=0x12345678u;s->last256=60*256;

@@ -10,9 +10,8 @@
 #ifndef CS80_OWN_H
 #define CS80_OWN_H
 #include "cs80.h"
-typedef struct { md_cs80_patch_t patch; uint8_t body, reach; int16_t air; } cs80_own_t;
 #define CS80_OWN_NAME_LIST "BLADE LEAD","CS BRASS 2","CS BRASS 3","CS STRING 1","HER VOICE","STAGE PIANO",
-static const cs80_own_t CS80_OWN[MD_CS80_OWN_SOUNDS]={
+static const md_cs80_sound_t CS80_OWN[MD_CS80_OWN_SOUNDS]={
     /* BLADE LEAD: BRASS 2's attack and keyboard, twice and a few cents apart, dark under a resting finger. A full lean
      * opens it to a nearly bare sawtooth, as the lead of Blade Runner's main titles does where it was measured (its
      * harmonics at the open moments of the held notes; no note of it is here). The high-pass is held, so that the note

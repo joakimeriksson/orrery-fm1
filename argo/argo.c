@@ -20,6 +20,7 @@
 #include "instruments/ensemble.h"
 #include "instruments/electronic_fx.h"
 #include "effects/effects.h"
+#include "patch.h"
 #include "ribbon.h"
 #include "smk_ribbon.h"
 
@@ -39,6 +40,7 @@ static volatile uint32_t kit_reset;           /* discard old fills on scene chan
 
 static const hb_host_t *H;
 static md_cs80_state_t cs_state, back_state, drone_state, line_state;
+static md_wave_bass_state_t wave_state;
 static md_ensemble_state_t pad_state;
 static md_electronic_fx_state_t sky_state;
 static md_fx_reverb_t hall_state;
@@ -50,15 +52,15 @@ static volatile uint32_t ask_boom, ask_build, ask_slide;    /* counted up by the
 static volatile int32_t kept_rain, kept_thunder, rumble, boom_level, snare_level, slide_level, fat, low_echo, tempo = 80;
 static volatile uint32_t scene;
 static volatile uint8_t tones[8], tone_n;        /* the chord's notes from the lowest up, for a scene's line */
-static md_instrument_t cs, back, pad, drone, line, sky;
+static md_instrument_t cs, back, pad, drone, line, sky, wave;
 static md_effect_t hall, echo;
 
-enum { PG_PLAY, PG_TOUCH, PG_ROOM, PG_BACK, PG_SKY, PG_CITY, PG_BEAT, PG_STEPS, PG_CHORDS, PG_SETUP, PG_SONG, PG_MIX, PAGES };
+enum { PG_PLAY, PG_TOUCH, PG_ROOM, PG_BACK, PG_SKY, PG_CITY, PG_BEAT, PG_STEPS, PG_CHORDS, PG_SETUP, PG_SONG, PG_MIX, PG_PATCH, PAGES };
 #define EDITING (page == PG_STEPS || page == PG_CHORDS)
 enum { K_BACK, K_SOUND, K_FAT, K_DRONE, K_ECHO, K_TIME, K_HALL, K_LOW_ECHO, K_WIND, K_RAIN, K_THUNDER, K_COLOUR, K_RUMBLE,
        K_SLIDES, K_MOVE, K_TEMPO, K_DRUM, K_SNARE, K_SPLIT, K_SCENE, K_LOW, K_KEPT, K_CS = K_KEPT,
-       E_LINE, E_STEP, E_LEVEL, E_BEATS, E_COUNT, E_TOP, E_KEY, E_CH, E_NONE, S_PART, S_LOOP,
-       M_FIRST, M_LAST = M_FIRST + 5 };         /* M_: the mix's own levels (mixer.h) */   /* E_: the editing pages' (edit.h) */
+       E_LINE, E_STEP, E_LEVEL, E_BEATS, E_COUNT, E_TOP, E_KEY, E_CH, E_NONE, S_PART, S_LOOP, P_FIELD,
+       M_FIRST, M_LAST = M_FIRST + 5 };         /* M_: the mix's own levels (mixer.h) */   /* E_: the editing pages' (edit.h); P_: patch.h's */
 #include "scenes.h"
 static pat_t live;                               /* the scene's patterns and chords for the audio; each byte is good by itself */
 static volatile uint8_t has[LINES], big_beat;    /* a line with anything in it; the drum's has the big beat */
@@ -67,7 +69,7 @@ static volatile uint32_t loop_ask, loop_at, step_now;   /* PLAY: counted up; for
 /* ---- the notes there can be: a key's, a MIDI key's, PLAY's, one of LEAD CH's. A note's token is its place + 1 */
 enum { AT_KEYS = 0, AT_MIDI = 27, AT_PLAY = AT_MIDI + 128, AT_LEAD = AT_PLAY + 128, PLACES = AT_LEAD + 128,
        DRONE_TOKEN = PLACES + 1, LINE_TOKEN = PLACES + 2, OCTAVE_TOKEN = PLACES + 3, SKY_TOKEN = PLACES + 4 };
-enum { TO_CS = 1, TO_PAD = 2, TO_HALL = 4, TO_BACK = 8, TO_DRONE = 16, TO_SKY = 32, TO_ECHO = 64, TO_LINE = 128, TO_KIT = 256, TO_GLIDE = 512, TO_STRINGS = TO_PAD | TO_BACK };
+enum { TO_CS = 1, TO_PAD = 2, TO_HALL = 4, TO_BACK = 8, TO_DRONE = 16, TO_SKY = 32, TO_ECHO = 64, TO_LINE = 128, TO_KIT = 256, TO_GLIDE = 512, TO_WAVE = 1024, TO_STRINGS = TO_PAD | TO_BACK };
 typedef struct { md_event_t e; uint16_t to; } item_t;
 #define RING 128u
 static item_t ring[RING];
@@ -216,6 +218,8 @@ static void all_off(void)
 }
 
 /* ---- the audio interrupt */
+static uint32_t wave_now;                        /* the line's notes are the wave bass's, not its CS-80's */
+static md_instrument_t *line_inst(void) { return wave_now ? &wave : &line; }
 static void give(uint32_t to, const md_event_t *e)
 {
     if (e->kind == MD_EVENT_PARAM) {
@@ -234,7 +238,11 @@ static void give(uint32_t to, const md_event_t *e)
     if (to & TO_PAD) (void)md_instrument_event(&pad, e);
     if (to & TO_BACK) (void)md_instrument_event(&back, e);
     if (to & TO_DRONE) (void)md_instrument_event(&drone, e);
-    if (to & TO_LINE) (void)md_instrument_event(&line, e);
+    if (to & TO_LINE) {
+        if (e->kind != MD_EVENT_PARAM) (void)md_instrument_event(line_inst(), e);
+        else { (void)md_instrument_event(&line, e); if (e->data.param.id == MD_CS80_LEVEL) (void)md_instrument_event(&wave, e); }
+    }
+    if (to & TO_WAVE) (void)md_instrument_event(&wave, e);
     if (to & TO_SKY) (void)md_instrument_event(&sky, e);
     if (to & TO_ECHO) (void)md_effect_param(&echo, e->data.param.id, e->data.param.value);
     if (to & TO_HALL) (void)md_effect_param(&hall, e->data.param.id, e->data.param.value);
@@ -242,10 +250,31 @@ static void give(uint32_t to, const md_event_t *e)
 #include "night_fall.h"
 static uint32_t step, step_at, again;            /* play_scene()'s clock */
 #include "loop.h"
+static void stage_take(uint32_t *controls)       /* sounds the player has changed (patch_send.h), after everything else that came */
+{
+    static uint32_t took[PARTS];
+    md_cs80_state_t *const at[PARTS] = {&cs_state, &line_state, &drone_state, &back_state};
+    for (uint32_t p = 0; p < PARTS; p++) {
+        if (took[p] == stage_n[p]) continue;
+        took[p] = stage_n[p];
+        if (!stage_on[p]) continue;
+        md_cs80_sound_set(at[p], &staged[p]);
+        if (p != PART_LEAD) continue;
+        md_event_t e = {.kind = MD_EVENT_PARAM, .source = MD_SOURCE_PANEL};
+        e.data.param.id = MD_CS80_TOUCH_BRILL;
+        e.data.param.value = stage_open;
+        (void)md_instrument_event(&cs, &e);
+        *controls = 1;
+    }
+}
 static void take_events(void)
 {
     uint32_t i, controls = 0;
     static uint32_t reset_seen;
+    if (wave_now != wave_want) {                 /* the other instrument has the line from here: what the first was playing ends */
+        wave_now = wave_want;
+        md_instrument_reset(&line); md_instrument_reset(&wave);
+    }
     if (lost || reset_seen != kit_reset) {
         reset_seen = kit_reset;
         kit = (pad_kit_t){0};
@@ -254,7 +283,7 @@ static void take_events(void)
         lost = 0;
         nf_active = nf_phase = nf_index = nf_tick = 0;
         ring_r = ring_w;
-        md_instrument_reset(&cs); md_instrument_reset(&pad); md_instrument_reset(&back); md_instrument_reset(&drone); md_instrument_reset(&line);
+        md_instrument_reset(&cs); md_instrument_reset(&pad); md_instrument_reset(&back); md_instrument_reset(&drone); md_instrument_reset(&line); md_instrument_reset(&wave);
         return;
     }
     while (ring_r != ring_w) {
@@ -265,6 +294,7 @@ static void take_events(void)
         FENCE();
         ring_r++;
     }
+    stage_take(&controls);
     for (i = 0; i < sizeof moved / sizeof moved[0]; i++) {
         uint32_t m = moved[i];
         if (!m) continue;
@@ -275,7 +305,7 @@ static void take_events(void)
             give(TO_CS, &e);
         }
     }
-    if (controls) for (i = 1; i <= MD_CS80_RIBBON; i++) {
+    if (controls && !cs_away) for (i = 1; i <= MD_CS80_RIBBON; i++) {
         int32_t v;
         if (md_instrument_param_get(&cs, (md_param_id_t)i, &v) == MD_OK) shown[i] = i == MD_CS80_LEVEL ? glide_to[G_CS] : v;
     }
@@ -307,7 +337,7 @@ static uint32_t bell_inc(int32_t key) { return key < 36 ? 0 : (drum_hz(key) * 38
 static void line_off(void)
 {
     md_event_t e = {.kind = MD_EVENT_NOTE_OFF, .source = MD_SOURCE_PANEL, .token = LINE_TOKEN};
-    if (line_on) (void)md_instrument_event(&line, &e);
+    if (line_on) (void)md_instrument_event(line_inst(), &e);
     line_on = 0;
 }
 /* the kettledrums' notes; over a driving bass they keep above it, so that both are heard */
@@ -336,7 +366,7 @@ static void line_note(const scene_t *q, char l, uint32_t at)
         md_event_t e = {.kind = MD_EVENT_NOTE_ON, .source = MD_SOURCE_PANEL, .token = LINE_TOKEN};
         e.data.note.key = (uint8_t)key;
         e.data.note.velocity = at % 4u ? 78 : 100;
-        line_on = md_instrument_event(&line, &e) == MD_OK;
+        line_on = md_instrument_event(line_inst(), &e) == MD_OK;
     }
 }
 /* the parts, and how the strings and the line come and go: gains and filters in Q12, moved a little every block */
@@ -480,6 +510,8 @@ static void play_scene(uint32_t n)
 static int32_t yield = 4096;
 static int32_t str_full(void) { return ((str_gain + ((str_gain * surge) >> 12) * 3 / 2) * yield) >> 12; }
 static int32_t str_was[4], bass_was[4], line_was[4], str_from, line_from, duck_from, duck;
+/* a scene keeps its CS-80 bass dark by line_open; the wave bass has its own darkness, and is whole in FULL. A song says itself */
+static int32_t wave_open = 4096;
 static void under_draw(uint32_t n)               /* the strings, both kinds, and the bass: the second core's part */
 {
     md_clear32(under, 2u * n);
@@ -502,8 +534,8 @@ static void under_draw(uint32_t n)               /* the strings, both kinds, and
     MD_FAR(fade_bus)(bass, n, &f_bed);
     md_clear32(seq, 2u * n);
     if ((glide_to[G_LINE] || glide_at[G_LINE]) && (has[LOW] || scene == SONG)) {
-        md_instrument_render_add(&line, seq, n);
-        MD_FAR(shade)(seq, line_was, n, line_open, line_from, line_gain);
+        md_instrument_render_add(line_inst(), seq, n);
+        MD_FAR(shade)(seq, line_was, n, wave_now ? wave_open : line_open, line_from, line_gain);
         MD_FAR(fade_bus)(seq, n, &f_seq);
     }
     STOP(P_DRONE);
@@ -574,6 +606,7 @@ static void render(int32_t *out, uint32_t n)
     nf_render(n);
     str_from = str_full(); line_from = line_gain; duck_from = duck;
     play_scene(n);
+    wave_open = scene == SONG ? line_open : toward(wave_open, part == FULL ? 4096 : line_open, (int32_t)n / 16 + 1);
     {   /* the bass gives way under the big beat, up to 5 dB; all of it under a big stroke on the kettledrum, up to 6 */
         int32_t skin = city.vast.skin >> 9;
         yield = 4096 - (skin > 16384 ? 2048 : skin >> 3);
@@ -640,7 +673,7 @@ typedef struct { uint16_t own; uint8_t cs[MD_CS80_SETTINGS_BYTES], v[K_KEPT]; pa
  * lead_ch: the MIDI channel whose every note is the lead's, 1 to 16; 0 none, SPLIT parts them all */
 static struct { uint16_t magic; uint8_t octave, automatic : 1, lead_ch : 5, chosen : 1, voices, touch; take_t now; uint16_t song; } kept;   /* song: whose levels SONG's are (memory.h) */
 typedef struct { const char *name; uint8_t kind, id; int16_t lo, hi, step; } knob_t;
-static const char *const PAGE_NAME[PAGES] = {"PLAY", "TOUCH", "ROOM", "BACK", "SKY", "CITY", "BEAT", "STEPS", "CHORDS", "SETUP", "SONG", "MIX"};
+static const char *const PAGE_NAME[PAGES] = {"PLAY", "TOUCH", "ROOM", "BACK", "SKY", "CITY", "BEAT", "STEPS", "CHORDS", "SETUP", "SONG", "MIX", "PATCH"};
 static const knob_t KNOB[PAGES][4] = {
     {{"BRILL", K_CS, MD_CS80_BRILLIANCE, 0, 127, 2}, {"RESO", K_CS, MD_CS80_RESONANCE, 0, 127, 2},
      {"GLIDE", K_CS, MD_CS80_GLIDE, 0, 127, 2}, {"LEVEL", K_CS, MD_CS80_LEVEL, 0, 200, 4}},
@@ -662,7 +695,7 @@ static const knob_t KNOB[PAGES][4] = {
      {"TOP", E_TOP, 0, 0, 127, 1}, {"KEY", E_KEY, 0, 0, 127, 1}},
     {{"LEAD CH", E_CH, 0, 0, 16, 1}, {"", E_NONE, 0, 0, 1, 1}, {"", E_NONE, 0, 0, 1, 1}, {"", E_NONE, 0, 0, 1, 1}},
     {{"PART", S_PART, 0, 0, 60, 1}, {"REPEAT", S_LOOP, 0, 0, 1, 1}, {"TEMPO", K_TEMPO, 0, 40, 180, 1}, {"BACKING", M_FIRST + MIX_BAND, 0, 0, 150, 5}},
-    {{0}}};                                      /* MIX: FADER's row */
+    {{0}}, {{0}}};                               /* MIX: FADER's row; PATCH: patch_knob() */
 /* the rows, in mixer.h's order. A fader reaches from nothing to `hi` */
 static const char *const ROW_NAME[4] = {"MAIN", "KIT", "SKY", "FX"};
 static const knob_t FADER[CHANNELS] = {
@@ -676,12 +709,14 @@ static int32_t seen[MD_CS80_RIBBON + 1];
 static uint8_t meter_seen[MD_CS80_VOICES];
 
 static int32_t edit_get(uint32_t kind);
-static int32_t knob_get(const knob_t *k) { return k->kind == S_PART ? (int32_t)song_part : k->kind == S_LOOP ? (int32_t)song_loop : k->kind >= M_FIRST ? kept.now.mix[k->kind - M_FIRST] : k->kind > K_CS ? edit_get(k->kind) : k->kind == K_CS ? shown[k->id] : kept.now.v[k->kind]; }
+static int32_t patch_get(uint32_t id);
+static int32_t knob_get(const knob_t *k) { return k->kind == P_FIELD ? patch_get(k->id) : k->kind == S_PART ? (int32_t)song_part : k->kind == S_LOOP ? (int32_t)song_loop : k->kind >= M_FIRST ? kept.now.mix[k->kind - M_FIRST] : k->kind > K_CS ? edit_get(k->kind) : k->kind == K_CS ? shown[k->id] : kept.now.v[k->kind]; }
 static void touch(void) { dirty = 1; t_save = H->ms(); }
+static panel_t now_p;
 static const char *back_name(void)
 {
     uint32_t n = kept.now.v[K_SOUND];
-    return n < ENS_N_PRESETS ? ENS_PRESETS[n].name : CS_BACK[n - ENS_N_PRESETS];
+    return n < ENS_N_PRESETS ? ENS_PRESETS[n].name : now_p.pick[PART_STR] ? md_cs80_name(now_p.pick[PART_STR] - 1u) : CS_BACK[n - ENS_N_PRESETS];
 }
 static uint32_t cs_named(const char *name)
 {
@@ -692,6 +727,7 @@ static uint32_t cs_named(const char *name)
     }
     return 0;
 }
+#include "patch_send.h"
 /* the picked sound at its level; FAT brings the other kind under it: the CS-80's strings, or the string machine */
 static void strings_send(void)                   /* (under a hand: only the levels) */
 {
@@ -700,7 +736,7 @@ static void strings_send(void)                   /* (under a hand: only the leve
     if (mine && n == 6u) m *= 2;                 /* (its breathy choir is a good deal quieter than its strings) */
     if (!by_hand) param(TO_PAD, MD_ENSEMBLE_PRESET, mine ? (int32_t)n : 0);
     level_param(TO_PAD, MD_ENSEMBLE_LEVEL, m > 200 ? 200 : m);
-    if (!by_hand) param(TO_BACK, MD_CS80_SOUND, (int32_t)cs_named(mine ? SCENES[kept.now.v[K_SCENE]].layer ? SCENES[kept.now.v[K_SCENE]].layer : CS_BACK[0] : CS_BACK[n - ENS_N_PRESETS]));
+    if (!by_hand) { param(TO_BACK, MD_CS80_SOUND, (int32_t)part_sound(PART_STR)); part_send(PART_STR); }
     level_param(TO_BACK, MD_CS80_LEVEL, mine ? other : v);
     machine = (int32_t)mine;
     fat = kept.now.v[K_FAT];
@@ -745,10 +781,11 @@ static void kept_send(uint32_t k)                /* one of the kept values to wh
     case K_TEMPO: tempo = v; break;
     case K_LOW_ECHO: low_echo = v; break;
     case K_LOW: {
-        uint32_t held = SCENES[kept.now.v[K_SCENE]].held;
-        if (kept.now.v[K_SCENE] == SONG && songs[song_next].size) held = songs[song_next].f[25];
-        param(TO_DRONE, MD_CS80_SOUND, held ? (int32_t)held : v);
-        param(TO_LINE, MD_CS80_SOUND, v);
+        param(TO_DRONE, MD_CS80_SOUND, (int32_t)part_sound(PART_HELD));
+        part_send(PART_HELD);
+        wave_want = v == (int32_t)WAVE_BASS;
+        if (!wave_want) param(TO_LINE, MD_CS80_SOUND, v);
+        part_send(PART_SEQ);
         kept_send(K_DRONE);
         mix_send(MIX_SEQ);
         break;
@@ -809,6 +846,7 @@ static void cs_param(uint32_t id, int32_t v)
         kept.now.own |= (uint16_t)CS_BIT(id);
         kept.now.cs[id - 1] = (uint8_t)v;
         if (id == MD_CS80_SOUND) cs_param(MD_CS80_TOUCH_BRILL, (int32_t)lead_open((uint32_t)v));
+        if (id == MD_CS80_SOUND || audition) part_send(PART_LEAD);
     }
     touch();
 }
@@ -827,10 +865,11 @@ static uint32_t fader_caught;                    /* a bit a fader */
 #include "edit.h"
 #include "song_ui.h"
 #include "memory.h"
+#include "patch_ui.h"
 static void scene_load(uint32_t n)
 {
-    mine[kept.now.v[K_SCENE]] = kept.now;
-    kept.now = mine[n];
+    mine[kept.now.v[K_SCENE]] = kept.now; mine_p[kept.now.v[K_SCENE]] = now_p;
+    kept.now = mine[n]; now_p = mine_p[n];
     falling = 0;
     accompany = 0;
     if (n == NIGHT_FALL) { latch = 0; sustain_to(); }
@@ -842,6 +881,7 @@ static void scene_load(uint32_t n)
     muted = 0;
     fader_caught = 0;
     take_send();
+    patch_scene();
 }
 #include "upload.h"
 static uint8_t note_ch[128];                     /* the channel each MIDI note last came on */
@@ -875,6 +915,7 @@ static void lead_ch_to(int32_t v, int32_t way)
 static const knob_t *knob(uint32_t i)            /* the page's knob i */
 {
     if (page == PG_MIX) return &FADER[4u * row + i];
+    if (page == PG_PATCH) return patch_knob(i);
     /* one bass in the scene, and it is the line: BASS is its level, as it always was */
     if (page == PG_BACK && KNOB[page][i].kind == K_DRONE && !SCENES[kept.now.v[K_SCENE]].held && has[LOW]) return &FADER[C_SEQ];
     return &KNOB[page][i];
@@ -909,9 +950,11 @@ static void knob_turn(uint32_t i, int32_t clicks)
     if (k->kind == S_PART) { song_part_to(clicks); return; }
     if (k->kind == S_LOOP) { song_loop = clicks > 0; drawn = ~0u; return; }
     if (k->kind == E_CH) { lead_ch_to((int32_t)kept.lead_ch + clicks, clicks); return; }
+    if (k->kind == P_FIELD) { patch_turn(k, clicks); return; }
     if (k->kind > K_CS && k->kind < M_FIRST) { edit_turn(k, clicks); return; }
     int32_t v = knob_get(k) + clicks * k->step;
-    v = v < k->lo ? k->lo : v > k->hi ? k->hi : v;
+    v = k->kind == K_LOW ? low_turn(knob_get(k), clicks) : v < k->lo ? k->lo : v > k->hi ? k->hi : v;
+    if (k->kind == K_SOUND) now_p.pick[PART_STR] = 0;   /* (a pick of PATCH's goes: this is a new one) */
     fader_caught = 0;                            /* (what it moved may be a fader's) */
     if (k >= FADER && k < FADER + CHANNELS) { level_to(k, v); return; }
     if (k->kind == K_BACK || k->kind == K_FAT || k->kind == K_DRONE || k->kind >= M_FIRST || (k->kind == K_CS && k->id == MD_CS80_LEVEL)) { level_to(k, v); return; }
@@ -934,7 +977,7 @@ static void key(uint32_t k, uint32_t velocity)
     H->midi_send(0x90u, note, v);
     H->led(HB_LED_KEY(k), 1);
 }
-static void ui(uint32_t ev, int32_t arg)
+PATCH_FN static void ui(uint32_t ev, int32_t arg)
 {
     uint32_t id = HB_EV_ID(ev);
     (void)song_running();
@@ -981,14 +1024,16 @@ static void ui(uint32_t ev, int32_t arg)
             accompany ^= 1u;
         }
         else if (id == HB_BTN_SEQ && kept.now.v[K_SCENE] == SONG) song_loop ^= 1u;
+        else if (smk && (id == HB_BTN_LEFT || id == HB_BTN_RIGHT) && page == PG_PATCH) patch_layer();
         else if (smk && (id == HB_BTN_LEFT || id == HB_BTN_RIGHT)) { if (kept.now.v[K_SCENE] == SONG) song_part_to(id == HB_BTN_RIGHT ? 1 : -1); }
         else if (id == HB_BTN_SEQ) { part_ask = (part_ask + 1u) % 3u; part_hand = 1; }   /* the next part, on the bar */
-        else if (buttons >> HB_BTN_SEL & 1u && id == HB_BTN_ARP) { page = page_before; edit_clear(); }
-        else if (buttons >> HB_BTN_SEL & 1u && id == HB_BTN_REC) { page = page_before; edit_undo(); }
+        else if (buttons >> HB_BTN_SEL & 1u && id == HB_BTN_ARP) { page = page_before; if (page == PG_PATCH) patch_clear(); else edit_clear(); }
+        else if (buttons >> HB_BTN_SEL & 1u && id == HB_BTN_REC) { page = page_before; if (page == PG_PATCH) patch_undo(); else edit_undo(); }
         else if (id == HB_BTN_REC && EDITING) edit_rec();
+        else if (id == HB_BTN_REC && page == PG_PATCH) patch_compare();
         else if (id == HB_BTN_ARP && kept.now.v[K_SCENE] == SONG) page = page == PG_BEAT ? PG_SONG : PG_BEAT;
         else if (id == HB_BTN_ARP) { edit_end(); edit_page(); }
-        else if (id == HB_BTN_EDIT) page = page == PG_PLAY ? PG_SETUP : PG_PLAY;
+        else if (id == HB_BTN_EDIT) { page = page == PG_PLAY ? PG_PATCH : page == PG_PATCH ? PG_SETUP : PG_PLAY; if (page == PG_PATCH) patch_part_to(0); }
         else if (id == HB_BTN_LFO) { if (page == PG_TOUCH) cs_param(MD_CS80_AUTO, !shown[MD_CS80_AUTO]); page = PG_TOUCH; }   /* again: the automatic after-touch */
         else if (id == HB_BTN_FX) page = PG_ROOM;
         else if (id == HB_BTN_ENV) page = PG_BACK;
@@ -1012,6 +1057,9 @@ static void ui(uint32_t ev, int32_t arg)
         return;
     case HB_EV_ENC:
         if (id == HB_ENC_SELECT && EDITING) edit_cursor(arg);
+        else if (id == HB_ENC_SELECT && page == PG_PATCH) patch_row_to(arg);
+        else if (id == HB_ENC_ALGORITHM && page == PG_PATCH) patch_part_to(arg);
+        else if (id == HB_ENC_PRESETS && page == PG_PATCH) patch_pick(arg);
         else if (id == HB_ENC_SELECT) ribbon_turn(&ribbon, arg, H->ms());
         else if (id == HB_ENC_ALGORITHM) scene_load((uint32_t)((int32_t)(kept.now.v[K_SCENE] + SCENE_N * 64u) + arg) % SCENE_N);
         else if (id >= HB_ENC_KNOB1 && id <= HB_ENC_KNOB4) knob_turn(id - HB_ENC_KNOB1, arg);
@@ -1108,7 +1156,7 @@ static const char *setup_hint(void)              /* which channel a keyboard is 
 }
 static const char *hint_text(void)
 {
-    return say ? say : page == PG_SETUP ? setup_hint() : EDITING ? edit_hint() : kept.now.v[K_SCENE] == SONG && page != PG_TOUCH && (song_show || page != PG_BACK) ? song_hint() : kept.now.v[K_SCENE] == NIGHT_FALL && page != PG_TOUCH ? nf_hint() :
+    return say ? say : page == PG_SETUP ? setup_hint() : page == PG_PATCH ? patch_hint() : EDITING ? edit_hint() : kept.now.v[K_SCENE] == SONG && page != PG_TOUCH && (song_show || page != PG_BACK) ? song_hint() : kept.now.v[K_SCENE] == NIGHT_FALL && page != PG_TOUCH ? nf_hint() :
         page == PG_BACK ? back_name() : page == PG_TOUCH ? (shown[MD_CS80_AUTO] ? "LFO: AUTO ON" : "LFO: AUTO OFF") :
         latch ? "HOLD ON" : scene_name(kept.now.v[K_SCENE]);
 }
@@ -1133,7 +1181,7 @@ static void draw_page(void)
     }
     H->text(150, 6, 84, 0, page == PG_MIX ? ROW_NAME[row] : PAGE_NAME[page], page == PG_MIX ? C_GOLD : C_GREY, 2);
     H->fill(0, 28, 240, 34, C_BLACK);
-    H->text(4, 34, 232, 0, md_cs80_name((uint32_t)shown[MD_CS80_SOUND]), C_TEXT, 1);
+    H->text(4, 34, 232, 0, page == PG_PATCH ? patch_title() : md_cs80_name((uint32_t)shown[MD_CS80_SOUND]), C_TEXT, 1);
     for (uint32_t k = 0; k < 4u; k++) {
         const knob_t *q = knob(k);
         int32_t x = 4 + 59 * (int32_t)k, v = knob_get(q), w = edit_bar(q, v);
@@ -1141,6 +1189,8 @@ static void draw_page(void)
         if (q->kind == E_NONE) continue;
         H->text(x, 156, 56, 0, q->name, C_GREY, 1);
         if (page == PG_MIX && muted >> (4u * row + k) & 1u) (void)word(t, "MUTE");
+        else if (q->kind == P_FIELD) patch_text(t, q->id, v);
+        else if (q->kind == K_LOW) (void)word(t, v == (int32_t)WAVE_BASS ? "WAVE" : (number(t, v), t));
         else if ((q->kind > K_CS && q->kind < M_FIRST) || (page == PG_STEPS && k == 2u)) edit_text(t, q->kind, v); else (void)number(t, v);
         H->text(x, 178, 56, 0, t, C_TEXT, 1);
         H->fill(x + 2, 202, 52, 4, C_DIM);
@@ -1176,6 +1226,7 @@ static void draw_meter(void)
     H->cv_begin(240, span + 10, C_BLACK);
     if (page == PG_MIX) { mix_draw(span); H->cv_blit(0, 66); return; }
     if (EDITING) { edit_draw(span + 10); H->cv_blit(0, 66); return; }
+    if (page == PG_PATCH) { patch_draw(span + 10); H->cv_blit(0, 66); return; }
     for (uint32_t i = 0; i < MD_CS80_VOICES; i++) {
         int32_t x = 6 + 29 * (int32_t)i, h = meter_seen[i] ? (meter_seen[i] - 1) * span / 127 : 0;
         H->cv_rect(x, 4, 24, span + 2, C_DIM);
@@ -1188,6 +1239,7 @@ static void draw(uint32_t full)
 {
     uint32_t i, now = H->ms(), change = 0;
     ribbon_spring(&ribbon, now);
+    patch_watch();
     weather(now);
     encoder_pitch = ribbon.pos;
     hb_key0(H, key0());
@@ -1244,13 +1296,14 @@ static void set(md_instrument_t *x, uint32_t id, int32_t v)   /* before the audi
     e.data.param.value = v;
     (void)md_instrument_event(x, &e);
 }
-static int init(const hb_host_t *h)
+PATCH_FN static int init(const hb_host_t *h)
 {
     H = h;
     smk = HB_HOST_HAS(H, board) && H->board == HB_BOARD_SMK37;
     if (md_instrument_init(&cs, &MD_CS80, &cs_state, sizeof cs_state, MD_SAMPLE_RATE) ||
         md_instrument_init(&back, &MD_CS80, &back_state, sizeof back_state, MD_SAMPLE_RATE) ||
         md_instrument_init(&line, &MD_CS80, &line_state, sizeof line_state, MD_SAMPLE_RATE) ||
+        md_instrument_init(&wave, &MD_WAVE_BASS, &wave_state, sizeof wave_state, MD_SAMPLE_RATE) ||
         md_instrument_init(&drone, &MD_CS80, &drone_state, sizeof drone_state, MD_SAMPLE_RATE) ||
         md_instrument_init(&sky, &MD_ELECTRONIC_FX, &sky_state, sizeof sky_state, MD_SAMPLE_RATE) ||
         md_effect_init(&echo, &MD_FX_ECHO, &echo_state, sizeof echo_state, MD_SAMPLE_RATE) ||
@@ -1264,6 +1317,9 @@ static int init(const hb_host_t *h)
     song = &songs[0];
     accompany = 0;
     deck = (deck_t){0};
+    audition = cs_away = wave_want = wave_now = 0;
+    for (uint32_t p = 0; p < PARTS; p++) stage_on[p] = 0;
+    patch_part = patch_row = 0;
     store_load();
     if (record_load() || kept.magic != MAGIC || kept.octave > 4u || kept.lead_ch > 16u || !kept.voices ||
         kept.voices > MD_CS80_VOICES || kept.touch > 200u || kept.now.v[K_SCENE] >= SCENE_N || !take_ok(&kept.now, kept.now.v[K_SCENE])) {
@@ -1271,6 +1327,7 @@ static int init(const hb_host_t *h)
         kept.now = store.s[0];
     }
     if (kept.now.v[K_SCENE] == SONG && kept.song != song_id()) kept.now = store.s[SONG];   /* (another song's levels) */
+    now_p = store_p[kept.now.v[K_SCENE]];
     if (!kept.chosen) { kept.automatic = 0; kept.chosen = 1; }
     set(&cs, MD_CS80_AUTO, kept.automatic);
     set(&cs, MD_CS80_VOICE_COUNT, kept.voices);
@@ -1297,6 +1354,7 @@ static int init(const hb_host_t *h)
         shown[i] = v;
     }
     muted = 0; row = 0; fader_caught = 0;
+    patch_scene();
     for (uint32_t i = 0; i < 4u; i++) fader_at[i] = -1;
     take_send();
     dirty = 0;
