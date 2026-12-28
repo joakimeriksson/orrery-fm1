@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARGO: a CS-80 by touch, and a band behind it, for the FM-1 and SMK-37</title>
+<meta name="description" content="ARGO 0.1.0 for fm1-dock on the FM-1 and the SMK-37: a CS-80 lead that opens as you lean on the key, over strings, basses, timpani, bells and rain. Free, GPL-3.0.">
+<meta property="og:title" content="ARGO: lean on the key, and the brass opens">
+<meta property="og:description" content="A CS-80 with polyphonic aftertouch and a whole band behind it, on the FM-1 and the SMK-37.">
+<meta property="og:image" content="https://joakimeriksson.github.io/orrery-fm1/argo/dawn.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&family=Michroma&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23060c11'/%3E%3Cpath d='M6 25 16 6l10 19' fill='none' stroke='%23ff9a44' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="argo.css">
+</head>
+<body class="argo">
+<header class="night">
+  <div class="wrap">
+    <nav class="top" aria-label="On this page"><a href="#film">Film</a><a href="#lead">The lead</a><a href="#scenes">Scenes</a><a href="#songs">Songs</a><a href="#install">Install</a><a href="manual.html">Manual</a></nav>
+    <h1>ARGO</h1>
+    <p class="say">Lean on the key, and the brass opens.</p>
+    <p class="what">A CS-80 to play by touch, with strings, basses, timpani and rain behind it. For the FM-1 and the SMK-37.</p>
+    <div class="ways">
+      <a class="get" href="#install">Put it on your FM-1<small>or SMK-37, over USB from this page</small></a>
+      <a class="get alt" id="try" href="#" hidden>Play it in your browser<small>the FM-1 emulated</small></a>
+      <a class="get alt" href="#film">Watch the film<small>LONG DAWN, 1:24</small></a>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+
+<section id="film">
+  <h2>LONG DAWN</h2>
+  <video class="player" controls preload="none" poster="dawn.jpg" src="film.mp4"></video>
+  <p class="under">One lonely voice, then a choir, then all of it. Everything you hear is ARGO, played in the FM-1 emulator. The song comes with ARGO, without its lead: that part is yours.</p>
+</section>
+
+<section id="lead">
+  <h2>The lead is in your fingers</h2>
+  <div class="two">
+    <div>
+      <p>At rest BLADE LEAD is dark and quiet. Lean on the key and its filter opens, as far as you press, and closes again when you ease off. In a chord every note feels its own pressure.</p>
+      <p>The FM-1's own keys sense it, all but the top seven. Over MIDI, any keyboard with polyphonic aftertouch does it for every key; channel aftertouch and the mod wheel work too.</p>
+    </div>
+    <ul class="plain">
+      <li><b>75 sounds</b>Brass, strings, reeds, flutes, bells and pianos from the CS-80, and a wave bass.</li>
+      <li><b>The whole panel</b>PATCH opens both layers: oscillators, high-pass and low-pass filters, envelopes, ring modulator, chorus and touch. For the lead, both basses and the strings.</li>
+      <li><b>The ribbon</b>On SELECT, to bend the note you hold.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="scenes">
+  <h2>Pick a scene, press PLAY</h2>
+  <p>Each scene is a whole setting: chords, strings, basses, drums, weather, echo and hall. It starts quiet and grows by itself. The whole keyboard is your lead. Change the chords, bass line, drums, sounds and levels, and SAVE keeps them.</p>
+  <div class="scenes">
+    <ol>
+      <li><span class="name">NIGHT RAIN</span><span class="hear-it">Slow minor pads and rain</span></li>
+      <li><span class="name">CHARIOTS</span><span class="hear-it">A steady muted pulse, an echoing snare, a piano</span></li>
+      <li><span class="name">LONG MARCH</span><span class="hear-it">An echoing bass figure and a snare that marches</span></li>
+      <li><span class="name">STAR FIELD</span><span class="hear-it">A fast, bubbling sequence under slow strings</span></li>
+      <li><span class="name">CONQUEST</span><span class="hear-it">Heavy timpani, choir and strings together</span></li>
+      <li><span class="name">QUIET SEA</span><span class="hear-it">Broken chords on an electric piano</span></li>
+    </ol>
+    <ol>
+      <li><span class="name">TEARS</span><span class="hear-it">A farewell in the rain, bells falling slowly</span></li>
+      <li><span class="name">LAST FLIGHT</span><span class="hear-it">Almost nothing, then strings, then all of it</span></li>
+      <li><span class="name">LONG NIGHT</span><span class="hear-it">The lead alone over dark strings, a roll, the big hit</span></li>
+      <li><span class="name">NIGHT FALL</span><span class="hear-it">Eight string chords over one low note</span></li>
+      <li><span class="name">HER SONG</span><span class="hear-it">A wordless voice over glass and harp</span></li>
+      <li><span class="name">NIGHT CITY</span><span class="hear-it">Deep tones, strings, a surge, and the city opens</span></li>
+    </ol>
+  </div>
+  <p>And three to fill: EMPTY for your own, UPLOAD and SONG for what the computer sends.</p>
+</section>
+
+<section id="songs">
+  <h2>Songs to play along with</h2>
+  <p>A song is a whole backing on a timeline, with sections you can loop and a tempo you can slow down to learn it. ARGO never plays the lead for you.</p>
+  <ul class="songs">
+    <li><b>LONG DAWN</b><span>The film's song: a hymn in C minor that ends in C major, 76 beats a minute.</span><a href="long-dawn.argo" download>long-dawn.argo</a></li>
+    <li><b>HARBOUR</b><span>Four sections made to show everything a song can have.</span><a href="slow-harbour.argo" download>slow-harbour.argo</a></li>
+    <li><b>SILVER SKY</b><span>A scene for the UPLOAD place.</span><a href="silver-sky.argo" download>silver-sky.argo</a></li>
+  </ul>
+  <p>You can write your own as a text file: <a href="manual.html#song-a-whole-backing-to-play-along-with">how a song is made</a>.</p>
+</section>
+
+<section id="install">
+  <h2>Put it on your FM-1 or SMK-37</h2>
+  <p>ARGO is a module for <a href="https://joakimeriksson.github.io/fm1-dock/">fm1-dock</a>, the firmware that holds many synths on one keyboard. Install fm1-dock 1.2 first, from its page.</p>
+  <div class="device" id="device">
+    <p>Plug the keyboard in over USB and press Connect, in Chrome or Edge on a computer.</p>
+    <div class="dev-buttons">
+      <button type="button" class="dev-connect">Connect</button>
+      <button type="button" class="dev-install" hidden>Add ARGO</button>
+      <button type="button" class="dev-send" data-song="long-dawn.argo" data-name="LONG DAWN" hidden>Send LONG DAWN</button>
+      <button type="button" class="dev-send" data-song="slow-harbour.argo" data-name="HARBOUR" hidden>Send HARBOUR</button>
+      <button type="button" class="dev-send" data-song="silver-sky.argo" data-name="SILVER SKY" hidden>Send SILVER SKY</button>
+    </div>
+    <progress max="100" value="0" hidden></progress>
+    <p class="dev-status" role="status"></p>
+  </div>
+  <ol class="steps">
+    <li>Hold HOME for fm1-dock's list, turn PRESETS to ARGO and press HOME again.</li>
+    <li>ALGORITHM picks a scene (K3 on the SMK-37). PLAY starts it. Lean on a key.</li>
+    <li>ARGO keeps one song at a time. SAVE keeps it when you switch off; until then it is gone with the power.</li>
+  </ol>
+  <details class="by-hand">
+    <summary>By hand, without this page</summary>
+    <ol class="steps">
+      <li>Download <a href="https://github.com/joakimeriksson/orrery-fm1/releases/download/argo-v0.1.0/argo-0.1.0.dock">argo-0.1.0.dock</a>. The same file is for both keyboards.</li>
+      <li>If an older ARGO is on the unit, delete it first. What you saved stays.</li>
+      <li>Drop the file on <a href="https://joakimeriksson.github.io/fm1-dock/#console">fm1-dock's console</a>, or from an fm1-dock checkout: <code>uv run --with python-rtmidi tools/dock.py deploy argo-0.1.0.dock</code></li>
+      <li>A song, with ARGO on the screen: <code>uv run --with python-rtmidi tools/dock.py send long-dawn.argo</code></li>
+    </ol>
+  </details>
+  <p class="stands">Every page and knob: <a href="manual.html">the manual</a>. What is in this version: <a href="https://github.com/joakimeriksson/orrery-fm1/releases/tag/argo-v0.1.0">the release notes</a>.</p>
+</section>
+
+</main>
+<footer class="dawn">
+  <div class="wrap">
+    <p><a href="manual.html">The manual</a>, <a href="https://github.com/joakimeriksson/orrery-fm1/tree/main/argo">the source</a> (GPL-3.0-only), and ARGO's sister <a href="../">ORRERY</a>, the French side of the same years.</p>
+    <p>By Joakim Eriksson. The CS-80 voice is <a href="https://github.com/twochannels/CS-1">CS-1</a> by twochannels, after Felucca by Leo Kuroshita; the string machines are ported from <a href="https://github.com/bonszaimusic/caravel">Caravel</a> by bonszaimusic. LONG DAWN was composed with ACE Music and arranged for ARGO. Who made what is in the repository's LICENSING.md.</p>
+    <p>ARGO is made in the manner of the Greek electronic records and film scores of the seventies and eighties. The scenes and songs are its own, and it is not affiliated with any artist, film or maker. CS-80 is the name of the instrument its voice is modelled on and belongs to its maker.</p>
+  </div>
+</footer>
+<script type="module" src="argo.js"></script>
+</body>
+</html>
