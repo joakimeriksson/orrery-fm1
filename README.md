@@ -1,6 +1,6 @@
 # ORRERY
 
-**[ARGO's page](https://joakimeriksson.github.io/orrery-fm1/argo/)** · [ARGO's film](https://www.youtube.com/watch?v=PHyRpY_5oZo)
+**[GLIMT's page](https://joakimeriksson.github.io/orrery-fm1/glimt/)**
 
 [ORRERY site](https://joakimeriksson.github.io/orrery-fm1/) ·
 [Announcement](https://www.youtube.com/watch?v=o0If9RiL3A4) ·
@@ -9,8 +9,8 @@
 [Part IV FM-1 play-along](https://www.youtube.com/watch?v=efjAdAR-n0Y) ·
 [Part IV SMK-37 live controls](https://www.youtube.com/watch?v=j-tYDcP8hM0)
 
-**ARGO**, the other module here: a CS-80 to play by touch, with strings, basses, timpani and rain behind it. It is a module of its own, with
-its own releases. [Its page](https://joakimeriksson.github.io/orrery-fm1/argo/) · [its manual](argo/MANUAL.md) · [source](argo/)
+**GLIMT**, the other module here: a CS-80 to play by touch, with strings, basses, timpani and rain behind it. It is a module of its own, with
+its own releases (0.1.0 was called ARGO). [Its page](https://joakimeriksson.github.io/orrery-fm1/glimt/) · [its manual](glimt/MANUAL.md) · [source](glimt/)
 
 **[The manual](MANUAL.md)**: every page with its picture, and where to change each sound and effect.
 

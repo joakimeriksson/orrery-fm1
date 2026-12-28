@@ -318,7 +318,7 @@ static int the_panel_glides(void)
         md_cs80_sound(sound, &t);
         t.patch.ch[0].lp_cut = (uint8_t)(t.patch.ch[0].lp_cut < 64 ? t.patch.ch[0].lp_cut + 2 : t.patch.ch[0].lp_cut - 2);
         t.patch.ch[1].hp_res = 77; t.patch.brill = 80;
-        if (again) CHECK(send(&inst, value(MD_CS80_SOUND, (int32_t)sound)) == MD_OK);   /* (as ARGO does: the sound as made, then the edits) */
+        if (again) CHECK(send(&inst, value(MD_CS80_SOUND, (int32_t)sound)) == MD_OK);   /* (as GLIMT does: the sound as made, then the edits) */
         md_cs80_sound_set(&state, &t); md_cs80_sound_set(&other, &t);
         int32_t at = state.panel_now[2], hq = state.panel_now[5], bright = state.brill_now, n = 0;
         for (; n < 200 && (state.panel_now[2] != t.patch.ch[0].lp_cut * 256 || state.panel_now[5] != 77 * 256); n++) {
