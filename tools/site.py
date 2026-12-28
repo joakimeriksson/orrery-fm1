@@ -70,7 +70,7 @@ if missing: print("links in the manual that lead nowhere:", missing)
 print(f"{OUT}: {len(pictures)} pictures")
 
 # ---- ARGO's page: site/argo, argo/MANUAL.md, its songs, and the module of its release (build/argo/release, not in the repository)
-ARGO, FILM = "0.1.0", ""                        # its version; the film's id on YouTube ("": the file itself, to look at the page here)
+ARGO, FILM = "0.1.0", "PHyRpY_5oZo"                        # its version; the film's id on YouTube ("": the file itself, to look at the page here)
 A = OUT / "argo"
 A.mkdir()
 fill = lambda text, film="": text.replace("{{version}}", ARGO).replace("{{film}}", film)
