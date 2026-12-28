@@ -70,7 +70,7 @@ if missing: print("links in the manual that lead nowhere:", missing)
 print(f"{OUT}: {len(pictures)} pictures")
 
 # ---- GLIMT's page: site/glimt, glimt/MANUAL.md, its songs, and the module of its release (build/glimt/release, not in the repository)
-GLIMT, FILM = "0.1.1", ""                        # its version; the film's id on YouTube ("": the file itself, to look at the page here)
+GLIMT, FILM = "0.1.1", "D9HQgXf5Zx4"                        # its version; the film's id on YouTube ("": the file itself, to look at the page here)
 A = OUT / "glimt"
 A.mkdir()
 fill = lambda text, film="": text.replace("{{version}}", GLIMT).replace("{{film}}", film)
