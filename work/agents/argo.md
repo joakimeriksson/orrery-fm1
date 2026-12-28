@@ -235,3 +235,12 @@ After the merge, from an independent review (each but the last has a test that f
 Worst block 56.3 % (HARBOUR), 65.7 % (heavy patches), 0 overruns; module file 144740 B, RAM code 13452 B.
 
 Checks: argo_native.py (argo_patch.h, argo_patch_hand.h), tests/native/wave_bass_test.c, argo_patch_emu.py (SMK-37: the page, SAVE, a power cycle), and those above.
+
+## 0.1.0: the page and the release (2026-12-28)
+
+- `site/argo/` + `tools/site.py` make the page (build/site/argo) with the manual, the songs and the module. Two numbers: module.cfg's `version` (an integer the page's
+  Update looks at; raise it for each release) and `ARGO` in tools/site.py (0.1.0). Set `FILM` there to the film's YouTube id before publishing; until then it says NOT TO PUBLISH.
+- The release file is `build/argo/release/argo-0.1.0.dock`, 144740 B, sha256 10a49a2a...; the FM-1's and the SMK-37's builds are the same bytes. Tag: `argo-v0.1.0`.
+- LONG DAWN: worst block 52.3 % in fm1-emu, HARBOUR 56.3 %, 0 overruns.
+- On an SMK-37 Pro (fm1-dock 98f7856, 2 cores): installed beside the others, the banks kept, LONG DAWN taken. Worst 44 % and 0 overruns before any song had been played:
+  the load with a song, PATCH, WAVE BASS and the page's Connect are **not yet checked on hardware**.

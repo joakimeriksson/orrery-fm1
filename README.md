@@ -7,6 +7,9 @@
 [Part IV FM-1 play-along](https://www.youtube.com/watch?v=efjAdAR-n0Y) ·
 [Part IV SMK-37 live controls](https://www.youtube.com/watch?v=j-tYDcP8hM0)
 
+**ARGO**, the other module here: a CS-80 to play by touch, with strings, basses, timpani and rain behind it. It is a module of its own, with
+its own releases. [Its page](https://joakimeriksson.github.io/orrery-fm1/argo/) · [its manual](argo/MANUAL.md) · [source](argo/)
+
 **[The manual](MANUAL.md)**: every page with its picture, and where to change each sound and effect.
 
 An orrery is a clockwork model of the planets, each turning at its own rate: here, the seventies' synths of a

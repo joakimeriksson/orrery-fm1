@@ -2,6 +2,10 @@
 
 A CS-80 to lead with, over a backing that follows your chords or plays its own.
 
+[ARGO's page](https://joakimeriksson.github.io/orrery-fm1/argo/) puts it on an FM-1 or SMK-37 that has fm1-dock 1.2, and sends it songs, from Chrome or
+Edge. Then hold HOME, turn PRESETS to ARGO and press HOME again. The file is the same for both keyboards. The words in **bold** are the FM-1's
+buttons; on the SMK-37 PLAY is **SEQ PLAY**, REC is **SEQ REC**, and K1 to K8 are the eight knobs in the FM-1's order (ALGORITHM is **K3**).
+
 ## Playing
 
 | Control | |
@@ -130,7 +134,8 @@ one. It is kept for all scenes.
 ## UPLOAD: a piece from the computer
 
 The scene two clicks back from NIGHT RAIN is empty until you send it a piece: a name, chords, bass, drums, tempo, sounds
-and levels in one small file. ARGO never plays the lead: that is yours. **SILVER SKY** is the first one.
+and levels in one small file. ARGO never plays the lead: that is yours. **SILVER SKY** is the first one: the page's
+Send SILVER SKY, or by hand
 
     python3 tools/argo_piece.py argo/pieces/silver-sky.json
 
@@ -144,11 +149,12 @@ place, so SAVE only when you mean to. To make your own, copy the .json: its lett
 ## SONG: a whole backing to play along with
 
 PLAY has three uses. In most scenes the band goes round its chords; stopped, the lower keys choose them; in **SONG** a whole piece runs
-on a timeline, with sections, and every key is your lead. A song is a file, as a piece is:
+on a timeline, with sections, and every key is your lead. **LONG DAWN** is the song of ARGO's film: a hymn in C minor that ends in C major. The page
+sends it, or by hand, as a piece:
 
-    python3 tools/argo_piece.py argo/pieces/slow-harbour.json
+    python3 tools/argo_piece.py argo/pieces/long-dawn.json
 
-and `dock.py send` as above. **HARBOUR** is ours, made to show everything a song can have. A song does not touch UPLOAD or any other scene.
+and `dock.py send` as above. **HARBOUR** (slow-harbour.json) was made to show everything a song can have. A song does not touch UPLOAD or any other scene.
 
 A rehearsal, on the SMK-37:
 
