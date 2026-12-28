@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include <assert.h>
-#include "argo/smk_ribbon.h"
+#include "glimt/smk_ribbon.h"
 int main(void)
 {
     smk_ribbon_t r = {0};

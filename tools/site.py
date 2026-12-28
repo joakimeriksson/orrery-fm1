@@ -69,32 +69,32 @@ missing = [a for a in re.findall(r'href="#([^"]+)"', html) if f'id="{a}"' not in
 if missing: print("links in the manual that lead nowhere:", missing)
 print(f"{OUT}: {len(pictures)} pictures")
 
-# ---- ARGO's page: site/argo, argo/MANUAL.md, its songs, and the module of its release (build/argo/release, not in the repository)
-ARGO, FILM = "0.1.0", "PHyRpY_5oZo"                        # its version; the film's id on YouTube ("": the file itself, to look at the page here)
-A = OUT / "argo"
+# ---- GLIMT's page: site/glimt, glimt/MANUAL.md, its songs, and the module of its release (build/glimt/release, not in the repository)
+GLIMT, FILM = "0.1.1", ""                        # its version; the film's id on YouTube ("": the file itself, to look at the page here)
+A = OUT / "glimt"
 A.mkdir()
-fill = lambda text, film="": text.replace("{{version}}", ARGO).replace("{{film}}", film)
-local = ROOT / "build" / "argo" / "release" / "film.mp4"
-if FILM: film = (f'<iframe class="player" src="https://www.youtube-nocookie.com/embed/{FILM}" title="ARGO: LONG DAWN" loading="lazy" referrerpolicy='
+fill = lambda text, film="": text.replace("{{version}}", GLIMT).replace("{{film}}", film)
+local = ROOT / "build" / "glimt" / "release" / "film.mp4"
+if FILM: film = (f'<iframe class="player" src="https://www.youtube-nocookie.com/embed/{FILM}" title="GLIMT: LONG DAWN" loading="lazy" referrerpolicy='
                  '"strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>')
 else:
-    print("ARGO's page: no film on YouTube yet (FILM): NOT TO PUBLISH")
+    print("GLIMT's page: no film on YouTube yet (FILM): NOT TO PUBLISH")
     film = '<video class="player" controls preload="none" poster="dawn.jpg" src="film.mp4"></video>'
     if local.exists(): shutil.copy(local, A / "film.mp4")
-for f in ("night.jpg", "city.jpg", "dawn.jpg", "argo.css", "argo.js"): shutil.copy(ROOT / "site" / "argo" / f, A / f)
-(A / "index.html").write_text(fill((ROOT / "site" / "argo" / "index.html").read_text(), film))
-text = markdown.markdown((ROOT / "argo" / "MANUAL.md").read_text(), extensions=["tables", "toc", "sane_lists"], extension_configs={"toc": {"slugify": slug}})
-page = PAGE.replace("ORRERY: the manual", "ARGO: the manual").replace("The manual of ORRERY 2.1, 1970s synths and sequencing", f"The manual of ARGO {ARGO}, a CS-80 by touch and a band behind it,")
-page = page.replace('href="style.css">', 'href="../style.css">\n<link rel="stylesheet" href="argo.css">').replace("<body>", '<body class="argo argo-manual">')
-page = re.sub(r'<nav class="top">.*?</nav>', '<nav class="top"><a class="name" href="./">ARGO</a><a href="./#songs">Songs</a><a href="./#install">Install it</a></nav>', page, flags=re.S)
-page = page.replace("""<a href="./">ORRERY's page</a>""", """<a href="./">ARGO's page</a>""").replace("This page is MANUAL.md", "This page is argo/MANUAL.md")
+for f in ("night.jpg", "city.jpg", "dawn.jpg", "glimt.css", "glimt.js"): shutil.copy(ROOT / "site" / "glimt" / f, A / f)
+(A / "index.html").write_text(fill((ROOT / "site" / "glimt" / "index.html").read_text(), film))
+text = markdown.markdown((ROOT / "glimt" / "MANUAL.md").read_text(), extensions=["tables", "toc", "sane_lists"], extension_configs={"toc": {"slugify": slug}})
+page = PAGE.replace("ORRERY: the manual", "GLIMT: the manual").replace("The manual of ORRERY 2.1, 1970s synths and sequencing", f"The manual of GLIMT {GLIMT}, a CS-80 by touch and a band behind it,")
+page = page.replace('href="style.css">', 'href="../style.css">\n<link rel="stylesheet" href="glimt.css">').replace("<body>", '<body class="glimt glimt-manual">')
+page = re.sub(r'<nav class="top">.*?</nav>', '<nav class="top"><a class="name" href="./">GLIMT</a><a href="./#songs">Songs</a><a href="./#install">Install it</a></nav>', page, flags=re.S)
+page = page.replace("""<a href="./">ORRERY's page</a>""", """<a href="./">GLIMT's page</a>""").replace("This page is MANUAL.md", "This page is glimt/MANUAL.md")
 (A / "manual.html").write_text(page.replace("{{manual}}", text))
 for s in ("long-dawn", "slow-harbour", "silver-sky"):
-    subprocess.run([sys.executable, str(ROOT / "tools" / "argo_piece.py"), str(ROOT / "argo" / "pieces" / f"{s}.json"), str(A / f"{s}.argo")], check=True, stdout=subprocess.DEVNULL)
-dock = ROOT / "build" / "argo" / "release" / f"argo-{ARGO}.dock"
+    subprocess.run([sys.executable, str(ROOT / "tools" / "glimt_piece.py"), str(ROOT / "glimt" / "pieces" / f"{s}.json"), str(A / f"{s}.glimt")], check=True, stdout=subprocess.DEVNULL)
+dock = ROOT / "build" / "glimt" / "release" / f"glimt-{GLIMT}.dock"
 if dock.exists():
     blob = dock.read_bytes()
     shutil.copy(dock, A / dock.name)
-    (A / "argo.json").write_text(json.dumps({"file": dock.name, "version": ARGO, "abi": struct.unpack_from("<I", blob, 4)[0], "sha256": hashlib.sha256(blob).hexdigest()}))
-else: print(f"ARGO's page: no {dock}: NOT TO PUBLISH")
-print(f"{A}: ARGO {ARGO}")
+    (A / "glimt.json").write_text(json.dumps({"file": dock.name, "version": GLIMT, "abi": struct.unpack_from("<I", blob, 4)[0], "sha256": hashlib.sha256(blob).hexdigest()}))
+else: print(f"GLIMT's page: no {dock}: NOT TO PUBLISH")
+print(f"{A}: GLIMT {GLIMT}")
