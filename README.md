@@ -1,6 +1,6 @@
 # ORRERY
 
-**[GLIMT's page](https://joakimeriksson.github.io/orrery-fm1/glimt/)**
+**[GLIMT's page](https://joakimeriksson.github.io/orrery-fm1/glimt/)** · [GLIMT's film](https://www.youtube.com/watch?v=D9HQgXf5Zx4)
 
 [ORRERY site](https://joakimeriksson.github.io/orrery-fm1/) ·
 [Announcement](https://www.youtube.com/watch?v=o0If9RiL3A4) ·
