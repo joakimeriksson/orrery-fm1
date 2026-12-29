@@ -142,7 +142,8 @@
 
 <section id="part-iv">
   <h2>Part IV play-along scene</h2>
-  <p>A backing in the spirit of Oxygène Part IV for scene 16: the strings, bass, drums and triplet pulse are set up for you, and you play the lead on the keys. It needs ORRERY 2.1.</p>
+  <p>A play-along backing of Oxygène Part IV for scene 16: the strings, bass, drums and triplet pulse are set up for you, and you play the lead on the keys. It needs ORRERY 2.1.</p>
+  <p>Oxygène Part IV (1976), composed by Jean-Michel Jarre. Independent play-along arrangement.</p>
   <div class="ways">
     <a class="get" id="try-iv" data-emu="iv" href="https://joakimeriksson.github.io/fm1-dock/#mod-orrery">Play Part IV here<small>in the emulator above, PLAY pressed for you</small></a>
     <a class="get alt" href="#install">Send it to your FM-1<small>Connect, then Send Part IV</small></a>
@@ -181,7 +182,7 @@
   <details class="by-hand">
     <summary>By hand, without this page</summary>
     <ol class="steps">
-      <li>Download <a href="https://github.com/joakimeriksson/orrery-fm1/releases/download/v2.1.0/orrery-2.1.0.dock">orrery-2.1.0.dock</a> (232 KiB) and, for Part IV, <a href="https://github.com/joakimeriksson/orrery-fm1/releases/download/v2.1.0/oxygene-iv.orrery">oxygene-iv.orrery</a>.</li>
+      <li>Download <a href="https://github.com/joakimeriksson/orrery-fm1/releases/download/v2.1.0/orrery-2.1.0.dock">orrery-2.1.0.dock</a> (232 KiB) and, for Part IV, <a href="https://github.com/joakimeriksson/orrery-fm1/releases/download/v2.1.0/oxygene-iv.orrery">oxygene-iv.orrery</a>. Oxygène Part IV (1976), composed by Jean-Michel Jarre. Independent play-along arrangement.</li>
       <li>If an older ORRERY is on the unit, delete it first: deploying over a module that is there has crashed the dock.</li>
       <li>Add the .dock on fm1-dock's page (your own module, over USB), or from an fm1-dock checkout: <code>tools/dock.py deploy orrery-2.1.0.dock</code>.</li>
       <li>Part IV, with ORRERY selected and stopped: <code>uv run --with python-rtmidi tools/dock.py send oxygene-iv.orrery</code>.</li>
@@ -227,7 +228,9 @@
 <footer>
   <div class="wrap">
     <p><a href="manual.html">The manual</a>, <a href="https://github.com/joakimeriksson/orrery-fm1/releases/tag/v2.1.0">the release notes</a> and <a href="https://github.com/joakimeriksson/orrery-fm1">the source</a> (GPL-3.0-only).</p>
-    <p>By Joakim Eriksson. The string ensemble, the 2600 and the rhythm machine are fm1-dock's engines; the pads' engine is ported from Caravel. Who made what is in the repository's LICENSING.md. The instruments' names belong to their makers and are used to say what is modelled. Every note and sound here is ORRERY's own; it is not affiliated with or endorsed by the artist who inspired it.</p>
+    <p>By Joakim Eriksson. The string ensemble, the 2600 and the rhythm machine are fm1-dock's engines; the pads' engine is ported from Caravel. Who made what is in the repository's LICENSING.md. The instruments' names are used to say what is modelled.</p>
+    <p>The sounds are synthesized, and the 16 built-in scenes were made for ORRERY in the manner of the records that inspired it. The Part IV play-along is an arrangement of Jean-Michel Jarre's composition. The GPL covers the project's own code. Oxygène Part IV remains the property of its rights holders and is not licensed under it.</p>
+    <p>Independent project. Not affiliated with or endorsed by Jean-Michel Jarre. Product and artist names belong to their owners.</p>
   </div>
 </footer>
 <script type="module" src="play.js"></script>

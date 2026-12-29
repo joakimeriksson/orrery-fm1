@@ -459,6 +459,8 @@ Any of the other backings (6 to 10, and 15) can be changed the same way: a facto
 **An example in 12/8: the opening of Oxygène IV (1976).** The following steps recreate the opening from BLANK.
 `tools/part_iv.py` contains the panel sequence used by the native playback test.
 
+Oxygène Part IV (1976), composed by Jean-Michel Jarre. Independent play-along arrangement.
+
 1. **SEQ**, **REC**: C minor (C, E flat, G), SELECT, C minor again, SELECT, G minor, SELECT, F. **REC**. KNOB3 one
    click up: the strings an octave higher.
 2. Still on CHORDS: KNOB4 (BASS) of F to **C**, of G minor to **B**. The C minors keep A.
@@ -485,6 +487,7 @@ Any of the other backings (6 to 10, and 15) can be changed the same way: a facto
 **Upload the Part IV scene over USB MIDI.** Download [oxygene-iv.orrery](https://github.com/joakimeriksson/orrery-fm1/releases/download/v2.1.0/oxygene-iv.orrery)
 for either the FM-1 or SMK-37. Connect the instrument over USB, select ORRERY 2.1 and stop playback.
 From the fm1-dock checkout, send the file using the path to your download.
+Oxygène Part IV (1976), composed by Jean-Michel Jarre. Independent play-along arrangement.
 
 ```sh
 uv run --with python-rtmidi tools/dock.py send /path/to/oxygene-iv.orrery

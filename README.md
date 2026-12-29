@@ -9,6 +9,11 @@
 [Part IV FM-1 play-along](https://www.youtube.com/watch?v=efjAdAR-n0Y) ·
 [Part IV SMK-37 live controls](https://www.youtube.com/watch?v=j-tYDcP8hM0)
 
+Oxygène Part IV (1976), composed by Jean-Michel Jarre. Independent play-along arrangement.
+
+Independent project. Not affiliated with or endorsed by Jean-Michel Jarre. Product and artist names belong to their
+owners.
+
 **GLIMT**, the other module here: a CS-80 to play by touch, with strings, basses, timpani and rain behind it. It is a module of its own, with
 its own releases (0.1.0 was called ARGO). [Its page](https://joakimeriksson.github.io/orrery-fm1/glimt/) · [its manual](glimt/MANUAL.md) · [source](glimt/)
 
@@ -221,4 +226,5 @@ branch holds.
 ## Licence
 
 GPL-3.0-only (`LICENSE`); who made what, and the MIT notice for the DSP blocks in the pads' engine, are in
-[LICENSING.md](LICENSING.md).
+[LICENSING.md](LICENSING.md). The GPL covers this project's own code. Oxygène Part IV remains the property of its rights
+holders and is not licensed under it.
