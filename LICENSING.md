@@ -21,6 +21,14 @@ complete source under the same licence too.
 The module is built against fm1-dock's module interface (`firmware/dock/hb_module.h` in its tree, GPL-3.0-only);
 that file is not in this one.
 
+## Music
+
+The GPL covers this project's own code. Oxygène Part IV remains the property of its rights holders and is not licensed
+under it. That includes the composition as it appears in the play-along scene `oxygene-iv.orrery`, in
+`tools/part_iv.py` and in the example in `MANUAL.md`.
+
+Oxygène Part IV (1976), composed by Jean-Michel Jarre. Independent play-along arrangement.
+
 ## Third-party material
 
 | What | Licence | Where |
