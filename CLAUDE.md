@@ -52,6 +52,10 @@ The toolchain lives in fm1-harbor (Docker on this Mac; the compiler is emulated,
   `build/fm1-dock_xip.bin`. A quick syntax check on the Mac without Docker:
   `cc -fsyntax-only -I ~/work/fm1-harbor-proc/firmware/dock -I engines module/orrery.c` (the one error about
   the descriptor's section is expected on macOS).
+- Notes on time: fm1-dock hands MIDI over while it draws too, to a module with `HB_F_DRAW_MIDI` (fm1-dock 1.2.1 and later; older
+  ones pass the flag over). So `midi()` and all it calls draws, loads and saves nothing, and what must do that waits for the
+  draw's end. In an fm1-dock checkout `tests/midi_late_test.py MODULE.dock` says how long a note waits with the screen busy
+  (the limit is 8 ms): run it before a release. The rules are in fm1-dock's `docs/RESPONSIVE.md`.
 - Emulator: `~/work/fm1-emu/target/release/fm1-live --bin build/fm1-dock_xip.bin` from fm1-harbor-proc for the
   window; scripted runs with `tools/dock.py emu --bin ... --ms N --keys SCRIPT --out DIR` (keys `ms:id`, `^`
   release, `eN:clicks`, `mHEX` MIDI; buttons OCT- 0, OCT+ 1, FX 2, SEL 3, ENV 4, LFO 5, EDIT 6, GLO 7, HOME 8,

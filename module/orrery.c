@@ -2297,7 +2297,7 @@ MD_COLD static void leds(uint32_t full)
 #endif
     }
 }
-MD_COLD static void draw(uint32_t full)
+MD_COLD static void draw_all(uint32_t full)
 {
     if (studio_mode == STU_WAIT) { studio_wait(); if (studio_mode != STU_ON) return; full = 1; }
     if (studio_mode == STU_LEAVE) { studio_restore(); if (studio_mode != STU_OFF) return; full = 1; }
@@ -3151,7 +3151,7 @@ MD_COLD static void pad(uint32_t k, uint32_t vel, md_source_id_t source)
     else if (k == 7u) play_toggle();
     touch();
 }
-MD_COLD static void midi(uint32_t st, uint32_t d1, uint32_t d2)
+MD_COLD static void midi_now(uint32_t st, uint32_t d1, uint32_t d2)
 {
     uint32_t ch = st & 15u;
     md_source_id_t source = (md_source_id_t)(MD_SOURCE_MIDI_BASE + ch);
@@ -3217,6 +3217,37 @@ MD_COLD static void midi(uint32_t st, uint32_t d1, uint32_t d2)
         break;
     default: break;
     }
+}
+
+/* HB_F_DRAW_MIDI: MIDI comes within draw() too, while the host waits for the screen, so a redraw holds no note up.
+ * What changes more than the sound waits here for the draw's end, in order (midi_waits). */
+static uint8_t drawing, held_midi[32][3];
+static uint32_t n_held_midi, held_midi_lost;
+/* the pads (sections, setups, PLAY), a key that writes the bass line, and what belongs to one that waits. In STUDIO
+ * also the faders (an edit of the project, with its undo) and, while the keys write (step entry, a take), everything;
+ * and everything while STUDIO comes or goes (that is the draw's own work) */
+static int midi_waits(uint32_t st, uint32_t d1, uint32_t d2)
+{
+    uint32_t i, kind = st & 0xF0u;
+    if (studio_mode != STU_OFF && (studio_mode != STU_ON || studio.entry || studio.rec)) return 1;
+    if (kind == 0x80u || kind == 0x90u) {
+        if ((st & 15u) == 9u && d1 >= 36u && d1 <= 51u) return 1;
+        if (studio_mode == STU_OFF && kind == 0x90u && d2 && set.page == PG_STEPS && BACKING && outer_key(d1) != 99) return 1;
+        for (i = 0; i < n_held_midi; i++) if ((held_midi[i][0] & 15u) == (st & 15u) && held_midi[i][1] == d1) return 1;
+    }
+    if (studio_mode == STU_ON && kind == 0xB0u && d1 >= 70u && d1 <= 73u) return 1;
+    return kind == 0xB0u && (d1 == 120u || d1 == 123u) && n_held_midi;
+}
+static void midi(uint32_t st, uint32_t d1, uint32_t d2)
+{
+    if (drawing && midi_waits(st, d1 & 127u, d2 & 127u)) {
+        if (n_held_midi < sizeof held_midi / sizeof held_midi[0]) {
+            uint8_t *h = held_midi[n_held_midi++];
+            h[0] = (uint8_t)st; h[1] = (uint8_t)d1; h[2] = (uint8_t)d2;
+        } else held_midi_lost = 1;
+        return;
+    }
+    midi_now(st, d1, d2);
 }
 static void note(uint32_t ch, uint32_t key, uint32_t vel) { midi((vel ? 0x90u : 0x80u) | (ch & 15u), key, vel); }
 static void cc(uint32_t ch, uint32_t num, uint32_t val) { midi(0xB0u | (ch & 15u), num, val); }
@@ -3381,4 +3412,21 @@ static void release(void)
     (void)md_session_submit(&S, &p);
 }
 
-HB_DESC = {HB_ABI, "ORRERY", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL | HB_F_XBTN | HB_F_DATA, midi, scene_data};
+static void draw(uint32_t full)
+{
+    uint32_t i;
+    drawing = 1;
+    draw_all(full);
+    drawing = 0;
+    for (i = 0; i < n_held_midi; i++) midi_now(held_midi[i][0], held_midi[i][1], held_midi[i][2]);
+    n_held_midi = 0;
+    if (held_midi_lost) {                        /* (an off may be among them) */
+        held_midi_lost = 0;
+        if (studio_mode == STU_ON) for (i = 0; i < 128u; i++) st_midi_note(&studio, (uint8_t)i, 0);
+        else notes_off();
+    }
+}
+#ifndef HB_F_DRAW_MIDI
+#define HB_F_DRAW_MIDI 128u                      /* (a fm1-dock before 1.2.1: it does nothing there) */
+#endif
+HB_DESC = {HB_ABI, "ORRERY", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL | HB_F_XBTN | HB_F_DATA | HB_F_DRAW_MIDI, midi, scene_data};
