@@ -1073,7 +1073,7 @@ PATCH_FN static void ui(uint32_t ev, int32_t arg)
     default: return;
     }
 }
-static void midi(uint32_t st, uint32_t d1, uint32_t d2)
+static void midi_now(uint32_t st, uint32_t d1, uint32_t d2)
 {
     d1 &= 127u; d2 &= 127u;
     /* Dock PADS = NOTES. Consume both edges before the keyboard split. */
@@ -1125,6 +1125,28 @@ static void midi(uint32_t st, uint32_t d1, uint32_t d2)
         return;
     default: return;
     }
+}
+
+/* HB_F_DRAW_MIDI: MIDI comes within draw() too, while the host waits for the screen, so a redraw holds no note up.
+ * What changes more than the sound waits here for the draw's end, in order (midi_waits). */
+static uint8_t drawing, held_midi[32][3];
+static uint32_t n_held_midi, held_midi_lost;
+/* the pads (scenes, mutes, the ribbon), and everything while the keys write a chord into the pattern */
+static int midi_waits(uint32_t st, uint32_t d1, uint32_t d2)
+{
+    (void)d2;
+    return chording || (smk && (st == 0x99u || st == 0x89u) && d1 >= 36 && d1 <= 51);
+}
+static void midi(uint32_t st, uint32_t d1, uint32_t d2)
+{
+    if (drawing && midi_waits(st, d1 & 127u, d2 & 127u)) {
+        if (n_held_midi < sizeof held_midi / sizeof held_midi[0]) {
+            uint8_t *h = held_midi[n_held_midi++];
+            h[0] = (uint8_t)st; h[1] = (uint8_t)d1; h[2] = (uint8_t)d2;
+        } else held_midi_lost = 1;
+        return;
+    }
+    midi_now(st, d1, d2);
 }
 static void note(uint32_t ch, uint32_t key, uint32_t vel) { midi((vel ? 0x90u : 0x80u) | (ch & 15u), key, vel); }
 static void cc(uint32_t ch, uint32_t num, uint32_t val) { midi(0xB0u | (ch & 15u), num, val); }
@@ -1239,7 +1261,7 @@ static void draw_meter(void)
     }
     H->cv_blit(0, 66);
 }
-static void draw(uint32_t full)
+static void draw_all(uint32_t full)
 {
     uint32_t i, now = H->ms(), change = 0;
     ribbon_spring(&ribbon, now);
@@ -1262,7 +1284,7 @@ static void draw(uint32_t full)
     if (say && now - t_say >= 2000u) { say = 0; drawn = ~0u; }
     static uint32_t step_seen;
     if (EDITING && step_seen != (step_now | loop_at << 8)) { step_seen = step_now | loop_at << 8; change = 1; }
-    if (drawn != page) { draw_page(); drawn = page; change = 1; }
+    if (drawn != page) { drawn = page; draw_page(); change = 1; }   /* (before: MIDI meanwhile may ask for another) */
     if (now - t_meter >= 40u) {
         t_meter = now;
         for (i = 0; i < MD_CS80_VOICES; i++) if (meter_seen[i] != meter[i]) { meter_seen[i] = meter[i]; change = 1; }
@@ -1373,4 +1395,17 @@ PATCH_FN static int init(const hb_host_t *h)
 }
 static void release(void) { all_off(); lost = 1; }
 
-HB_DESC = {HB_ABI, "GLIMT", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL | HB_F_ASK | HB_F_EXPR | HB_F_XBTN | HB_F_DATA, midi, data};
+static void draw(uint32_t full)
+{
+    uint32_t i;
+    drawing = 1;
+    draw_all(full);
+    drawing = 0;
+    for (i = 0; i < n_held_midi; i++) midi_now(held_midi[i][0], held_midi[i][1], held_midi[i][2]);
+    n_held_midi = 0;
+    if (held_midi_lost) { held_midi_lost = 0; all_off(); }   /* (an off may be among them) */
+}
+#ifndef HB_F_DRAW_MIDI
+#define HB_F_DRAW_MIDI 128u                      /* (a fm1-dock before 1.2.1: it does nothing there) */
+#endif
+HB_DESC = {HB_ABI, "GLIMT", init, release, note, cc, render, ui, draw, 0, 0, HB_F_SCREEN | HB_F_PANEL | HB_F_ASK | HB_F_EXPR | HB_F_XBTN | HB_F_DATA | HB_F_DRAW_MIDI, midi, data};
